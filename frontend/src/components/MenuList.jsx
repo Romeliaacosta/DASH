@@ -1,14 +1,18 @@
 import { Menu } from 'antd';
 import { HomeOutlined, BookOutlined, DollarOutlined, PaperClipOutlined, TeamOutlined } from '@ant-design/icons';
+import { Link, useLocation } from 'react-router-dom';
 
 const MenuList = () => {
+    const location = useLocation();
+    const selectedKeys = [location.pathname];
+
     return (
-        <Menu theme="dark" mode="inline" className="menu-bar">
-            <Menu.Item key="dashboard" icon={<HomeOutlined />}>
-                Dashboard
+        <Menu theme="dark" selectedKeys={selectedKeys} mode="inline" className="menu-bar">
+            <Menu.Item key="/dashboard" icon={<HomeOutlined />}>
+                <Link to="/dashboard">Dashboard </Link>
             </Menu.Item>
-            <Menu.Item key="requests" icon={<BookOutlined />}>
-                All Requests
+            <Menu.Item key="/requests" icon={<BookOutlined />}>
+                <Link to="/requests">Requests</Link>
             </Menu.Item>
             <Menu.SubMenu key="financial" icon={<DollarOutlined />} title="Financial">
                 <Menu.Item key="reconcilliation">Reconcilliation</Menu.Item>
