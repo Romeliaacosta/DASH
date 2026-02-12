@@ -1,21 +1,6 @@
-.sidebar{
-  color: #fff;
-}
-.logo{
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  padding: 10px;
-}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-/*in MenuList.jsx*/
-.menu-bar{
-  height: 88vh;
-  margin-top: 2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  font-size: 1rem;
-  position: relative;
-}
+
+
