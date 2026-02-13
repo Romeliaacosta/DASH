@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebaseConfig.js'; 
 import { collection, getDocs } from "firebase/firestore";
-import { Table, Tag, Space } from 'antd';
+import { Table, Tag, Space, ConfigProvider, theme, Input, Button } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 
 const Requests = () => {
     //set to null initially
@@ -25,16 +26,100 @@ const Requests = () => {
             title: 'Type',
             dataIndex: 'formType',
             key: 'formType',
+            //logic for searching
+            filterDropdown : ({setSelectedKeys, selectedKeys, confirm}) => {
+                return (
+                    <>
+                    <Input
+                        autoFocus placeholder="Type search text here"
+                        value={selectedKeys[0]}
+                        onChange={(e)=>{
+                            setSelectedKeys(e.target.value?[e.target.value]:[]);
+                            confirm({closeDropdown:false})
+                        }}
+                        onPressEnter={()=>{
+                            confirm()
+                        }}
+                        onBlur={()=>{
+                            confirm()
+                        }}
+                    ></Input>
+                    <Button onClick={()=>{confirm()}} type='primary'>Search</Button>
+                    </>
+                );
+            },
+            filterIcon: () => {
+                return <SearchOutlined/>;
+            },
+            onFilter: (value, record) => {
+                return record.formType ? record.formType.toLowerCase().includes(value.toLowerCase()) : false;
+            }
         },
         {
             title: 'Requester',
             dataIndex: 'requesterName',
             key: 'requesterName',
+            //logic for searching
+            filterDropdown : ({setSelectedKeys, selectedKeys, confirm}) => {
+                return (
+                    <>
+                    <Input
+                        autoFocus placeholder="Type search text here"
+                        value={selectedKeys[0]}
+                        onChange={(e)=>{
+                            setSelectedKeys(e.target.value?[e.target.value]:[]);
+                            confirm({closeDropdown:false})
+                        }}
+                        onPressEnter={()=>{
+                            confirm()
+                        }}
+                        onBlur={()=>{
+                            confirm()
+                        }}
+                    ></Input>
+                    <Button onClick={()=>{confirm()}} type='primary'>Search</Button>
+                    </>
+                );
+            },
+            filterIcon: () => {
+                return <SearchOutlined/>;
+            },
+            onFilter: (value, record) => {
+                return record.requesterName ? record.requesterName.toLowerCase().includes(value.toLowerCase()) : false;
+            }
         },
         {
             title: 'Assignee',
             dataIndex: 'assignedTo',
             key: 'assignedTo',
+            //logic for searching
+            filterDropdown : ({setSelectedKeys, selectedKeys, confirm}) => {
+                return (
+                    <>
+                    <Input
+                        autoFocus placeholder="Type search text here"
+                        value={selectedKeys[0]}
+                        onChange={(e)=>{
+                            setSelectedKeys(e.target.value?[e.target.value]:[]);
+                            confirm({closeDropdown:false})
+                        }}
+                        onPressEnter={()=>{
+                            confirm()
+                        }}
+                        onBlur={()=>{
+                            confirm()
+                        }}
+                    ></Input>
+                    <Button onClick={()=>{confirm()}} type='primary'>Search</Button>
+                    </>
+                );
+            },
+            filterIcon: () => {
+                return <SearchOutlined/>;
+            },
+            onFilter: (value, record) => {
+                return record.assignedTo ? record.assignedTo.toLowerCase().includes(value.toLowerCase()) : false;
+            }
         },
         {
             title: 'Status',
@@ -115,17 +200,26 @@ const Requests = () => {
     }
 
     return (
-        <div style={{ padding: '24px' }}>
-            <h1 style={{ marginBottom: '24px' }}>Requests</h1>
-                <Table 
-                    columns={columns} 
-                    dataSource={data} 
-                    rowKey={(record) => record.id} 
-                    loading={loading}
-                    pagination={tableParams.pagination}
-                    onChange={handleTableChange}
-                />
+       <ConfigProvider
+        theme={{
+            algorithm: theme.darkAlgorithm, // This turns the table dark
+            token: {
+                colorBgContainer: '#020617', // Matches your exact background color
+            },
+        }}
+    >
+        <div style={{ padding: '24px', backgroundColor: '#020617', minHeight: '100vh' }}>
+            <h1 className="text-3xl font-semibold text-white mb-6">Requests</h1>
+            <Table 
+                columns={columns} 
+                dataSource={data} 
+                rowKey={(record) => record.id} 
+                loading={loading}
+                pagination={tableParams.pagination}
+                onChange={handleTableChange}
+            />
         </div>
+    </ConfigProvider>
     );
 };
 

@@ -17,25 +17,35 @@ function App() {
   const { token: { colorBgContainer } } = theme.useToken();
 
   return (
-    // REMOVED <Router> FROM HERE
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar">
-        <Logo collapsed={collapsed} />
-        <MenuList />
-      </Sider>
-      <Layout>
-        <Header style={{ padding: 0, background: colorBgContainer }}>
-          <Button 
-            type='text'
-            className="toggle"
-            onClick={() => setCollapsed(!collapsed)}
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-          />
-        </Header>
-        {/*Routing the pages */}
-        <Content style={{ padding: '24px' }}>
-          <Routes>
-            <Route path="/" element={<MargotDashboard />} />
+    // Inside your App() function return:
+<Layout style={{ minHeight: '100vh', backgroundColor: '#020617' }}>
+  <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar">
+    <Logo collapsed={collapsed} />
+    <MenuList />
+  </Sider>
+  {/* FIX: Add the background color to this inner Layout tag too */}
+  <Layout style={{ backgroundColor: '#020617' }}> 
+    <Header style={{ 
+      padding: 0, 
+      background: '#020617', // Change this from colorBgContainer to your navy hex
+      display: 'flex',
+      alignItems: 'center'
+    }}>
+      <Button 
+        type='text'
+        className="toggle"
+        onClick={() => setCollapsed(!collapsed)}
+        icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+        style={{ color: 'white' }} // Ensure the toggle button is visible
+      />
+    </Header>
+    <Content style={{ 
+      padding: '24px', 
+      backgroundColor: '#020617', // Ensure the content wrapper is navy
+      minHeight: '280px' 
+    }}>
+      <Routes>
+        <Route path="/" element={<MargotDashboard />} />
             <Route path="/submitted" element={<SubmittedRequests />} />
             <Route path="/new-request" element={<NewRequest />} />
             <Route path="/requests" element={<Requests />} />
