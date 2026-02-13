@@ -20,7 +20,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     return (
         <Header style={{
             padding: 0,
-            background: '#020617',
+            background: '#020617', // Change this from colorBgContainer to your navy hex
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
@@ -30,7 +30,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                 className="toggle"
                 onClick={() => setCollapsed(!collapsed)}
                 icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                style={{ color: 'white' }}
+                style={{ color: 'white' }} // Ensure the toggle button is visible
             />
             {user && (
                 <div style={{ paddingRight: 16, display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -58,11 +58,12 @@ const MainLayout = () => {
                 <Logo collapsed={collapsed} />
                 <MenuList />
             </Sider>
+            {/* FIX: Add the background color to this inner Layout tag too */}
             <Layout style={{ backgroundColor: '#020617' }}>
                 <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
                 <Content style={{
                     padding: '24px',
-                    backgroundColor: '#020617',
+                    backgroundColor: '#020617', // Ensure the content wrapper is navy
                     minHeight: '280px'
                 }}>
                     <Routes>
