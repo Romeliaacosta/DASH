@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# Environment variables
+.env
+
+# OS files
+.DS_Store
+
+# Node (backup — frontend has its own)
+node_modules/

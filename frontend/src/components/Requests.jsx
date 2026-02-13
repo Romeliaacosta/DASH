@@ -1,41 +1,130 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebaseConfig.js'; 
 import { collection, getDocs } from "firebase/firestore";
+import { Table, Tag, Space } from 'antd';
 
 const Requests = () => {
-    //holds the entire list of request objects.. set to null initially
-    const [requestsList, setRequestsList] = useState([]);
+    //set to null initially
+    const [data, setData] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [tableParams, setTableParams] = useState({
+        pagination: {
+            current: 1,
+            pageSize: 10,
+        },
+    });
+    
+    const columns = [
+        {
+            title: 'ID',
+            dataIndex: 'id',
+            key: 'id',
+            width: '15%',
+        },
+        {
+            title: 'Type',
+            dataIndex: 'formType',
+            key: 'formType',
+        },
+        {
+            title: 'Requester',
+            dataIndex: 'requesterName',
+            key: 'requesterName',
+        },
+        {
+            title: 'Assignee',
+            dataIndex: 'assignedTo',
+            key: 'assignedTo',
+        },
+        {
+            title: 'Status',
+            dataIndex: 'status',
+            key: 'status',
+            //filter values
+            filters:[
+                {text:'Open', value: 'open'},
+                {text:'Closed', value: 'closed'},
+            ],
+            //filter logic
+            onFilter:(value, record)=> record.status.indexOf(value) === 0,
+            render: (status) => (
+                <Tag color={status === 'open' ? 'green' : 'volcano'}>
+                    {(status || 'unknown').toUpperCase()}
+                </Tag>
+            )
+        },
+        {
+            title: 'Due By',
+            dataIndex: 'dueDate',
+            key: 'dueDate',
+            //color code based on status
+            render: (dueDate) => {
+                if (!dueDate) return 'No Date';
 
-    useEffect(() => {
-        const getRequests = async () => {
-            //reference the 'requests' collection
+                // 1. Convert Firebase Timestamp to JS Date
+                const date = dueDate.toDate();
+                const now = new Date();
+                
+                // 2. Calculate the difference in days
+                const diffInTime = date.getTime() - now.getTime();
+                const diffInDays = Math.ceil(diffInTime / (1000 * 3600 * 24));
+
+                // 3. Determine color
+                let color = 'green'; // Default (More than 3 days away)
+                if (diffInDays < 0) {
+                    color = 'volcano'; // Overdue
+                } else if (diffInDays <= 3) {
+                    color = 'orange'; // Almost due (within 3 days)
+                }
+
+                return (
+                    <Tag color={color}>
+                        {date.toLocaleDateString()}
+                    </Tag>
+                );
+            }
+        }
+    ]
+
+    const fetchData = async() => {
+        setLoading(true);
+        try {
+            //requests collection
             const querySnapshot = await getDocs(collection(db, "requests"));
-            
-            //map through every document... 'doc.id' is the randomized id
-            const data = querySnapshot.docs.map(doc => ({
-                id: doc.id, 
+            //map through to find the randomized IDs
+            const result = querySnapshot.docs.map(doc=> ({
+                id: doc.id,
                 ...doc.data()
             }));
+            setData(result);
+            setLoading(false);
+        } catch (error){
+            console.error("Firebase fetch failed: ", error);
+            setLoading(false);
+        }
+    }
 
-            setRequestsList(data);
-        };
-
-        getRequests();
+    //when page loads, useEffect triggers fetchData
+    useEffect (() => {
+        fetchData();
     }, []);
 
+    //pagination is so user can switch between different number of pages when list of requests is long
+    const handleTableChange = (pagination) => {
+        setTableParams({ pagination });
+    }
+
     return (
-        <div style={{ padding: '20px' }}>
-            <h1>DASH All Requests</h1>
-            {requestsList.map((req) => (
-                <div key={req.id} style={{ borderBottom: '1px solid #eee', padding: '10px' }}>
-                    <p><strong>ID:</strong> {req.id}</p>
-                    <p><strong>Type:</strong> {req.formType}</p>
-                    <p><strong>Requester:</strong> {req.requesterName}</p>
-                    <p><strong>Assigned To:</strong> {req.assignedTo}</p>
-                    <p><strong>Due:</strong> {req.dueDate?.toDate().toLocaleDateString()}</p>
-                    <p><strong>Status:</strong> {req.status}</p>
-                </div>
-            ))}
+        <div style={{ padding: '24px' }}>
+            <h1 style={{ marginBottom: '24px' }}>Requests</h1>
+                <Table 
+                    columns={columns} 
+                    dataSource={data} 
+                    rowKey={(record) => record.id} 
+                    loading={loading}
+                    pagination={tableParams.pagination}
+                    onChange={handleTableChange}
+                />
         </div>
     );
 };
