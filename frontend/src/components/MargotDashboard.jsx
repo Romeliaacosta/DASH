@@ -181,7 +181,7 @@ export default function MargotDashboard() {
               <div className="flex justify-between items-center">
                 <h2 className="font-semibold">Requests Needing Attention</h2>
                 <button
-                  onClick={() => navigate("/submitted")}
+                  onClick={() => navigate("/requests")}
                   className="text-sm text-sky-300 hover:text-sky-200"
                 >
                   View All
