@@ -1,14 +1,13 @@
 import firebase_admin
 from firebase_admin import credentials, firestore
-from dotenv import load_dotenv
 import os
 
 
-load_dotenv()
+
 
 def initialize_firebase():
     if not firebase_admin._apps:  # prevent re-initialization on hot reload
-        cred = credentials.Certificate(os.getenv("FIREBASE_CREDENTIALS_PATH"))
+        cred = credentials.Certificate(os.path.join(os.path.dirname(__file__), '..', 'serviceAccountKey.json'))
         firebase_admin.initialize_app(cred)
 
 initialize_firebase()
