@@ -8,16 +8,11 @@ export const FORM_CONFIGS = {
         apiEndpoint: 'travel-authorization-request',
         fields: [
             {
-                name: 'destinaton',
+                name: 'destination',
                 label: 'Destination',
                 type: 'text',
                 required: true,
                 placeholder: 'e.g. New York, NY',
-                validation: {
-                    required: true,
-                    pattern: /^[a-zA-Z]+$/,
-                    message: 'Destination must be a valid city name',
-                }
                 },
                 {
                     name: 'travel_start_date',
@@ -78,7 +73,7 @@ export const FORM_CONFIGS = {
                 placeholder: 'e.g. TA-123456',
             },
             {
-                name: 'exepense_description',
+                name: 'expense_description',
                 label: 'Expense Description',
                 type: 'text',
                 required: true,

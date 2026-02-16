@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
 import DynamicForm from './components/DynamicForm';
 import { FORM_CONFIGS } from './formConfigs';
-
+import { auth } from './firebaseConfig';
 
 const { Title, Text} = Typography;
 
@@ -21,11 +21,22 @@ const NewRequest = () => {
     const handleSubmit = async (values) => {
         setLoading(true);
         try {
-            const response = await fetch( `http://localhost:8000/api/requests/${selectedFormType.apiEndpoint}/`,
+
+            //get current user from firebase
+            const currentUser = auth.currentUser;
+            if(!currentUser) {
+                message.error('Please login to submit a request');
+                return;
+            }
+            const token = await currentUser.getIdToken();
+
+
+            const response = await fetch( `http://localhost:8000/api/${selectedFormType.apiEndpoint}/`,
                 {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
                   },
                   body: JSON.stringify(values)
                 }
