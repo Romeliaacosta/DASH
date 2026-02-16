@@ -142,32 +142,7 @@ export default function MargotDashboard() {
   }, []);
   
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <div className="grid grid-cols-[280px_1fr] min-h-screen">
-
-        {/* Sidebar */}
-        <aside className="border-r border-white/10 bg-slate-950/60 p-6">
-          <div className="text-2xl font-extrabold tracking-widest text-indigo-300">
-            DASH
-          </div>
-
-          <nav className="mt-8 space-y-1">
-            <button
-              onClick={() => navigate("/")}
-              className="w-full text-left px-4 py-3 rounded-xl bg-white/5 border border-white/10"
-            >
-              Dashboard
-            </button>
-
-            <button
-              onClick={() => navigate("/submitted")}
-              className="w-full text-left px-4 py-3 rounded-xl text-white/70 hover:bg-white/5"
-            >
-              All Requests
-            </button>
-          </nav>
-        </aside>
-
+    <div className="text-white">
         {/* Main Content */}
         <main className="p-10">
           
@@ -241,6 +216,5 @@ export default function MargotDashboard() {
           </div>
         </main>
       </div>
-    </div>
   );
 }
