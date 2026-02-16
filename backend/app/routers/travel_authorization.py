@@ -15,9 +15,6 @@ from app.models.travel_authorization import (
 router = APIRouter(prefix="/api/travel-authorization-request", tags=["Travel Authorization"])
 
 
-# ---------------------------------------------------------------------------
-# Auth helper — verifies the Firebase JWT token sent by the React frontend
-# ---------------------------------------------------------------------------
 
 def get_current_user(authorization:Optional[str] = Header(default=None)):
     """

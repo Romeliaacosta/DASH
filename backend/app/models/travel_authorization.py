@@ -16,10 +16,6 @@ STATUS_PENDING_REVIEW = 'pending_review'
 STATUS_APPROVED       = 'approved'
 STATUS_REJECTED       = 'rejected'
 
-# ---------------------------------------------------------------------------
-# Pydantic schema — replaces Django ORM model + DRF serializer
-# ---------------------------------------------------------------------------
-
 class TravelAuthorizationRequest(BaseModel):
     destination:          str
     travel_start_date:    date
