@@ -168,9 +168,29 @@ export default function MargotDashboard() {
           </nav>
         </aside>
 
-        {/* Main */}
+        {/* Main Content */}
         <main className="p-10">
-           
+          
+          {/* Header with Greeting and New Request Button */}
+          <div className="flex items-start justify-between">
+            <div>
+              <h1 className="text-3xl font-semibold">
+                Good morning, {margot.name.split(" ")[0]}
+              </h1>
+              <p className="mt-1 text-white/50">
+                {margot.dateLabel}
+              </p>
+            </div>
+
+            <button
+              onClick={() => navigate("/new-request")}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
+            >
+              <span className="text-lg leading-none">+</span>
+              New Request
+            </button>
+          </div>
+
           {/* Stats */}
           <div className="mt-8 grid grid-cols-4 gap-6">
             {stats.map((s) => (
@@ -178,16 +198,13 @@ export default function MargotDashboard() {
             ))}
           </div>
 
-          {/* Requests Needing Attention */}
+          {/* Requests & Tasks Grid */}
           <div className="mt-8 grid grid-cols-2 gap-6">
-
+            
+            {/* Requests Section */}
             <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-
               <div className="flex justify-between items-center">
-                <h2 className="font-semibold">
-                  Requests Needing Attention
-                </h2>
-
+                <h2 className="font-semibold">Requests Needing Attention</h2>
                 <button
                   onClick={() => navigate("/submitted")}
                   className="text-sm text-sky-300 hover:text-sky-200"
@@ -198,46 +215,27 @@ export default function MargotDashboard() {
 
               <div className="mt-4 divide-y divide-white/10">
                 {loading ? (
-                  <div className="text-white/50 text-sm">
-                    Loading requests...
-                  </div>
+                  <div className="text-white/50 text-sm">Loading requests...</div>
                 ) : (
-                  requests.map((r) => (
-                    <RequestRow key={r.id} r={r} />
-                  ))
+                  requests.map((r) => <RequestRow key={r.id} r={r} />)
                 )}
-
               </div>
-
             </section>
 
-            {/* Delegated Tasks */}
+            {/* Delegated Tasks Section */}
             <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <h2 className="font-semibold">
-                Delegated Tasks
-              </h2>
-
+              <h2 className="font-semibold">Delegated Tasks</h2>
               <div className="mt-4 space-y-4">
                 {delegatedTasks.map((t) => (
-                  <div
-                    key={t.title}
-                    className="rounded-xl bg-white/5 border border-white/10 p-4"
-                  >
-                    <div className="font-semibold text-sm">
-                      {t.title}
-                    </div>
-
-                    <div className="text-xs text-white/50 mt-1">
-                      {t.progress}
-                    </div>
-
+                  <div key={t.title} className="rounded-xl bg-white/5 border border-white/10 p-4">
+                    <div className="font-semibold text-sm">{t.title}</div>
+                    <div className="text-xs text-white/50 mt-1">{t.progress}</div>
                     <div className="mt-3 h-2 bg-white/10 rounded-full">
                       <div className="h-2 bg-indigo-400/60 rounded-full w-1/2" />
                     </div>
                   </div>
                 ))}
               </div>
-
             </section>
 
           </div>

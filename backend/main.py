@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 import firebase_admin
 from firebase_admin import credentials, firestore
+from app.routers import travel_authorization
 
 load_dotenv()  # This tells Python to go find that .env file you just made
 cred = credentials.Certificate("serviceAccountKey.json")
@@ -14,7 +15,7 @@ db = firestore.client()
 app = FastAPI()
 
 origins = [
-    "http://localhost:3000", # Adjust port if using Vite/create-react-app
+    "http://localhost:5174", # Adjust port if using Vite/create-react-app
     "http://localhost:5173",
 ]
 

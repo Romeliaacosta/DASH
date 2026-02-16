@@ -9,7 +9,7 @@ import MenuList from './components/MenuList';
 import Requests from './components/Requests';
 import MargotDashboard from "./components/MargotDashboard";
 import SubmittedRequests from "./components/SubmittedRequests";
-import NewRequest from "./components/NewRequest";
+import NewRequest from "./NewRequest";
 import Login from './components/Login';
 
 const { Header, Sider, Content } = Layout;
