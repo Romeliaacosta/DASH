@@ -8,7 +8,7 @@ load_dotenv()
 
 def initialize_firebase():
     if not firebase_admin._apps:  # prevent re-initialization on hot reload
-        cred = credentials.Certificate(os.getenv("FIREBASE_CREDENTIALS_PATH"))
+        cred = credentials.Certificate("serviceAccountKey.json")
         firebase_admin.initialize_app(cred)
 
 initialize_firebase()

@@ -9,7 +9,7 @@ from app.routers import travel_authorization
 
 load_dotenv()  # This tells Python to go find that .env file you just made
 cred = credentials.Certificate("serviceAccountKey.json")
-firebase_admin.initialize_app(cred)
+##firebase_admin.initialize_app(cred)
 
 db = firestore.client()
 app = FastAPI()
