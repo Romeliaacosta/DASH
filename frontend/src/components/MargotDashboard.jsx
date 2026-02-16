@@ -154,6 +154,14 @@ export default function MargotDashboard() {
               </p>
             </div>
 
+            <button
+                onClick={() => navigate("/new-request")}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
+            >
+              <span className="text-lg leading-none">+</span>
+              New Request
+            </button>
+            
             <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
               <div className="w-10 h-10 rounded-xl bg-indigo-500/30 grid place-items-center font-bold">
                 {margot.initials}

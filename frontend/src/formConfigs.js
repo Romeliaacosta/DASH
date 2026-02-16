@@ -32,17 +32,18 @@ export const FORM_CONFIGS = {
                     required: true,
                 },
                 {
-                    name: 'travel_purpose',
-                    label: 'Travel Purpose',
-                    type: 'text',
-                    required: true,
-                },
-                {
                     name: 'funding_source',
                     label: 'Funding Source',
                     type: 'text',
                     required: true,
                     placeholder: 'e.g. Grant #1234',
+                },
+                {
+                    name: 'flight_selection',
+                    label: 'Flight Selection',
+                    type: 'text',
+                    required: true,
+                    placeholder: 'American Airlines Flight 1234 ',
                 },
                 {
                     name: 'reimbursement_needed',

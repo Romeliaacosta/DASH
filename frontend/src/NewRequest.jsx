@@ -69,11 +69,11 @@ const NewRequest = () => {
                             value={selectedFormType?.id}
                             style={{width: '100%', maxwidth: 400}}
                             >
-                                {Object.values(FORM_CONFIGS.map(formtype => (
+                                {Object.values(FORM_CONFIGS).map(formtype => (
                                      <Select.Option key={formtype.id} value={formtype.id}>
                                         {formtype.label}
                                         </Select.Option>
-                                    )))}
+                                    ))}
                             </Select>
                     </div>
 
