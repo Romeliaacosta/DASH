@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 const margot = {
   name: "Margot Moran",
@@ -14,26 +15,26 @@ const stats = [
   { label: "Account Alerts", value: 2, color: "red" },
 ];
 
-const requestsNeedingAttention = [
-  {
-    id: "REQ-2026-0142",
-    title: "Travel Reimbursement",
-    meta: "Dr. Mejia • Submitted Feb 2",
-    status: "Under Review", 
-  },
-  {
-    id: "REQ-2026-0139",
-    title: "Purchase Order – Lab Equipment",
-    meta: "Dr. Johnson • $4,500",
-    status: "Pending Info",
-  },
-  {
-    id: "REQ-2026-0137",
-    title: "TA Appointment",
-    meta: "Dr. Williams • 3 students",
-    status: "Submitted",
-  },
-];
+//const requestsNeedingAttention = [
+  //{
+    //id: "REQ-2026-0142",
+    //title: "Travel Reimbursement",
+    //meta: "Dr. Mejia • Submitted Feb 2",
+    //status: "Under Review", 
+  //},
+  //{
+    //id: "REQ-2026-0139",
+    //title: "Purchase Order – Lab Equipment",
+    //meta: "Dr. Johnson • $4,500",
+    //status: "Pending Info",
+  //},
+  //{
+   //id: "REQ-2026-0137",
+    //title: "TA Appointment",
+    //meta: "Dr. Williams • 3 students",
+    //status: "Submitted",
+  //},
+//];
 
 const delegatedTasks = [
   { title: "Offer Letters Batch #13", progress: "8 of 10 complete" },
@@ -110,6 +111,36 @@ function RequestRow({ r }) {
 export default function MargotDashboard() {
   const navigate = useNavigate();
 
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("http://127.0.0.1:8000/api/test-firebase")
+      .then((res) => res.json())
+      .then((data) => {
+        if(data.status === "success"){
+          const formatted = data.data.map((item) => ({
+            id: item.id,
+            title: item.formType,
+            meta: `${item.requesterName} • Due ${new Date(
+              item.dueDate
+            ).toLocaleDateString()}`,
+            status:
+              item.status === "open"
+                ? "Under Review"
+                : item.status
+          }));
+          
+          setRequests(formatted);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error fetching data:", err);
+        setLoading(false);
+      });
+  }, []);
+  
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <div className="grid grid-cols-[280px_1fr] min-h-screen">
@@ -118,9 +149,6 @@ export default function MargotDashboard() {
         <aside className="border-r border-white/10 bg-slate-950/60 p-6">
           <div className="text-2xl font-extrabold tracking-widest text-indigo-300">
             DASH
-          </div>
-          <div className="mt-1 text-xs text-white/40">
-            ADMIN SYSTEM HUB
           </div>
 
           <nav className="mt-8 space-y-1">
@@ -142,34 +170,7 @@ export default function MargotDashboard() {
 
         {/* Main */}
         <main className="p-10">
-
-          {/* Header */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold">
-                Good morning, {margot.name.split(" ")[0]}
-              </h1>
-              <p className="mt-1 text-white/50">
-                {margot.dateLabel}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/30 grid place-items-center font-bold">
-                {margot.initials}
-              </div>
-
-              <div>
-                <div className="font-semibold">
-                  {margot.name}
-                </div>
-                <div className="text-xs text-white/50">
-                  {margot.role}
-                </div>
-              </div>
-            </div>
-          </div>
-
+           
           {/* Stats */}
           <div className="mt-8 grid grid-cols-4 gap-6">
             {stats.map((s) => (
@@ -196,9 +197,16 @@ export default function MargotDashboard() {
               </div>
 
               <div className="mt-4 divide-y divide-white/10">
-                {requestsNeedingAttention.map((r) => (
-                  <RequestRow key={r.id} r={r} />
-                ))}
+                {loading ? (
+                  <div className="text-white/50 text-sm">
+                    Loading requests...
+                  </div>
+                ) : (
+                  requests.map((r) => (
+                    <RequestRow key={r.id} r={r} />
+                  ))
+                )}
+
               </div>
 
             </section>

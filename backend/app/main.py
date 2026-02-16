@@ -1,7 +1,16 @@
 # backend/main.py
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+import firebase_admin
+from firebase_admin import credentials, firestore
 
+load_dotenv()  # This tells Python to go find that .env file you just made
+cred = credentials.Certificate("serviceAccountKey.json")
+firebase_admin.initialize_app(cred)
+
+db = firestore.client()
 app = FastAPI()
 
 origins = [
@@ -17,6 +26,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.get("/api/home")
-def read_root():
-    return {"message": "Hello from FastAPI"}
+@app.get("/api/test-firebase")
+def test_firebase():
+    try:
+        docs = db.collection('requests').stream()
+        request_list = [doc.to_dict() for doc in docs]
+        return {"status": "success", "data": request_list}
+    except Exception as e: 
+        return {"status": "error", "message": str(e)}
