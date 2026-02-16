@@ -111,35 +111,7 @@ export default function MargotDashboard() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <div className="grid grid-cols-[280px_1fr] min-h-screen">
-
-        {/* Sidebar */}
-        <aside className="border-r border-white/10 bg-slate-950/60 p-6">
-          <div className="text-2xl font-extrabold tracking-widest text-indigo-300">
-            DASH
-          </div>
-          <div className="mt-1 text-xs text-white/40">
-            ADMIN SYSTEM HUB
-          </div>
-
-          <nav className="mt-8 space-y-1">
-            <button
-              onClick={() => navigate("/")}
-              className="w-full text-left px-4 py-3 rounded-xl bg-white/5 border border-white/10"
-            >
-              Dashboard
-            </button>
-
-            <button
-              onClick={() => navigate("/submitted")}
-              className="w-full text-left px-4 py-3 rounded-xl text-white/70 hover:bg-white/5"
-            >
-              All Requests
-            </button>
-          </nav>
-        </aside>
-
+    <div className = "text-white">
         {/* Main */}
         <main className="p-10">
 
@@ -162,20 +134,6 @@ export default function MargotDashboard() {
               New Request
             </button>
             
-            <div className="flex items-center gap-3 rounded-2xl bg-white/5 border border-white/10 px-4 py-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/30 grid place-items-center font-bold">
-                {margot.initials}
-              </div>
-
-              <div>
-                <div className="font-semibold">
-                  {margot.name}
-                </div>
-                <div className="text-xs text-white/50">
-                  {margot.role}
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Stats */}
@@ -243,6 +201,5 @@ export default function MargotDashboard() {
           </div>
         </main>
       </div>
-    </div>
   );
 }
