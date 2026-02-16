@@ -8,7 +8,6 @@ import Logo from './components/Logo';
 import MenuList from './components/MenuList';
 import Requests from './components/Requests';
 import MargotDashboard from "./components/MargotDashboard";
-import SubmittedRequests from "./components/SubmittedRequests";
 import NewRequest from "./NewRequest";
 import Login from './components/Login';
 
@@ -85,7 +84,6 @@ const MainLayout = () => {
                 }}>
                     <Routes>
                         <Route path="/dashboard" element={<MargotDashboard />} />
-                        <Route path="/submitted" element={<SubmittedRequests />} />
                         <Route path="/new-request" element={<NewRequest />} />
                         <Route path="/requests" element={<Requests />} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
