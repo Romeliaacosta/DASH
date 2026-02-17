@@ -3,3 +3,5 @@ uvicorn
 python-dotenv
 python-docx
 reportlab
+pydantic
+firebase-admin

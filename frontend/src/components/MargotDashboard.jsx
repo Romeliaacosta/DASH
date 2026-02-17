@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 
 const margot = {
   name: "Margot Moran",
@@ -14,26 +15,26 @@ const stats = [
   { label: "Account Alerts", value: 2, color: "red" },
 ];
 
-const requestsNeedingAttention = [
-  {
-    id: "REQ-2026-0142",
-    title: "Travel Reimbursement",
-    meta: "Dr. Mejia • Submitted Feb 2",
-    status: "Under Review", 
-  },
-  {
-    id: "REQ-2026-0139",
-    title: "Purchase Order – Lab Equipment",
-    meta: "Dr. Johnson • $4,500",
-    status: "Pending Info",
-  },
-  {
-    id: "REQ-2026-0137",
-    title: "TA Appointment",
-    meta: "Dr. Williams • 3 students",
-    status: "Submitted",
-  },
-];
+//const requestsNeedingAttention = [
+  //{
+    //id: "REQ-2026-0142",
+    //title: "Travel Reimbursement",
+    //meta: "Dr. Mejia • Submitted Feb 2",
+    //status: "Under Review", 
+  //},
+  //{
+    //id: "REQ-2026-0139",
+    //title: "Purchase Order – Lab Equipment",
+    //meta: "Dr. Johnson • $4,500",
+    //status: "Pending Info",
+  //},
+  //{
+   //id: "REQ-2026-0137",
+    //title: "TA Appointment",
+    //meta: "Dr. Williams • 3 students",
+    //status: "Submitted",
+  //},
+//];
 
 const delegatedTasks = [
   { title: "Offer Letters Batch #13", progress: "8 of 10 complete" },
@@ -110,12 +111,42 @@ function RequestRow({ r }) {
 export default function MargotDashboard() {
   const navigate = useNavigate();
 
-  return (
-    <div className = "text-white">
-        {/* Main */}
-        <main className="p-10">
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-          {/* Header */}
+  useEffect(() => {
+    fetch("http://127.0.0.1:8000/api/test-firebase")
+      .then((res) => res.json())
+      .then((data) => {
+        if(data.status === "success"){
+          const formatted = data.data.map((item) => ({
+            id: item.id,
+            title: item.formType,
+            meta: `${item.requesterName} • Due ${new Date(
+              item.dueDate
+            ).toLocaleDateString()}`,
+            status:
+              item.status === "open"
+                ? "Under Review"
+                : item.status
+          }));
+          
+          setRequests(formatted);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error fetching data:", err);
+        setLoading(false);
+      });
+  }, []);
+  
+  return (
+    <div className="text-white">
+        {/* Main Content */}
+        <main className="p-10">
+          
+          {/* Header with Greeting and New Request Button */}
           <div className="flex items-start justify-between">
             <div>
               <h1 className="text-3xl font-semibold">
@@ -127,13 +158,12 @@ export default function MargotDashboard() {
             </div>
 
             <button
-                onClick={() => navigate("/new-request")}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
+              onClick={() => navigate("/new-request")}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
             >
               <span className="text-lg leading-none">+</span>
               New Request
             </button>
-            
           </div>
 
           {/* Stats */}
@@ -143,18 +173,15 @@ export default function MargotDashboard() {
             ))}
           </div>
 
-          {/* Requests Needing Attention */}
+          {/* Requests & Tasks Grid */}
           <div className="mt-8 grid grid-cols-2 gap-6">
-
+            
+            {/* Requests Section */}
             <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-
               <div className="flex justify-between items-center">
-                <h2 className="font-semibold">
-                  Requests Needing Attention
-                </h2>
-
+                <h2 className="font-semibold">Requests Needing Attention</h2>
                 <button
-                  onClick={() => navigate("/submitted")}
+                  onClick={() => navigate("/requests")}
                   className="text-sm text-sky-300 hover:text-sky-200"
                 >
                   View All
@@ -162,40 +189,28 @@ export default function MargotDashboard() {
               </div>
 
               <div className="mt-4 divide-y divide-white/10">
-                {requestsNeedingAttention.map((r) => (
-                  <RequestRow key={r.id} r={r} />
-                ))}
+                {loading ? (
+                  <div className="text-white/50 text-sm">Loading requests...</div>
+                ) : (
+                  requests.map((r) => <RequestRow key={r.id} r={r} />)
+                )}
               </div>
-
             </section>
 
-            {/* Delegated Tasks */}
+            {/* Delegated Tasks Section */}
             <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <h2 className="font-semibold">
-                Delegated Tasks
-              </h2>
-
+              <h2 className="font-semibold">Delegated Tasks</h2>
               <div className="mt-4 space-y-4">
                 {delegatedTasks.map((t) => (
-                  <div
-                    key={t.title}
-                    className="rounded-xl bg-white/5 border border-white/10 p-4"
-                  >
-                    <div className="font-semibold text-sm">
-                      {t.title}
-                    </div>
-
-                    <div className="text-xs text-white/50 mt-1">
-                      {t.progress}
-                    </div>
-
+                  <div key={t.title} className="rounded-xl bg-white/5 border border-white/10 p-4">
+                    <div className="font-semibold text-sm">{t.title}</div>
+                    <div className="text-xs text-white/50 mt-1">{t.progress}</div>
                     <div className="mt-3 h-2 bg-white/10 rounded-full">
                       <div className="h-2 bg-indigo-400/60 rounded-full w-1/2" />
                     </div>
                   </div>
                 ))}
               </div>
-
             </section>
 
           </div>

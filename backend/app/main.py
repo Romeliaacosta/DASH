@@ -2,11 +2,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import travel_authorization
+from app.firebase import get_firestore_client
 
 app = FastAPI()
 
 origins = [
-    "http://localhost:5174", # Adjust port if using Vite/create-react-app
+    "http://localhost:5174",
     "http://localhost:5173",
 ]
 
@@ -18,9 +19,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-#register routers TODO: add rest of request types here
+# register routers TODO: add rest of request types here
 app.include_router(travel_authorization.router)
 
 @app.get("/api/home")
 def read_root():
     return {"message": "Hello from FastAPI"}
+
+@app.get("/api/test-firebase")
+def test_firebase():
+    try:
+        db = get_firestore_client()
+        docs = db.collection('requests').stream()
+        request_list = [doc.to_dict() for doc in docs]
+        return {"status": "success", "data": request_list}
+    except Exception as e: 
+        return {"status": "error", "message": str(e)}
