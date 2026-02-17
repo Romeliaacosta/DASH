@@ -41,6 +41,15 @@ project-root/
 
 ## Getting Started
 
+**Administrator credentials (for testing)**
+Email: administrator@dash.co
+PW: 123LetMeIn!
+
+
+1. Start Backend 
+2. Start Fronend
+3. Use credentials to log in. Can browse by using demo access (testing only)
+
 ### Prerequisites
 
 - Python 3.10+
@@ -79,6 +88,6 @@ npm run dev
 
 ## Course
 
-**CS5389** - Software Engineering Practicum
+**CS5389 - Software Engineering Practicum**
 University of Texas at El Paso
 Spring 2026
