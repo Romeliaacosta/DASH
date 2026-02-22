@@ -1,108 +1,111 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { Card, Row, Col, Typography, Button, Tag, Spin, Progress, Divider, Space, theme } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { useAuth } from "../contexts/AuthContext";
 
-const margot = {
-  name: "Margot Moran",
-  initials: "JD",
-  role: "Administrator",
-  dateLabel: "Wednesday, February 10, 2026",
-};
+const { Title, Text } = Typography;
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function getDateLabel() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
 
 const stats = [
-  { label: "Under Review", value: 18, color: "blue" },
-  { label: "Pending Info", value: 5, color: "amber" },
-  { label: "Approved Today", value: 7, color: "green" },
-  { label: "Account Alerts", value: 2, color: "red" },
+  { label: "Under Review", value: 18, color: "#3b82f6" },
+  { label: "Pending Info", value: 5, color: "#f59e0b" },
+  { label: "Approved Today", value: 7, color: "#22c55e" },
+  { label: "Account Alerts", value: 2, color: "#ef4444" },
 ];
-
-//const requestsNeedingAttention = [
-  //{
-    //id: "REQ-2026-0142",
-    //title: "Travel Reimbursement",
-    //meta: "Dr. Mejia • Submitted Feb 2",
-    //status: "Under Review", 
-  //},
-  //{
-    //id: "REQ-2026-0139",
-    //title: "Purchase Order – Lab Equipment",
-    //meta: "Dr. Johnson • $4,500",
-    //status: "Pending Info",
-  //},
-  //{
-   //id: "REQ-2026-0137",
-    //title: "TA Appointment",
-    //meta: "Dr. Williams • 3 students",
-    //status: "Submitted",
-  //},
-//];
 
 const delegatedTasks = [
-  { title: "Offer Letters Batch #13", progress: "8 of 10 complete" },
-  { title: "PO Delivery Confirmations", progress: "2 of 5 complete" },
+  { title: "Offer Letters Batch #13", progress: 80 },
+  { title: "PO Delivery Confirmations", progress: 40 },
 ];
 
+const statusColors = {
+  "Under Review": { color: "#6366f1", background: "rgba(99, 102, 241, 0.15)", border: "rgba(99, 102, 241, 0.3)" },
+  "Pending Info": { color: "#fbbf24", background: "rgba(251, 191, 36, 0.15)", border: "rgba(251, 191, 36, 0.3)" },
+  "Submitted": { color: "#38bdf8", background: "rgba(56, 189, 248, 0.15)", border: "rgba(56, 189, 248, 0.3)" },
+};
+
 function StatCard({ label, value, color }) {
-  const colors = {
-    blue: "bg-blue-500 text-white",
-    amber: "bg-amber-500 text-white",
-    green: "bg-emerald-500 text-white",
-    red: "bg-red-500 text-white",
-  };
+  const { token } = theme.useToken();
 
   return (
-    <div className="rounded-2xl bg-slate-900/60 border border-white/10 p-6">
-      <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-          colors[color]
-        }`}
-      >
+    <Card size="small" styles={{ body: { padding: 24 } }}>
+      <div style={{
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: color,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: "#fff",
+        fontSize: 16,
+      }}>
         ●
       </div>
-
-      <div className="mt-4 text-white/60 text-sm">{label}</div>
-      <div className="text-3xl font-bold mt-2">{value}</div>
-    </div>
+      <Text type="secondary" style={{ display: "block", marginTop: 16, fontSize: 13 }}>{label}</Text>
+      <Title level={2} style={{ margin: "8px 0 0", color: token.colorText }}>{value}</Title>
+    </Card>
   );
 }
 
 function StatusPill({ status }) {
-  const map = {
-    "Under Review":
-      "bg-indigo-500/15 text-indigo-200 border border-indigo-500/30",
-    "Pending Info":
-      "bg-amber-500/15 text-amber-200 border border-amber-500/30",
-    Submitted:
-      "bg-sky-500/15 text-sky-200 border border-sky-500/30",
-  };
+  const style = statusColors[status] || { color: "#94a3b8", background: "rgba(148, 163, 184, 0.15)", border: "rgba(148, 163, 184, 0.3)" };
 
   return (
-    <span
-      className={`px-3 py-1 rounded-full text-xs font-semibold ${
-        map[status] ||
-        "bg-white/10 text-white/70 border border-white/20"
-      }`}
+    <Tag
+      style={{
+        color: style.color,
+        backgroundColor: style.background,
+        border: `1px solid ${style.border}`,
+        borderRadius: 20,
+        fontSize: 12,
+        fontWeight: 600,
+      }}
     >
       {status}
-    </span>
+    </Tag>
   );
 }
 
 function RequestRow({ r }) {
+  const { token } = theme.useToken();
+
   return (
-    <div className="flex items-center justify-between py-4">
-      <div className="flex items-start gap-4">
-        <span className="text-xs px-2 py-1 rounded bg-sky-500/10 text-sky-200 border border-sky-500/30">
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0" }}>
+      <Space size={12} align="start">
+        <Tag
+          style={{
+            color: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.1)",
+            border: "1px solid rgba(56, 189, 248, 0.3)",
+            borderRadius: 4,
+            fontSize: 12,
+          }}
+        >
           {r.id}
-        </span>
-
+        </Tag>
         <div>
-          <div className="text-sm font-semibold text-white/90">
-            {r.title}
-          </div>
-          <div className="text-xs text-white/50">{r.meta}</div>
+          <Text strong style={{ fontSize: 13 }}>{r.title}</Text>
+          <br />
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.meta}</Text>
         </div>
-      </div>
-
+      </Space>
       <StatusPill status={r.status} />
     </div>
   );
@@ -110,6 +113,10 @@ function RequestRow({ r }) {
 
 export default function MargotDashboard() {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const { user } = useAuth();
+
+  const firstName = user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,19 +125,13 @@ export default function MargotDashboard() {
     fetch("http://127.0.0.1:8000/api/test-firebase")
       .then((res) => res.json())
       .then((data) => {
-        if(data.status === "success"){
+        if (data.status === "success") {
           const formatted = data.data.map((item) => ({
             id: item.id,
             title: item.formType,
-            meta: `${item.requesterName} • Due ${new Date(
-              item.dueDate
-            ).toLocaleDateString()}`,
-            status:
-              item.status === "open"
-                ? "Under Review"
-                : item.status
+            meta: `${item.requesterName} • Due ${new Date(item.dueDate).toLocaleDateString()}`,
+            status: item.status === "open" ? "Under Review" : item.status,
           }));
-          
           setRequests(formatted);
         }
         setLoading(false);
@@ -140,81 +141,89 @@ export default function MargotDashboard() {
         setLoading(false);
       });
   }, []);
-  
+
   return (
-    <div className="text-white">
-        {/* Main Content */}
-        <main className="p-10">
-          
-          {/* Header with Greeting and New Request Button */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold">
-                Good morning, {margot.name.split(" ")[0]}
-              </h1>
-              <p className="mt-1 text-white/50">
-                {margot.dateLabel}
-              </p>
-            </div>
-
-            <button
-              onClick={() => navigate("/new-request")}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
-            >
-              <span className="text-lg leading-none">+</span>
-              New Request
-            </button>
-          </div>
-
-          {/* Stats */}
-          <div className="mt-8 grid grid-cols-4 gap-6">
-            {stats.map((s) => (
-              <StatCard key={s.label} {...s} />
-            ))}
-          </div>
-
-          {/* Requests & Tasks Grid */}
-          <div className="mt-8 grid grid-cols-2 gap-6">
-            
-            {/* Requests Section */}
-            <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <div className="flex justify-between items-center">
-                <h2 className="font-semibold">Requests Needing Attention</h2>
-                <button
-                  onClick={() => navigate("/requests")}
-                  className="text-sm text-sky-300 hover:text-sky-200"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="mt-4 divide-y divide-white/10">
-                {loading ? (
-                  <div className="text-white/50 text-sm">Loading requests...</div>
-                ) : (
-                  requests.map((r) => <RequestRow key={r.id} r={r} />)
-                )}
-              </div>
-            </section>
-
-            {/* Delegated Tasks Section */}
-            <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <h2 className="font-semibold">Delegated Tasks</h2>
-              <div className="mt-4 space-y-4">
-                {delegatedTasks.map((t) => (
-                  <div key={t.title} className="rounded-xl bg-white/5 border border-white/10 p-4">
-                    <div className="font-semibold text-sm">{t.title}</div>
-                    <div className="text-xs text-white/50 mt-1">{t.progress}</div>
-                    <div className="mt-3 h-2 bg-white/10 rounded-full">
-                      <div className="h-2 bg-indigo-400/60 rounded-full w-1/2" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-          </div>
-        </main>
+    <div style={{ padding: 16 }}>
+      {/* Header with Greeting and New Request Button */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <Title level={3} style={{ margin: 0, color: token.colorText }}>
+            {getGreeting()}, {firstName}
+          </Title>
+          <Text type="secondary">{getDateLabel()}</Text>
+        </div>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          size="large"
+          onClick={() => navigate("/new-request")}
+        >
+          New Request
+        </Button>
       </div>
+
+      {/* Stats */}
+      <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
+        {stats.map((s) => (
+          <Col span={6} key={s.label}>
+            <StatCard {...s} />
+          </Col>
+        ))}
+      </Row>
+
+      {/* Requests & Tasks Grid */}
+      <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
+        {/* Requests Needing Attention */}
+        <Col span={12}>
+          <Card
+            title="Requests Needing Attention"
+            extra={
+              <Button type="link" onClick={() => navigate("/requests")}>
+                View All
+              </Button>
+            }
+          >
+            {loading ? (
+              <div style={{ textAlign: "center", padding: 24 }}>
+                <Spin />
+              </div>
+            ) : requests.length > 0 ? (
+              requests.map((r, i) => (
+                <div key={r.id}>
+                  <RequestRow r={r} />
+                  {i < requests.length - 1 && <Divider style={{ margin: 0 }} />}
+                </div>
+              ))
+            ) : (
+              <Text type="secondary">No requests needing attention</Text>
+            )}
+          </Card>
+        </Col>
+
+        {/* Delegated Tasks */}
+        <Col span={12}>
+          <Card title="Delegated Tasks">
+            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+              {delegatedTasks.map((t) => (
+                <Card key={t.title} size="small">
+                  <Text strong style={{ fontSize: 13 }}>{t.title}</Text>
+                  <br />
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {t.progress}% complete
+                  </Text>
+                  <Progress
+                    percent={t.progress}
+                    showInfo={false}
+                    strokeColor={token.colorPrimary}
+                    trailColor={token.colorBorder}
+                    style={{ marginTop: 8 }}
+                  />
+                </Card>
+              ))}
+            </Space>
+          </Card>
+        </Col>
+      </Row>
+    </div>
   );
 }
