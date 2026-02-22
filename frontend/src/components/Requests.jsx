@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebaseConfig.js'; 
 import { collection, getDocs } from "firebase/firestore";
-import { Table, Tag, Space, ConfigProvider, theme, Input, Button } from 'antd';
+import { Table, Tag, Input, Button, Typography } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 
 const Requests = () => {
@@ -200,26 +200,17 @@ const Requests = () => {
     }
 
     return (
-       <ConfigProvider
-        theme={{
-            algorithm: theme.darkAlgorithm, // This turns the table dark
-            token: {
-                colorBgContainer: '#020617', // Matches your exact background color
-            },
-        }}
-    >
-        <div style={{ padding: '24px', backgroundColor: '#020617', minHeight: '100vh' }}>
-            <h1 className="text-3xl font-semibold text-white mb-6">Requests</h1>
-            <Table 
-                columns={columns} 
-                dataSource={data} 
-                rowKey={(record) => record.id} 
+        <div style={{ padding: 16 }}>
+            <Typography.Title level={3} style={{ marginBottom: 24 }}>Requests</Typography.Title>
+            <Table
+                columns={columns}
+                dataSource={data}
+                rowKey={(record) => record.id}
                 loading={loading}
                 pagination={tableParams.pagination}
                 onChange={handleTableChange}
             />
         </div>
-    </ConfigProvider>
     );
 };
 
