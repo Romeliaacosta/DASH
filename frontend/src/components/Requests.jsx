@@ -3,8 +3,10 @@ import { db } from '../firebaseConfig.js';
 import { collection, getDocs, query } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 
 const Requests = () => {
+    const navigate = useNavigate();
     //set to null initially
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -218,6 +220,13 @@ const Requests = () => {
                 loading={loading}
                 pagination={tableParams.pagination}
                 onChange={handleTableChange}
+                //logic for clicking the request to send you to request details
+                onRow={(record) => ({
+                    onClick: () => {
+                        navigate(`/requests/${record.originCollection}/${record.id}`)
+                    },
+                    style: { cursor: 'pointer' }
+                })}
             />
         </div>
     );
