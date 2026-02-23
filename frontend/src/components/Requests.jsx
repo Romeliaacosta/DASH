@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebaseConfig.js'; 
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 
@@ -174,15 +174,24 @@ const Requests = () => {
     const fetchData = async() => {
         setLoading(true);
         try {
-            //requests collection
-            const querySnapshot = await getDocs(collection(db, "requests"));
-            //map through to find the randomized IDs
-            const result = querySnapshot.docs.map(doc=> ({
-                id: doc.id,
-                ...doc.data()
-            }));
-            setData(result);
-            setLoading(false);
+            //list of collections!!
+            const collectionNames = [
+                "requests",
+                "travel_authorization_request"
+            ]
+            const fetchPromises = collectionNames.map(colName =>
+                getDocs(collection(db, colName))
+            )
+            const snapshots = await Promise.all(fetchPromises)
+            const allResults = snapshots.flatMap((snapshot, index) =>
+                snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    originCollection: collectionNames[index]
+                }))
+            )
+            setData(allResults)
+            setLoading(false)
         } catch (error){
             console.error("Firebase fetch failed: ", error);
             setLoading(false);
