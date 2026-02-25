@@ -3,19 +3,50 @@ import { db } from '../firebaseConfig.js';
 import { collection, getDocs, query } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import RequestDetailModal from './RequestDetailModal';
 
 const Requests = () => {
-    const navigate = useNavigate();
     //set to null initially
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [selectedRequest, setSelectedRequest] = useState(null);
     const [tableParams, setTableParams] = useState({
         pagination: {
             current: 1,
             pageSize: 10,
         },
     });
+
+    //logic for reading from database after clicking a request
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const collectionNames = ["requests", "travel_authorization_request"]; //
+            const fetchPromises = collectionNames.map(colName => getDocs(collection(db, colName)));
+            const snapshots = await Promise.all(fetchPromises);
+
+            const allResults = snapshots.flatMap((snapshot, index) =>
+                snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data(),
+                    originCollection: collectionNames[index] // Keeps track of the source
+                }))
+            );
+            setData(allResults);
+        } catch (error) {
+            console.error("Firebase fetch failed: ", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => { fetchData(); }, []);
+
+    //button action logic
+    const handleAction = (action, requestId, message) => {
+        console.log(`Action: ${action} for request: ${requestId} with message: ${message}`);
+        setSelectedRequest(null);
+    };
     
     const columns = [
         {
@@ -173,33 +204,6 @@ const Requests = () => {
         }
     ]
 
-    const fetchData = async() => {
-        setLoading(true);
-        try {
-            //list of collections!!
-            const collectionNames = [
-                "requests",
-                "travel_authorization_request"
-            ]
-            const fetchPromises = collectionNames.map(colName =>
-                getDocs(collection(db, colName))
-            )
-            const snapshots = await Promise.all(fetchPromises)
-            const allResults = snapshots.flatMap((snapshot, index) =>
-                snapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    originCollection: collectionNames[index]
-                }))
-            )
-            setData(allResults)
-            setLoading(false)
-        } catch (error){
-            console.error("Firebase fetch failed: ", error);
-            setLoading(false);
-        }
-    }
-
     //when page loads, useEffect triggers fetchData
     useEffect (() => {
         fetchData();
@@ -219,14 +223,17 @@ const Requests = () => {
                 rowKey={(record) => record.id}
                 loading={loading}
                 pagination={tableParams.pagination}
-                onChange={handleTableChange}
+                onChange={(pagination) => setTableParams({ pagination })}
                 //logic for clicking the request to send you to request details
                 onRow={(record) => ({
-                    onClick: () => {
-                        navigate(`/requests/${record.originCollection}/${record.id}`)
-                    },
+                    onClick: () => setSelectedRequest(record),
                     style: { cursor: 'pointer' }
                 })}
+            />
+            <RequestDetailModal
+                request={selectedRequest}
+                onClose={() => setSelectedRequest(null)}
+                onAction={handleAction}
             />
         </div>
     );
