@@ -174,7 +174,7 @@ export const FORM_CONFIGS = {
                 type: 'radio',
                 required: true,
                 options: [
-                    { label: 'Researcher Assistant', value: 'researcher_assistant' },
+                    { label: 'Research Assistant', value: 'researcher_assistant' },
                     { label: 'Teaching Assistant', value: 'teaching_assistant' },
                     { label: 'Front Desk', value: 'front_desk' },
                     { label: 'Other', value: 'other' },
