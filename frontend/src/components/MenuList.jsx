@@ -1,3 +1,4 @@
+//this page is for the sidebar
 import { Menu } from 'antd';
 import { HomeOutlined, BookOutlined, DollarOutlined, PaperClipOutlined, TeamOutlined } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
