@@ -1,11 +1,26 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 
-class UserCreate(BaseModel):
-    id: str
-    name: str
+# Base data of every user 
+class UserBase(BaseModel):
+    prefix: Optional[str] = None # For Ms. Dr., Mr., etc
+    firstName: str
+    lastName: str
+    email: EmailStr
     role: str
     isActive: bool = True
 
-class UserRoleUpdate(BaseModel):
-    role: str
+# Used for Creating a user (POST)
+class UserCreate(UserBase):
+    password: str 
+
+# Used for the response back to the frontend
+# User ID
+class UserResponse(UserBase):
+    id: str 
+
+# Used for Updating a user (PATCH)
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    role: Optional[str] = None
+    isActive: Optional[bool] = None
