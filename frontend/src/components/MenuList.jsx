@@ -30,7 +30,7 @@ const MenuList = () => {
                 <Menu.Item key="travel-auth">Travel Authentication</Menu.Item>
             </Menu.SubMenu>
             <Menu.SubMenu key="management" icon={<TeamOutlined />} title="Management">
-                <Menu.Item key="users">Users</Menu.Item>
+                <Menu.Item key="/users"><Link to="/users">Users</Link></Menu.Item>
                 <Menu.Item key="schedules">Schedules</Menu.Item>
                 <Menu.Item key="inventory">Inventory</Menu.Item>
             </Menu.SubMenu>

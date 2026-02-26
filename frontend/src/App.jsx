@@ -10,6 +10,7 @@ import Requests from './components/Requests';
 import MargotDashboard from "./components/MargotDashboard";
 import NewRequest from "./NewRequest";
 import Login from './components/Login';
+import Users from './pages/Users';
 
 const { Header, Sider, Content } = Layout;
 
@@ -81,6 +82,7 @@ const MainLayout = () => {
                         <Route path="/dashboard" element={<MargotDashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
                         <Route path="/requests" element={<Requests />} />
+                        <Route path="/users" element={<Users />} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Content>

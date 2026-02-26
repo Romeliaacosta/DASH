@@ -87,6 +87,13 @@
     font-size: 12px;
 }
 
+/* ===== Forgot Password Link ===== */
+.forgot-password-link {
+    text-align: center;
+    margin-top: -8px;
+    margin-bottom: 8px;
+}
+
 /* ===== Quick Demo Access Section ===== */
 .login-demo {
     margin-top: 32px;
