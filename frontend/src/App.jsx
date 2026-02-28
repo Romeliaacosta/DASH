@@ -16,6 +16,7 @@ const { Header, Sider, Content } = Layout;
 const AppHeader = ({ collapsed, setCollapsed }) => {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { token } = theme.useToken();
 
     //logout logic
     const handleLogout = async () => {
@@ -26,7 +27,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
         console.error("Failed to log out", error);
       }
     }
-    
+
     //items for sign out button Dropdown menu
     const menuItems = [
       {
@@ -39,24 +40,23 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     ];
 
     return (
-        <Header style={{padding: 0, background: '#020617', display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Button
                 type='text'
                 className="toggle"
                 onClick={() => setCollapsed(!collapsed)}
                 icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                style={{ color: 'white' }} // Ensure the toggle button is visible
             />
-            {/* logic for sign out area... if user exists, parenthesis code will be executed */}
+            {/* if user exists, show email and sign out dropdown */}
             {user && (
-                <Space size={12}>
-                    <Typography.Text style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+                <Space size={12} style={{ paddingRight: 16 }}>
+                    <Typography.Text type="secondary" style={{ fontSize: '0.85rem' }}>
                         {user.email}
                     </Typography.Text>
                     <Dropdown menu={{ items: menuItems }} placement="bottomRight">
-                        <Avatar 
-                            style={{ cursor: 'pointer', backgroundColor: '#1890ff' }} 
-                            icon={<UserOutlined />} 
+                        <Avatar
+                            style={{ cursor: 'pointer', backgroundColor: token.colorPrimary }}
+                            icon={<UserOutlined />}
                         />
                     </Dropdown>
                 </Space>
@@ -69,19 +69,14 @@ const MainLayout = () => {
     const [collapsed, setCollapsed] = useState(false);
 
     return (
-        //side bar logic
-        <Layout style={{ minHeight: '100vh', backgroundColor: '#020617' }}>
+        <Layout style={{ minHeight: '100vh' }}>
             <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar">
                 <Logo collapsed={collapsed} />
                 <MenuList />
             </Sider>
-            <Layout style={{ backgroundColor: '#020617' }}>
+            <Layout>
                 <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
-                <Content style={{
-                    padding: '24px',
-                    backgroundColor: '#020617', 
-                    minHeight: '280px'
-                }}>
+                <Content style={{ padding: '24px', minHeight: '280px' }}>
                     <Routes>
                         <Route path="/dashboard" element={<MargotDashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
