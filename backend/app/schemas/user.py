@@ -21,6 +21,7 @@ class UserResponse(UserBase):
 
 # Used for Updating a user (PATCH)
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
+    firstName: Optional[str] = None
+    lastName: Optional[str] = None
     role: Optional[str] = None
     isActive: Optional[bool] = None
