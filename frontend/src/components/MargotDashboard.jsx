@@ -191,7 +191,7 @@ const stats = useMemo(() => {
       {/* Stats */}
       <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
         {stats.map((s) => (
-          <Col xs={24} sm={12} lg={6} key={s.label}>
+          <Col xs={24} sm={12} lg={8} key={s.label}>
             <StatCard {...s} loading={loading} />
           </Col>
         ))}
