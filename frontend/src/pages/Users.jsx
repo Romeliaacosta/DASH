@@ -6,17 +6,7 @@ import { auth } from '../firebaseConfig';
 
 const { Title, Text } = Typography;
 
-// Mock data — swap for real API calls when backend is ready
-const MOCK_USERS = [
-    { uid: '1', firstName: 'Margot', lastName: 'Moran', email: 'admin@dash.com', role: 'admin', isActive: true },
-    { uid: '2', firstName: 'Chelsea', lastName: 'Moreno', email: 'chelsea@miners.utep.edu', role: 'front_desk', isActive: true },
-    { uid: '3', firstName: 'Daniel', lastName: 'Mejia', email: 'dmejia@utep.edu', role: 'faculty', isActive: true },
-    { uid: '4', firstName: 'Romelia', lastName: 'Acosta', email: 'teststudent@gmail.com', role: 'new_hire', isActive: true },
-    { uid: '5', firstName: 'Marco', lastName: 'Fernandez', email: 'marco@miners.utep.edu', role: 'front_desk', isActive: true },
-    { uid: '6', firstName: 'Alondra', lastName: 'Baquier', email: 'alondra@miners.utep.edu', role: 'front_desk', isActive: false },
-    { uid: '7', firstName: 'Melina', lastName: 'Salazar', email: 'melina@miners.utep.edu', role: 'new_hire', isActive: false },
-    { uid: '8', firstName: 'Marcelo', lastName: 'Frias', email: 'mfrias@utep.edu', role: 'faculty', isActive: true },
-];
+const API_BASE = 'http://localhost:8000/api';
 
 const ROLE_OPTIONS = [
     { label: 'Administrator', value: 'admin' },
@@ -86,20 +76,16 @@ const Users = () => {
         pagination: { current: 1, pageSize: 10 },
     });
 
-    // Fetch users — mock for now, swap to API later
     const fetchUsers = async () => {
         setLoading(true);
         try {
-            // TODO: Replace with real API call when backend is ready
-            // const token = await auth.currentUser.getIdToken();
-            // const res = await fetch('http://localhost:8000/api/users/', {
-            //     headers: { 'Authorization': `Bearer ${token}` }
-            // });
-            // const data = await res.json();
-            // setUsers(data);
-            setUsers(MOCK_USERS);
+            const res = await fetch(`${API_BASE}/users/`);
+            if (!res.ok) throw new Error('Failed to fetch users');
+            const data = await res.json();
+            setUsers(data);
         } catch (error) {
             console.error('Failed to fetch users:', error);
+            message.error('Failed to load users');
         } finally {
             setLoading(false);
         }
@@ -109,38 +95,52 @@ const Users = () => {
         fetchUsers();
     }, []);
 
-    // Create user — mock for now
-    const handleCreateUser = (values) => {
-        // TODO: Replace with POST /api/users/
-        const firstName = values.firstName.trim();
-        const lastName = values.lastName.trim();
-        const newUser = {
-            uid: Date.now().toString(),
-            firstName,
-            lastName,
-            prefix: values.prefix || '',
-            email: values.email,
-            role: values.role,
-            isActive: true,
-        };
-        setUsers((prev) => [...prev, newUser]);
-        setIsCreateModalOpen(false);
-        createForm.resetFields();
-        message.success(`User ${firstName} ${lastName} created successfully`);
+    const handleCreateUser = async (values) => {
+        try {
+            const res = await fetch(`${API_BASE}/users/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prefix: values.prefix || null,
+                    firstName: values.firstName.trim(),
+                    lastName: values.lastName.trim(),
+                    email: values.email,
+                    password: values.password,
+                    role: values.role,
+                }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.detail || 'Failed to create user');
+            }
+            setIsCreateModalOpen(false);
+            createForm.resetFields();
+            message.success(`User ${values.firstName} ${values.lastName} created successfully`);
+            fetchUsers();
+        } catch (error) {
+            message.error(error.message);
+        }
     };
 
-    // Edit user — mock for now
-    const handleEditUser = (values) => {
-        // TODO: Replace with PATCH /api/users/{uid}
-        setUsers((prev) =>
-            prev.map((u) =>
-                u.uid === editingUser.uid ? { ...u, role: values.role, isActive: values.isActive } : u
-            )
-        );
-        setIsEditModalOpen(false);
-        setEditingUser(null);
-        editForm.resetFields();
-        message.success('User updated successfully');
+    const handleEditUser = async (values) => {
+        try {
+            const res = await fetch(`${API_BASE}/users/${editingUser.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role: values.role, isActive: values.isActive }),
+            });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.detail || 'Failed to update user');
+            }
+            setIsEditModalOpen(false);
+            setEditingUser(null);
+            editForm.resetFields();
+            message.success('User updated successfully');
+            fetchUsers();
+        } catch (error) {
+            message.error(error.message);
+        }
     };
 
     const openEditModal = (record) => {
@@ -149,11 +149,18 @@ const Users = () => {
         setIsEditModalOpen(true);
     };
 
-    // Delete user — mock for now
-    const handleDeleteUser = (uid) => {
-        // TODO: Replace with DELETE /api/users/{uid}
-        setUsers((prev) => prev.filter((u) => u.uid !== uid));
-        message.success('User deleted');
+    const handleDeleteUser = async (id) => {
+        try {
+            const res = await fetch(`${API_BASE}/users/${id}`, { method: 'DELETE' });
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.detail || 'Failed to disable user');
+            }
+            message.success('User disabled successfully');
+            fetchUsers();
+        } catch (error) {
+            message.error(error.message);
+        }
     };
 
     // Reset password — always frontend (Firebase SDK)
@@ -237,10 +244,10 @@ const Users = () => {
                         </Tooltip>
                     </Popconfirm>
                     <Popconfirm
-                        title="Delete this user?"
-                        description="This action cannot be undone."
-                        onConfirm={() => handleDeleteUser(record.uid)}
-                        okText="Delete"
+                        title="Disable this user?"
+                        description="The user account will be deactivated."
+                        onConfirm={() => handleDeleteUser(record.id)}
+                        okText="Disable"
                         okButtonProps={{ danger: true }}
                     >
                         <Tooltip title="Delete User">
@@ -276,7 +283,7 @@ const Users = () => {
             <Table
                 columns={columns}
                 dataSource={users}
-                rowKey={(record) => record.uid}
+                rowKey={(record) => record.id}
                 loading={loading}
                 pagination={tableParams.pagination}
                 onChange={(pagination) => setTableParams({ pagination })}
