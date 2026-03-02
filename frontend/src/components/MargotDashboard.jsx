@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import {FORM_CONFIGS} from "../formConfigs";
 import { useEffect, useState, useMemo } from "react";
 import {
   Card,
@@ -43,17 +44,26 @@ function getDateLabel() {
   });
 }
 
+{/*TODO: ask margo about when these statuses change and if we are keeping them all*/}
+const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
+
+
+{/*TODO: makke const or something so requests component can use it*/}
 function getStatusColor(status) {
-  const s = (status || "").toString().trim().toUpperCase();
-  if (s === "OPEN") return "green";
-  if (s === "PENDING_REVIEW") return "orange";
-  if (s === "CLOSED") return "volcano";
+  const s = (status || "").toString().trim().toLowerCase();
+  if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
+  if (s === "under_review") return "orange";
+  if (s === "pending_info") return "purple";
+  if (s === "approved") return "green";
+  if (s === "submitted_for_processing") return "cyan";
+  if (s === "completed") return "green";
+  if (s === "rejected") return "volcano";
   return "default";
 }
 
 function StatusPill({ status }) {
   const s = (status || "unknown").toString().trim().toUpperCase();
-  return <Tag color={getStatusColor(s)}>{s}</Tag>;
+  return <Tag color={getStatusColor(status)}>{s}</Tag>;
 }
 
 function RequestRow({ r }) {
@@ -62,10 +72,10 @@ function RequestRow({ r }) {
       <Space size={12}>
         <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
-          <Text strong style={{ fontSize: 13 }}>{r.formType || "Request"}</Text>
+          <Text strong style={{ fontSize: 13 }}>{FORM_CONFIGS[r.request_type]?.label || "Request"}</Text>
           <br />
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {(r.requesterName || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
+            {(r.submitted_by || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
           </Text>
         </div>
       </Space>
@@ -149,18 +159,18 @@ export default function MargotDashboard() {
     fetchData();
   }, []);
 
-  
+
 const stats = useMemo(() => {
   let open = 0;
   let pendingReview = 0;
   let closed = 0;
 
   for (const r of requests) {
-    const s = (r.status || "").toString().trim().toUpperCase();
+    const s = (r.status || "").toString().trim().toLowerCase();
 
-    if (s === "OPEN") open++;
-    if (s === "PENDING_REVIEW") pendingReview++;
-    if (s === "CLOSED") closed++;
+    if (IN_PROGRESS_STATUSES.includes(s)) open++;
+    if (s === "under_review") pendingReview++;
+    if (s === "completed" || s === "rejected" || s === "approved") closed++;
   }
 
   console.log("DASHBOARD COUNTS:", { open, pendingReview, closed });
