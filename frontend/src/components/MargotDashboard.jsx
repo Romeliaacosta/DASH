@@ -75,7 +75,7 @@ function RequestRow({ r }) {
           <Text strong style={{ fontSize: 13 }}>{FORM_CONFIGS[r.request_type]?.label || "Request"}</Text>
           <br />
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {(r.submitted_by || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
+            {(r.requester || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
           </Text>
         </div>
       </Space>
