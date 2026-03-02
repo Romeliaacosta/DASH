@@ -15,6 +15,15 @@ STATUS_APPROVED = "approved"
 STATUS_REJECTED = "rejected"
 STATUS_COMPLETED = "completed"
 
+VALID_STATUSES = [
+    STATUS_SUBMITTED,
+    STATUS_PENDING_REVIEW,
+    STATUS_MORE_INFO,
+    STATUS_APPROVED,
+    STATUS_REJECTED,
+    STATUS_COMPLETED,
+]
+
 #Map of request types and default assignee UID 
 #Currently all request go to default test admin UID
 REQUEST_TYPE_ASSIGNEES = {
@@ -80,3 +89,17 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
         "status": STATUS_SUBMITTED,
     })
     return request_id
+
+def update_request_status(doc_id: str, new_status: str, message: str = None) -> None:
+    """
+    Update the status of a request.
+    Optional message saved for rejection and more info 
+    """
+    db = get_firestore_client()
+    update_data = {
+        "status": new_status,
+        "updated_at": datetime.now(timezone.utc),
+    }
+    if message:
+        update_data["status_message"] = message
+    db.collection("requests").document(doc_id).update(update_data)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header, Body
 from firebase_admin import auth as firebase_auth
 from typing import Optional
 
@@ -7,13 +7,8 @@ from app.models.requests import (
     create_request,
     #get_request,
     #get_all_requests,
-    #update_request_status, TODO: add from chelsea's code
-    STATUS_SUBMITTED,
-    STATUS_APPROVED,
-    STATUS_REJECTED,
-    STATUS_MORE_INFO,
-    STATUS_PENDING_REVIEW,
-    STATUS_COMPLETED,
+    update_request_status,
+    VALID_STATUSES,
 )
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
@@ -48,11 +43,17 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     return {"id": doc_id, "message": "Request submitted successfully."}
 
 
-#@router.get("/")
-#list all requets of given type. admin see all, regular users see only theirs
-
-
-#get a single request by ID
-
-
 #update request status (admin only)
+@router.patch("/{request_id}/{new_status}")
+def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
+    """Update the status of a request."""
+    user = get_current_user(authorization)
+    if not user.get("admin", False): 
+        raise HTTPException(status_code=403, detail="Forbidden.")
+    
+    if new_status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
+    
+    message = body.get("message")
+    update_request_status(request_id, new_status, message)
+    return {"id": request_id, "status": new_status}
