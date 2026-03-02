@@ -1,4 +1,4 @@
-import { Modal, Button, Tag, Descriptions } from 'antd';
+import { Modal, Button, Tag, Descriptions, Input } from 'antd';
 import { FORM_CONFIGS } from '../formConfigs';
 import { useState } from 'react';
 
@@ -67,7 +67,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
             {activeAction === 'reject' && (
             <div style={{ marginTop: 16 }}>
                 <p>Reason for rejection:</p>
-                <textarea
+                <Input.TextArea
                     rows={3}
                     style={{ width: '100%' }}
                     value={actionMessage}
@@ -82,7 +82,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
         {activeAction === 'more_info' && (
             <div style={{ marginTop: 16 }}>
                 <p>What information do you need?</p>
-                <textarea
+                <Input.TextArea
                     rows={3}
                     style={{ width: '100%' }}
                     value={actionMessage}
