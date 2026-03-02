@@ -28,7 +28,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
                     <Button danger onClick={() => setActiveAction('rejected')}>
                         Reject
                     </Button>
-                    <Button onClick={() => setActiveAction('more_info')}>
+                    <Button onClick={() => setActiveAction('pending_info')}>
                         Request More Info
                     </Button>
                 </div>
@@ -79,7 +79,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
                 </Button>
             </div>
         )}
-        {activeAction === 'more_info' && (
+        {activeAction === 'pending_info' && (
             <div style={{ marginTop: 16 }}>
                 <p>What information do you need?</p>
                 <Input.TextArea
@@ -89,7 +89,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
                     onChange={e => setActionMessage(e.target.value)}
                     placeholder="Enter your question..."
                 />
-                <Button onClick={() => onAction('more_info', request.id, actionMessage)}>
+                <Button onClick={() => onAction('pending_info', request.id, actionMessage)}>
                     Confirm
                 </Button>
             </div>

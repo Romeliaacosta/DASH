@@ -119,22 +119,27 @@ const Requests = () => {
       dataIndex: "status",
       key: "status",
       filters: [
-        { text: "Open", value: "open" },
-        { text: "Pending Review", value: "PENDING_REVIEW" },
-        { text: "Closed", value: "closed" },
-      ],
+        { text: "Submitted", value: "submitted" },
+        { text: "Under Review", value: "under_review" },
+        { text: "Pending Info", value: "pending_info" },
+        { text: "Approved", value: "approved" },
+        { text: "Submitted for Processing", value: "submitted_for_processing" },
+        { text: "Completed", value: "completed" },
+        { text: "Rejected", value: "rejected" },
+    ],
       
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
         const color =
-          status === "open"
-            ? "green"
-            : status === "PENDING_REVIEW"
-            ? "orange"
-            : status === "closed"
-            ? "volcano"
-            : "default";
-
+          status === "submitted"                  ? "blue"
+          : status === "under_review"             ? "orange"
+          : status === "pending_info"             ? "purple"
+          : status === "approved"                 ? "green"
+          : status === "submitted_for_processing" ? "cyan"
+          : status === "completed"                ? "green"
+          : status === "rejected"                 ? "volcano"
+          : "default";
+          
         return <Tag color={color}>{(status || "unknown").toUpperCase()}</Tag>;
       },
     },

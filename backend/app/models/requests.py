@@ -9,16 +9,18 @@ from datetime import datetime, timezone
 
 #Status constants
 STATUS_SUBMITTED = "submitted"
-STATUS_PENDING_REVIEW = "pending_review"
-STATUS_MORE_INFO = "more_info"
+STATUS_UNDER_REVIEW = "under_review"
+STATUS_PENDING_INFO = "pending_info"
 STATUS_APPROVED = "approved"
+STATUS_SUBMITTED_FOR_PROCESSING = "submitted_for_processing"
 STATUS_REJECTED = "rejected"
 STATUS_COMPLETED = "completed"
 
 VALID_STATUSES = [
     STATUS_SUBMITTED,
-    STATUS_PENDING_REVIEW,
-    STATUS_MORE_INFO,
+    STATUS_UNDER_REVIEW,
+    STATUS_PENDING_INFO,
+    STATUS_SUBMITTED_FOR_PROCESSING,
     STATUS_APPROVED,
     STATUS_REJECTED,
     STATUS_COMPLETED,
