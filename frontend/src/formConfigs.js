@@ -5,7 +5,6 @@ export const FORM_CONFIGS = {
     travel_authorization: {
         id: 'travel_authorization',
         label: 'Travel Authorization',
-        apiEndpoint: 'travel-authorization-request',
         fields: [
             {
                 name: 'destination',
@@ -63,7 +62,6 @@ export const FORM_CONFIGS = {
     reimbursement_travel: {
         id: 'reimbursement_travel',
         label: 'Reimbursement - Travel',
-        apiEndpoint: 'reimbursement-travel-request',
         fields: [
             {
                 name: 'travel_authorization_reference',
@@ -91,7 +89,6 @@ export const FORM_CONFIGS = {
     reimbursement_other: {
         id: 'reimbursement_other',
         label: 'Reimbursement - Other',
-        apiEndpoint: 'reimbursement-other-request',
         fields: [
             {
                 name: 'expense_type',
@@ -120,7 +117,6 @@ export const FORM_CONFIGS = {
     appointment: {
         id: 'appointment',
         label: 'Appointment',
-        apiEndpoint: 'appointment-request',
         fields: [
             {
                 name: 'student_name',
@@ -217,7 +213,6 @@ export const FORM_CONFIGS = {
     voucher: {
         id: 'voucher',
         label: 'Voucher',
-        apiEndpoint: 'voucher-request',
         fields: [
             {
                 name: 'payment_type',
@@ -249,7 +244,6 @@ export const FORM_CONFIGS = {
     purchase_order: {
         id: 'purchase_order',
         label: 'Purchase Order',
-        apiEndpoint: 'purchase-order-request',
         fields: [
             {
                 name: 'items_list',
@@ -289,7 +283,6 @@ export const FORM_CONFIGS = {
     snoa: {
         id: 'snoa',
         label: 'Student Notice of Award',
-        apiEndpoint: 'snoa-request',
         fields: [
             {
                 name: 'student_name',
@@ -339,7 +332,6 @@ export const FORM_CONFIGS = {
     stipend: {
         id: 'stipend',
         label: 'Stipend',
-        apiEndpoint: 'stipend-request',
         fields: [
             {
                 name: 'student_name',
@@ -382,7 +374,6 @@ export const FORM_CONFIGS = {
     transfer: {
         id: 'transfer',
         label: 'Transfer',
-        apiEndpoint: 'transfer-request',
         fields: [
             {
                 name: 'from_account',

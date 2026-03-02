@@ -31,7 +31,7 @@ const NewRequest = () => {
             const token = await currentUser.getIdToken();
 
 
-            const response = await fetch( `http://localhost:8000/api/${selectedFormType.apiEndpoint}/`,
+            const response = await fetch( `http://localhost:8000/api/requests/${selectedFormType.id}/`,
                 {
                   method: 'POST',
                   headers: {
