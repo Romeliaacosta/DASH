@@ -3,6 +3,6 @@ uvicorn
 python-dotenv
 python-docx
 reportlab
-pydantic
+pydantic[email]
 firebase-admin
 pydancic[email]
