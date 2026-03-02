@@ -1,3 +1,6 @@
+// Admin-only page for managing system users (CRUD).
+// Talks to the FastAPI backend for user operations and uses
+// Firebase Auth directly for password reset emails.
 import { useState, useEffect } from 'react';
 import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
@@ -6,8 +9,10 @@ import { auth } from '../firebaseConfig';
 
 const { Title, Text } = Typography;
 
+// Dev-only base URL — will need to change for production deployment
 const API_BASE = 'http://localhost:8000/api';
 
+// Keep these in sync with the backend UserCreate/UserUpdate schemas
 const ROLE_OPTIONS = [
     { label: 'Administrator', value: 'admin' },
     { label: 'Front Desk', value: 'front_desk' },
@@ -37,7 +42,7 @@ const roleLabelMap = {
     new_hire: 'New Hire',
 };
 
-// Reusable search filter for table columns
+// Reusable search filter factory — avoids duplicating filter logic per column
 const getSearchFilterProps = (dataIndex) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
         <>
@@ -76,6 +81,7 @@ const Users = () => {
         pagination: { current: 1, pageSize: 10 },
     });
 
+    // Central fetch — called on mount and after every create/edit/delete for consistency
     const fetchUsers = async () => {
         setLoading(true);
         try {
@@ -149,6 +155,7 @@ const Users = () => {
         setIsEditModalOpen(true);
     };
 
+    // Soft-delete — backend disables the Firebase Auth account and sets isActive to false
     const handleDeleteUser = async (id) => {
         try {
             const res = await fetch(`${API_BASE}/users/${id}`, { method: 'DELETE' });
@@ -163,7 +170,8 @@ const Users = () => {
         }
     };
 
-    // Reset password — always frontend (Firebase SDK)
+    // Password reset goes through Firebase client SDK, not the backend,
+    // since Firebase owns the email delivery flow
     const handleResetPassword = async (email) => {
         try {
             await sendPasswordResetEmail(auth, email);
@@ -173,6 +181,7 @@ const Users = () => {
         }
     };
 
+    // Table columns — sortable names, searchable email, filterable role/status, action buttons
     const columns = [
         {
             title: 'Last Name',
@@ -287,6 +296,7 @@ const Users = () => {
                 loading={loading}
                 pagination={tableParams.pagination}
                 onChange={(pagination) => setTableParams({ pagination })}
+                scroll={{ x: 800 }}
                 style={{ marginTop: 24 }}
             />
 

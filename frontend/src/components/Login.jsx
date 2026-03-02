@@ -1,3 +1,5 @@
+// Login page — handles email/password auth via Firebase,
+// a "forgot password" flow, and demo access buttons for testing.
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { Form, Input, Button, Alert, Modal } from 'antd';
@@ -6,12 +8,18 @@ import { useAuth } from '../contexts/AuthContext';
 import './Login.css';
 
 const Login = () => {
+    // All hooks must be declared before any early return (React rules of hooks)
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+    const [forgotModalOpen, setForgotModalOpen] = useState(false);
+    const [resetLoading, setResetLoading] = useState(false);
+    const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
+    // Separate Form instance so forgot-password fields stay independent from login form
+    const [forgotForm] = Form.useForm();
     const { user, login, resetPassword } = useAuth();
     const navigate = useNavigate();
 
-    // Redirect to dashboard if already logged in
+    // If already authenticated, skip the login form entirely
     if (user) {
         return <Navigate to="/dashboard" replace />;
     }
@@ -23,6 +31,7 @@ const Login = () => {
             await login(values.email, values.password);
             navigate('/dashboard');
         } catch (err) {
+            // Firebase returns specific error codes — map to user-friendly messages
             switch (err.code) {
                 case 'auth/invalid-credential':
                 case 'auth/wrong-password':
@@ -40,17 +49,12 @@ const Login = () => {
         }
     };
 
+    // Demo buttons for quick testing — only admin works, others disabled in UI
     const handleDemoLogin = (role) => {
         if (role === 'admin') {
             navigate('/dashboard');
         }
     };
-
-    // Forgot Password state
-    const [forgotModalOpen, setForgotModalOpen] = useState(false);
-    const [resetLoading, setResetLoading] = useState(false);
-    const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
-    const [forgotForm] = Form.useForm();
 
     const handleForgotPassword = async (values) => {
         setResetLoading(true);
