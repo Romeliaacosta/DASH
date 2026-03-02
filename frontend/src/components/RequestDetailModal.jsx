@@ -1,11 +1,11 @@
-import { Modal, Button, Tag, Descriptions } from 'antd';
+import { Modal, Button, Tag, Descriptions, Input } from 'antd';
 import { FORM_CONFIGS } from '../formConfigs';
 import { useState } from 'react';
 
 const RequestDetailModal = ({ request, onClose, onAction }) => {
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
-    const config = FORM_CONFIGS[request?.formType];
+    const config = FORM_CONFIGS[request?.request_type];
 
     //change labels like requesterName to Requester Name when fetching from firebase
     const formatLabel = (key) => {
@@ -22,13 +22,13 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
             title={config?.label ?? request?.formType}
             footer={
                 <div>
-                    <Button type="primary" onClick={() => onAction('approve', request.id)}>
+                    <Button type="primary" onClick={() => onAction('approved', request.id)}>
                         Approve
                     </Button>
-                    <Button danger onClick={() => setActiveAction('reject')}>
+                    <Button danger onClick={() => setActiveAction('rejected')}>
                         Reject
                     </Button>
-                    <Button onClick={() => setActiveAction('more_info')}>
+                    <Button onClick={() => setActiveAction('pending_info')}>
                         Request More Info
                     </Button>
                 </div>
@@ -64,32 +64,32 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
             )}
 
             {/*reject or more info input */}
-            {activeAction === 'reject' && (
+            {activeAction === 'rejected' && (
             <div style={{ marginTop: 16 }}>
                 <p>Reason for rejection:</p>
-                <textarea
+                <Input.TextArea
                     rows={3}
                     style={{ width: '100%' }}
                     value={actionMessage}
                     onChange={e => setActionMessage(e.target.value)}
                     placeholder="Enter reason..."
                 />
-                <Button danger onClick={() => onAction('reject', request.id, actionMessage)}>
+                <Button danger onClick={() => onAction('rejected', request.id, actionMessage)}>
                     Confirm Rejection
                 </Button>
             </div>
         )}
-        {activeAction === 'more_info' && (
+        {activeAction === 'pending_info' && (
             <div style={{ marginTop: 16 }}>
                 <p>What information do you need?</p>
-                <textarea
+                <Input.TextArea
                     rows={3}
                     style={{ width: '100%' }}
                     value={actionMessage}
                     onChange={e => setActionMessage(e.target.value)}
                     placeholder="Enter your question..."
                 />
-                <Button onClick={() => onAction('more_info', request.id, actionMessage)}>
+                <Button onClick={() => onAction('pending_info', request.id, actionMessage)}>
                     Confirm
                 </Button>
             </div>
