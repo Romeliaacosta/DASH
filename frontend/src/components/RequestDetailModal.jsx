@@ -5,7 +5,7 @@ import { useState } from 'react';
 const RequestDetailModal = ({ request, onClose, onAction }) => {
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
-    const config = FORM_CONFIGS[request?.formType];
+    const config = FORM_CONFIGS[request?.request_type];
 
     //change labels like requesterName to Requester Name when fetching from firebase
     const formatLabel = (key) => {
