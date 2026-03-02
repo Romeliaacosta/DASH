@@ -5,9 +5,9 @@ from typing import Optional
 from app.models.requests import (
     BaseRequest, 
     create_request,
-    get_request,
-    get_all_requests,
-    update_request_status,
+    #get_request,
+    #get_all_requests,
+    #update_request_status, TODO: add from chelsea's code
     STATUS_SUBMITTED,
     STATUS_APPROVED,
     STATUS_REJECTED,
@@ -39,7 +39,7 @@ def get_current_user(authorization:Optional[str] = None):
 
 #routes
 
-@router.post(f"/{request_type}", status_code=201)
+@router.post("/{request_type}", status_code=201)
 def submit_request(request_type: str, data: BaseRequest, authorization: Optional[str] = Header(default=None)):
     """Submit a new request given type."""
 
@@ -47,7 +47,8 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     doc_id = create_request(data, request_type = request_type, submitted_by_uid=user["uid"])
     return {"id": doc_id, "message": "Request submitted successfully."}
 
-@router.get("/")
+
+#@router.get("/")
 #list all requets of given type. admin see all, regular users see only theirs
 
 
