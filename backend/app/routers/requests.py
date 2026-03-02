@@ -1,0 +1,61 @@
+from fastapi import APIRouter, HTTPException, Header, Body
+from firebase_admin import auth as firebase_auth
+from typing import Optional
+
+from app.models.requests import (
+    BaseRequest, 
+    create_request,
+    #get_request,
+    #get_all_requests,
+    update_request_status,
+    VALID_STATUSES,
+)
+
+router = APIRouter(prefix="/api/requests", tags=["Requests"])
+
+
+def get_current_user(authorization:Optional[str] = None):
+    """
+    Expects an Authorization header from the React frontend:
+    Returns the decoded Firebase tocken
+    """
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Authorization header missing.")
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid authorization header format.")
+    token = authorization.split("Bearer ")[1]
+    try: 
+        decoded_token = firebase_auth.verify_id_token(token)
+        return decoded_token
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token.")
+
+
+
+#routes
+
+@router.post("/{request_type}", status_code=201)
+def submit_request(request_type: str, data: BaseRequest, authorization: Optional[str] = Header(default=None)):
+    """Submit a new request given type."""
+
+    user = get_current_user(authorization)
+    doc_id = create_request(data, request_type = request_type, submitted_by_uid=user["uid"])
+    return {"id": doc_id, "message": "Request submitted successfully."}
+
+
+#update request status (admin only)
+@router.patch("/{request_id}/{new_status}")
+def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
+    """Update the status of a request."""
+    user = get_current_user(authorization)
+
+    #TODO: uncomment this when we have a proper admin system and roles
+    #if not user.get("admin", False): 
+    #    raise HTTPException(status_code=403, detail="Forbidden.")
+    
+    if new_status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
+    
+    message = body.get("message")
+    update_request_status(request_id, new_status, message)
+    return {"id": request_id, "status": new_status}

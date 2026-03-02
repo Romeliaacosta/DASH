@@ -1,7 +1,8 @@
 # backend/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import travel_authorization, users
+from app.routers import requests as requests_router
+from app.routers import users 
 from app.firebase import get_firestore_client
 
 
@@ -20,10 +21,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# register routers TODO: add rest of request types here
 app.include_router(users.router, prefix="/api")
 
-app.include_router(travel_authorization.router)
+app.include_router(requests_router.router)
 
 
 @app.get("/api/home")
