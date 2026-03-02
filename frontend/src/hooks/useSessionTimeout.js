@@ -22,6 +22,9 @@ export default function useSessionTimeout() {
     const warningRef = useRef(null);
     const countdownRef = useRef(null);
     const lastActivityRef = useRef(Date.now());
+    // Ref mirrors showWarning state so the activity handler can read it
+    // without stale closure issues (useCallback captures state at creation time)
+    const showWarningRef = useRef(false);
 
     const clearTimers = useCallback(() => {
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -31,6 +34,7 @@ export default function useSessionTimeout() {
 
     const handleLogout = useCallback(async () => {
         clearTimers();
+        showWarningRef.current = false;
         setShowWarning(false);
         setSecondsLeft(60);
         try {
@@ -43,11 +47,13 @@ export default function useSessionTimeout() {
 
     const resetTimers = useCallback(() => {
         clearTimers();
+        showWarningRef.current = false;
         setShowWarning(false);
         setSecondsLeft(60);
 
         // Show warning 1 minute before logout and start countdown
         warningRef.current = setTimeout(() => {
+            showWarningRef.current = true;
             setShowWarning(true);
             setSecondsLeft(60);
 
@@ -70,6 +76,8 @@ export default function useSessionTimeout() {
     }, [clearTimers, handleLogout]);
 
     const handleActivity = useCallback(() => {
+        // Once the warning is visible, only the modal buttons should control the flow
+        if (showWarningRef.current) return;
         const now = Date.now();
         // Throttle resets so mousemove doesn't fire hundreds of times per second
         if (now - lastActivityRef.current < THROTTLE_MS) return;
@@ -79,6 +87,7 @@ export default function useSessionTimeout() {
 
     // User clicked "Stay Logged In" on the warning modal
     const dismissWarning = useCallback(() => {
+        showWarningRef.current = false;
         setShowWarning(false);
         setSecondsLeft(60);
         lastActivityRef.current = Date.now();

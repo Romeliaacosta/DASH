@@ -16,7 +16,7 @@ const Login = () => {
     const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
     // Separate Form instance so forgot-password fields stay independent from login form
     const [forgotForm] = Form.useForm();
-    const { user, login, resetPassword } = useAuth();
+    const { user, login, resetPassword, demoLogin } = useAuth();
     const navigate = useNavigate();
 
     // If already authenticated, skip the login form entirely
@@ -49,11 +49,10 @@ const Login = () => {
         }
     };
 
-    // Demo buttons for quick testing — only admin works, others disabled in UI
+    // Demo buttons — bypass Firebase auth and set a mock user with the selected role
     const handleDemoLogin = (role) => {
-        if (role === 'admin') {
-            navigate('/dashboard');
-        }
+        demoLogin(role);
+        navigate('/dashboard');
     };
 
     const handleForgotPassword = async (values) => {
@@ -169,13 +168,22 @@ const Login = () => {
                         >
                             Administrator
                         </button>
-                        <button className="demo-btn demo-btn-disabled" disabled>
+                        <button
+                            className="demo-btn"
+                            onClick={() => handleDemoLogin('front_desk')}
+                        >
                             Front Desk
                         </button>
-                        <button className="demo-btn demo-btn-disabled" disabled>
+                        <button
+                            className="demo-btn"
+                            onClick={() => handleDemoLogin('faculty')}
+                        >
                             Faculty
                         </button>
-                        <button className="demo-btn demo-btn-disabled" disabled>
+                        <button
+                            className="demo-btn"
+                            onClick={() => handleDemoLogin('new_hire')}
+                        >
                             New Hire
                         </button>
                     </div>
