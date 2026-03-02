@@ -185,6 +185,7 @@ const Requests = () => {
           onClick: () => setSelectedRequest(record),
           style: { cursor: "pointer" },
         })}
+        scroll={{ x: 800 }}
       />
 
       <RequestDetailModal

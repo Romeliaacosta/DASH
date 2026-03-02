@@ -2,7 +2,7 @@
 // Talks to the FastAPI backend for user operations and uses
 // Firebase Auth directly for password reset emails.
 import { useState, useEffect } from 'react';
-import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip } from 'antd';
+import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip, List, Card, Grid } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebaseConfig';
@@ -70,8 +70,12 @@ const getSearchFilterProps = (dataIndex) => ({
 
 const Users = () => {
     const { token } = theme.useToken();
+    const screens = Grid.useBreakpoint();
+    const isMobile = !screens.md;
+
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [mobileSearch, setMobileSearch] = useState('');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
@@ -100,6 +104,18 @@ const Users = () => {
     useEffect(() => {
         fetchUsers();
     }, []);
+
+    // Client-side filter for mobile card view — replaces the table's built-in column filters
+    const filteredUsers = mobileSearch
+        ? users.filter((u) => {
+              const query = mobileSearch.toLowerCase();
+              return (
+                  u.firstName?.toLowerCase().includes(query) ||
+                  u.lastName?.toLowerCase().includes(query) ||
+                  u.email?.toLowerCase().includes(query)
+              );
+          })
+        : users;
 
     const handleCreateUser = async (values) => {
         try {
@@ -180,6 +196,50 @@ const Users = () => {
             message.error('Failed to send password reset email');
         }
     };
+
+    // Card layout for a single user — shown on mobile instead of a table row
+    const UserCard = ({ user }) => (
+        <Card size="small" styles={{ body: { padding: 16 } }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text strong>{user.firstName} {user.lastName}</Text>
+                <Tag color={roleColors[user.role] || 'default'}>
+                    {(roleLabelMap[user.role] || user.role).toUpperCase()}
+                </Tag>
+            </div>
+            <Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 13 }}>
+                {user.email}
+            </Text>
+            <Tag color={user.isActive ? 'green' : 'volcano'} style={{ marginTop: 8 }}>
+                {user.isActive ? 'ACTIVE' : 'INACTIVE'}
+            </Tag>
+            <Space style={{ marginTop: 12 }}>
+                <Tooltip title="Edit User">
+                    <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(user)} />
+                </Tooltip>
+                <Popconfirm
+                    title="Send password reset email?"
+                    description={`A reset link will be sent to ${user.email}`}
+                    onConfirm={() => handleResetPassword(user.email)}
+                    okText="Send"
+                >
+                    <Tooltip title="Reset Password">
+                        <Button type="text" icon={<LockOutlined />} />
+                    </Tooltip>
+                </Popconfirm>
+                <Popconfirm
+                    title="Disable this user?"
+                    description="The user account will be deactivated."
+                    onConfirm={() => handleDeleteUser(user.id)}
+                    okText="Disable"
+                    okButtonProps={{ danger: true }}
+                >
+                    <Tooltip title="Delete User">
+                        <Button type="text" danger icon={<DeleteOutlined />} />
+                    </Tooltip>
+                </Popconfirm>
+            </Space>
+        </Card>
+    );
 
     // Table columns — sortable names, searchable email, filterable role/status, action buttons
     const columns = [
@@ -288,17 +348,46 @@ const Users = () => {
                 </Button>
             </div>
 
-            {/* Users Table */}
-            <Table
-                columns={columns}
-                dataSource={users}
-                rowKey={(record) => record.id}
-                loading={loading}
-                pagination={tableParams.pagination}
-                onChange={(pagination) => setTableParams({ pagination })}
-                scroll={{ x: 800 }}
-                style={{ marginTop: 24 }}
-            />
+            {/* Table on desktop, card list on mobile */}
+            {isMobile ? (
+                <>
+                    <Input.Search
+                        placeholder="Search by name or email"
+                        allowClear
+                        value={mobileSearch}
+                        onChange={(e) => setMobileSearch(e.target.value)}
+                        style={{ marginTop: 24, marginBottom: 16 }}
+                    />
+                    <List
+                        dataSource={filteredUsers}
+                        loading={loading}
+                        pagination={{
+                            ...tableParams.pagination,
+                            onChange: (page, pageSize) => setTableParams({
+                                pagination: { current: page, pageSize },
+                            }),
+                        }}
+                        grid={{ gutter: 16, column: 1 }}
+                        renderItem={(user) => (
+                            <List.Item style={{ padding: 0, marginBottom: 0 }}>
+                                <UserCard user={user} />
+                            </List.Item>
+                        )}
+                        locale={{ emptyText: 'No users found' }}
+                    />
+                </>
+            ) : (
+                <Table
+                    columns={columns}
+                    dataSource={users}
+                    rowKey={(record) => record.id}
+                    loading={loading}
+                    pagination={tableParams.pagination}
+                    onChange={(pagination) => setTableParams({ pagination })}
+                    scroll={{ x: 800 }}
+                    style={{ marginTop: 24 }}
+                />
+            )}
 
             {/* Add User Modal */}
             <Modal
