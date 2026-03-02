@@ -2,7 +2,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import requests as requests_router
+from app.routers import users 
 from app.firebase import get_firestore_client
+
 
 app = FastAPI()
 
@@ -19,7 +21,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(users.router, prefix="/api")
+
 app.include_router(requests_router.router)
+
 
 @app.get("/api/home")
 def read_root():
