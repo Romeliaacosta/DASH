@@ -15,6 +15,20 @@ STATUS_APPROVED = "approved"
 STATUS_REJECTED = "rejected"
 STATUS_COMPLETED = "completed"
 
+#Map of request types and default assignee UID 
+#Currently all request go to default test admin UID
+REQUEST_TYPE_ASSIGNEES = {
+    "travel_authorization": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "reimbursement_travel": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "reimbursement_other": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "purchase_order": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "appointment": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "snoa": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "stipend": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "transfer": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "voucher": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+}
+
 #pydanitic schena
 class BaseRequest(BaseModel):
     """
@@ -60,7 +74,8 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
         **data.model_dump(),
         "request_id": request_id,
         "request_type": request_type,
-        "submitted_by": submitted_by_uid,
+        "requester": submitted_by_uid,
+        "assignee" : REQUEST_TYPE_ASSIGNEES[request_type],
         "submitted_at": datetime.now(timezone.utc),
         "status": STATUS_SUBMITTED,
     })
