@@ -5,6 +5,7 @@ import { Table, Tag, Input, Button, Typography } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import RequestDetailModal from "./RequestDetailModal";
 import { auth } from "../firebaseConfig";
+import {FORM_CONFIGS} from "../formConfigs";
 
 const Requests = () => {
   const [data, setData] = useState([]);
@@ -100,6 +101,7 @@ const Requests = () => {
       title: "Type",
       dataIndex: "request_type",
       key: "request_type",
+      render: (request_type) => FORM_CONFIGS[request_type]?.label || "Request",
       ...makeSearchFilter("request_type"),
     },
     {
@@ -139,7 +141,7 @@ const Requests = () => {
           : status === "completed"                ? "green"
           : status === "rejected"                 ? "volcano"
           : "default";
-          
+
         return <Tag color={color}>{(status || "unknown").toUpperCase()}</Tag>;
       },
     },
