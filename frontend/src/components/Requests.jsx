@@ -4,6 +4,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
 import RequestDetailModal from "./RequestDetailModal";
+import { auth } from "../firebaseConfig";
 
 const Requests = () => {
   const [data, setData] = useState([]);
@@ -44,9 +45,24 @@ const Requests = () => {
     fetchData();
   }, []);
 
-  const handleAction = (action, requestId, message) => {
-    console.log(`Action: ${action} for request: ${requestId} with message: ${message}`);
-    setSelectedRequest(null);
+  const handleAction = async(action, requestId, message) => {
+    try {
+      const currentUser = auth.currentUser;
+      const token = await currentUser.getIdToken();
+
+      await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ message }),
+      });
+      setSelectedRequest(null); //close the modal
+      fetchData(); //refresh the table
+    } catch (error) {
+      console.error('Error updating request status: ', error);
+    }
   };
 
   const makeSearchFilter = (dataIndex) => ({

@@ -22,10 +22,10 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
             title={config?.label ?? request?.formType}
             footer={
                 <div>
-                    <Button type="primary" onClick={() => onAction('approve', request.id)}>
+                    <Button type="primary" onClick={() => onAction('approved', request.id)}>
                         Approve
                     </Button>
-                    <Button danger onClick={() => setActiveAction('reject')}>
+                    <Button danger onClick={() => setActiveAction('rejected')}>
                         Reject
                     </Button>
                     <Button onClick={() => setActiveAction('more_info')}>
@@ -64,7 +64,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
             )}
 
             {/*reject or more info input */}
-            {activeAction === 'reject' && (
+            {activeAction === 'rejected' && (
             <div style={{ marginTop: 16 }}>
                 <p>Reason for rejection:</p>
                 <Input.TextArea
@@ -74,7 +74,7 @@ const RequestDetailModal = ({ request, onClose, onAction }) => {
                     onChange={e => setActionMessage(e.target.value)}
                     placeholder="Enter reason..."
                 />
-                <Button danger onClick={() => onAction('reject', request.id, actionMessage)}>
+                <Button danger onClick={() => onAction('rejected', request.id, actionMessage)}>
                     Confirm Rejection
                 </Button>
             </div>
