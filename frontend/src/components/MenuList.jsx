@@ -1,10 +1,13 @@
+//this page is for the sidebar
 import { Menu } from 'antd';
 import { HomeOutlined, BookOutlined, DollarOutlined, PaperClipOutlined, TeamOutlined } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 
 const MenuList = () => {
     const location = useLocation();
     const selectedKeys = [location.pathname];
+    const { role } = useAuth();
 
     return (
         <Menu theme="dark" selectedKeys={selectedKeys} mode="inline" className="menu-bar">
@@ -29,7 +32,10 @@ const MenuList = () => {
                 <Menu.Item key="travel-auth">Travel Authentication</Menu.Item>
             </Menu.SubMenu>
             <Menu.SubMenu key="management" icon={<TeamOutlined />} title="Management">
-                <Menu.Item key="users">Users</Menu.Item>
+                {/* Only admins can see the Users page */}
+                {role === 'admin' && (
+                    <Menu.Item key="/users"><Link to="/users">Users</Link></Menu.Item>
+                )}
                 <Menu.Item key="schedules">Schedules</Menu.Item>
                 <Menu.Item key="inventory">Inventory</Menu.Item>
             </Menu.SubMenu>

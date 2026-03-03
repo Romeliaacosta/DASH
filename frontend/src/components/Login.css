@@ -4,7 +4,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #020617;
+    background-color: #0b1120;
     background-image:
         radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
         radial-gradient(ellipse at 80% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 50%);
@@ -46,66 +46,26 @@
 .login-card .form-label {
     font-size: 13px;
     font-weight: 500;
-    color: #94a3b8;
 }
 
-/* Override Ant Design Input styles for dark theme */
+/* Login-specific input overrides — darker input background than default theme */
 .login-card .ant-input-affix-wrapper,
 .login-card .ant-input {
     background-color: #232a3b !important;
-    border: 1px solid #334155 !important;
-    color: #f1f5f9 !important;
     border-radius: 10px !important;
     padding: 14px 16px !important;
-    font-family: 'DM Sans', sans-serif;
-    font-size: 14px;
 }
 
-.login-card .ant-input-affix-wrapper:hover,
-.login-card .ant-input:hover {
-    border-color: #3b82f6 !important;
-}
-
-.login-card .ant-input-affix-wrapper:focus,
-.login-card .ant-input-affix-wrapper-focused,
-.login-card .ant-input:focus {
-    border-color: #3b82f6 !important;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2) !important;
-}
-
-.login-card .ant-input-prefix {
-    color: #64748b !important;
-    margin-right: 8px;
-}
-
-.login-card .ant-input::placeholder {
-    color: #64748b !important;
-}
-
-.login-card .ant-input-password-icon {
-    color: #64748b !important;
-}
-
-/* Ant Design form item label */
-.login-card .ant-form-item-label > label {
-    color: #94a3b8 !important;
-}
-
-/* Sign In button */
+/* Sign In button — custom size and hover animation */
 .login-button {
-    background-color: #3b82f6 !important;
-    border: none !important;
     border-radius: 10px !important;
     height: 48px !important;
-    font-family: 'DM Sans', sans-serif !important;
     font-size: 15px !important;
     font-weight: 600 !important;
     margin-top: 8px;
-    transition: all 0.2s ease !important;
 }
 
 .login-button:hover {
-    background-color: #2563eb !important;
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3) !important;
 }
@@ -125,6 +85,13 @@
 .login-card .ant-form-item-explain-error {
     color: #f87171 !important;
     font-size: 12px;
+}
+
+/* ===== Forgot Password Link ===== */
+.forgot-password-link {
+    text-align: center;
+    margin-top: -8px;
+    margin-bottom: 8px;
 }
 
 /* ===== Quick Demo Access Section ===== */
@@ -170,3 +137,4 @@
     opacity: 0.4;
     cursor: not-allowed;
 }
+

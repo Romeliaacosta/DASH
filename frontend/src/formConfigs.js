@@ -5,7 +5,6 @@ export const FORM_CONFIGS = {
     travel_authorization: {
         id: 'travel_authorization',
         label: 'Travel Authorization',
-        apiEndpoint: 'travel-authorization-request',
         fields: [
             {
                 name: 'destination',
@@ -63,7 +62,6 @@ export const FORM_CONFIGS = {
     reimbursement_travel: {
         id: 'reimbursement_travel',
         label: 'Reimbursement - Travel',
-        apiEndpoint: 'reimbursement-travel-request',
         fields: [
             {
                 name: 'travel_authorization_reference',
@@ -86,6 +84,333 @@ export const FORM_CONFIGS = {
                 required: false,
                 placeholder: 'e.g. Grant #1234',
             }
+        ]
+    },
+    reimbursement_other: {
+        id: 'reimbursement_other',
+        label: 'Reimbursement - Other',
+        fields: [
+            {
+                name: 'expense_type',
+                label: 'Expense Type',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. supplies, equipment, etc.',
+            },
+            {
+                name: 'funding_source',
+                label: 'Funding Source',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Grant #1234',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your expense',
+                rows: 5,
+            }
+        ]
+    },
+    appointment: {
+        id: 'appointment',
+        label: 'Appointment',
+        fields: [
+            {
+                name: 'student_name',
+                label: 'Student Name',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. John Doe'
+            },
+            {
+                name: 'student_id',
+                label: 'Student ID',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. 80000000',
+            },
+            {
+                name: 'student_email',
+                label: 'Student Email',
+                type: 'email',
+                required: true,
+                placeholder: 'e.g. john.doe@miners.utep.edu',
+            },
+            {
+                name: 'student_phone',
+                label: 'Student Phone',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. 123-456-7890'
+            },
+            {
+                name: 'level_of_study',
+                label: 'Level of Study',
+                type: 'radio',
+                    required: true,
+                    options: [
+                        { label: 'Undergraduate', value: 'undergraduate' },
+                        { label: "Master's", value: 'masters' },
+                        { label: 'Doctoral', value: 'doctoral' },
+                    ],
+            },
+            {
+                name: 'academic_year',
+                label: 'Academic Year',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. 2024-2025',
+            },
+            {
+                name: 'position',
+                label: 'Position',
+                type: 'radio',
+                required: true,
+                options: [
+                    { label: 'Research Assistant', value: 'researcher_assistant' },
+                    { label: 'Teaching Assistant', value: 'teaching_assistant' },
+                    { label: 'Front Desk', value: 'front_desk' },
+                    { label: 'Other', value: 'other' },
+                ]
+            },
+            {
+                name: 'salary_rate',
+                label: 'Salary Rate',
+                type: 'number',
+                required: true,
+                placeholder: 'e.g. 15.00',
+            },
+            {
+                name: 'funding_source',
+                label: 'Funding Source',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Grant #1234',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+            },
+            {
+                name: 'start_date',
+                label: 'Start Date',
+                type: 'date',
+                required: true,
+            },
+            {
+                name: 'end_date',
+                label: 'End Date',
+                type: 'date',
+                required: true,
+            },
+        ]
+    }, 
+    voucher: {
+        id: 'voucher',
+        label: 'Voucher',
+        fields: [
+            {
+                name: 'payment_type',
+                label: 'Payment Type',
+                type: 'radio',
+                required: true,
+                options: [
+                    { label: 'Vendor', value: 'vendor' },
+                    { label: 'Interdepartmental', value: 'interdepartmental' },
+                ]
+            }, 
+            {
+                name: 'funding_source',
+                label: 'Funding Source',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Grant #1234',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your voucher',
+                rows: 5,
+            }
+        ]
+    },
+    purchase_order: {
+        id: 'purchase_order',
+        label: 'Purchase Order',
+        fields: [
+            {
+                name: 'items_list',
+                label: 'Items List',
+                type: 'item-list',
+                required: true,
+                columns: [
+                    { name: 'description', label: 'Description', type: 'text', placeholder: 'e.g. Office Chair' },
+                    { name: 'quantity',    label: 'Quantity',    type: 'number', placeholder: 'e.g. 2' },
+                    { name: 'unit_price',  label: 'Unit Price',  type: 'number', placeholder: 'e.g. 49.99' },
+                ],
+            },
+            {
+                name: 'preferred_supplier',
+                label: 'Preferred Supplier',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Staples',
+            },
+            {
+                name: 'funding_source',
+                label: 'Funding Source',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Grant #1234',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your purchase order',
+                rows: 5,
+            },
+        ]
+    },
+    snoa: {
+        id: 'snoa',
+        label: 'Student Notice of Award',
+        fields: [
+            {
+                name: 'student_name',
+                label: 'Student Name',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. John Doe'
+            },
+            {
+                name: 'student_id',
+                label: 'Student ID',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. 80000000',
+            },
+            {
+                name: 'student_email',
+                label: 'Student Email',
+                type: 'email',
+                required: true,
+                placeholder: 'e.g. john.doe@miners.utep.edu',
+            },
+            {
+                name: 'amount',
+                label: 'Amount',
+                type: 'number',
+                required: true,
+                placeholder: 'e.g. 1000.00',
+            },
+            {
+                name: 'funding_source',
+                label: 'Funding Source',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Grant #1234',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your student notice of award',
+                rows: 5,
+            },
+        ]
+    },
+    stipend: {
+        id: 'stipend',
+        label: 'Stipend',
+        fields: [
+            {
+                name: 'student_name',
+                label: 'Student Name',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. John Doe'
+            },
+            {
+                name: 'student_id',
+                label: 'Student ID',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. 80000000',
+            },
+            {
+                name: 'student_email',
+                label: 'Student Email',
+                type: 'email',
+                required: true,
+                placeholder: 'e.g. john.doe@miners.utep.edu',
+            },
+            {
+                name: 'amount',
+                label: 'Amount',
+                type: 'number',
+                required: true,
+                placeholder: 'e.g. 1000.00',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your stipend',
+                rows: 5,
+            },
+        ]
+    },
+    transfer: {
+        id: 'transfer',
+        label: 'Transfer',
+        fields: [
+            {
+                name: 'from_account',
+                label: 'From Account',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Account #1234',
+            },
+            {
+                name: 'to_account',
+                label: 'To Account',
+                type: 'text',
+                required: true,
+                placeholder: 'e.g. Account #1234',
+            },
+            {
+                name: 'from_subaccount',
+                label: 'From Subaccount',
+                type: 'text',
+                required: false,
+                placeholder: 'e.g. Grant #1234-01 (if same account)',
+            },
+            {
+                name: 'to_subaccount',
+                label: 'To Subaccount',
+                type: 'text',
+                required: false,
+                placeholder: 'e.g. Grant #1234-02 (if same account)',
+            },
+            {
+                name: 'justification',
+                label: 'Justification',
+                type: 'textarea',
+                required: true,
+                placeholder: 'Please provide a detailed explanation for your transfer',
+                rows: 5,
+            },
         ]
     }
 };

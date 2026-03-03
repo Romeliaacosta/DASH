@@ -1,220 +1,238 @@
 import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import {FORM_CONFIGS} from "../formConfigs";
+import { useEffect, useState, useMemo } from "react";
+import {
+  Card,
+  Row,
+  Col,
+  Typography,
+  Button,
+  Tag,
+  Spin,
+  Divider,
+  Space,
+  Avatar,
+  theme,
+} from "antd";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  ClockCircleOutlined,
+  InfoCircleOutlined,
+  CheckCircleOutlined,
+} from "@ant-design/icons";
 
-const margot = {
-  name: "Margot Moran",
-  initials: "JD",
-  role: "Administrator",
-  dateLabel: "Wednesday, February 10, 2026",
-};
+import { useAuth } from "../contexts/AuthContext";
+import { db } from "../firebaseConfig";
+import { collection, getDocs } from "firebase/firestore";
 
-const stats = [
-  { label: "Under Review", value: 18, color: "blue" },
-  { label: "Pending Info", value: 5, color: "amber" },
-  { label: "Approved Today", value: 7, color: "green" },
-  { label: "Account Alerts", value: 2, color: "red" },
-];
+const { Title, Text } = Typography;
 
-//const requestsNeedingAttention = [
-  //{
-    //id: "REQ-2026-0142",
-    //title: "Travel Reimbursement",
-    //meta: "Dr. Mejia • Submitted Feb 2",
-    //status: "Under Review", 
-  //},
-  //{
-    //id: "REQ-2026-0139",
-    //title: "Purchase Order – Lab Equipment",
-    //meta: "Dr. Johnson • $4,500",
-    //status: "Pending Info",
-  //},
-  //{
-   //id: "REQ-2026-0137",
-    //title: "TA Appointment",
-    //meta: "Dr. Williams • 3 students",
-    //status: "Submitted",
-  //},
-//];
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
-const delegatedTasks = [
-  { title: "Offer Letters Batch #13", progress: "8 of 10 complete" },
-  { title: "PO Delivery Confirmations", progress: "2 of 5 complete" },
-];
+function getDateLabel() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
 
-function StatCard({ label, value, color }) {
-  const colors = {
-    blue: "bg-blue-500 text-white",
-    amber: "bg-amber-500 text-white",
-    green: "bg-emerald-500 text-white",
-    red: "bg-red-500 text-white",
-  };
+{/*TODO: ask margo about when these statuses change and if we are keeping them all*/}
+const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
 
-  return (
-    <div className="rounded-2xl bg-slate-900/60 border border-white/10 p-6">
-      <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-          colors[color]
-        }`}
-      >
-        ●
-      </div>
 
-      <div className="mt-4 text-white/60 text-sm">{label}</div>
-      <div className="text-3xl font-bold mt-2">{value}</div>
-    </div>
-  );
+{/*TODO: makke const or something so requests component can use it*/}
+function getStatusColor(status) {
+  const s = (status || "").toString().trim().toLowerCase();
+  if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
+  if (s === "under_review") return "orange";
+  if (s === "pending_info") return "purple";
+  if (s === "approved") return "green";
+  if (s === "submitted_for_processing") return "cyan";
+  if (s === "completed") return "green";
+  if (s === "rejected") return "volcano";
+  return "default";
 }
 
 function StatusPill({ status }) {
-  const map = {
-    "Under Review":
-      "bg-indigo-500/15 text-indigo-200 border border-indigo-500/30",
-    "Pending Info":
-      "bg-amber-500/15 text-amber-200 border border-amber-500/30",
-    Submitted:
-      "bg-sky-500/15 text-sky-200 border border-sky-500/30",
-  };
-
-  return (
-    <span
-      className={`px-3 py-1 rounded-full text-xs font-semibold ${
-        map[status] ||
-        "bg-white/10 text-white/70 border border-white/20"
-      }`}
-    >
-      {status}
-    </span>
-  );
+  const s = (status || "unknown").toString().trim().toUpperCase();
+  return <Tag color={getStatusColor(status)}>{s}</Tag>;
 }
 
 function RequestRow({ r }) {
   return (
-    <div className="flex items-center justify-between py-4">
-      <div className="flex items-start gap-4">
-        <span className="text-xs px-2 py-1 rounded bg-sky-500/10 text-sky-200 border border-sky-500/30">
-          {r.id}
-        </span>
-
+    <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0" }}>
+      <Space size={12}>
+        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
-          <div className="text-sm font-semibold text-white/90">
-            {r.title}
-          </div>
-          <div className="text-xs text-white/50">{r.meta}</div>
+          <Text strong style={{ fontSize: 13 }}>{FORM_CONFIGS[r.request_type]?.label || "Request"}</Text>
+          <br />
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {(r.requester || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
+          </Text>
         </div>
-      </div>
+      </Space>
 
       <StatusPill status={r.status} />
     </div>
   );
 }
 
+function StatCard({ label, value, icon, color, loading }) {
+  const { token } = theme.useToken();
+
+  return (
+    <Card size="small" styles={{ body: { padding: 24 } }}>
+      <Avatar
+        shape="square"
+        size={40}
+        style={{ borderRadius: 12, backgroundColor: color }}
+        icon={icon}
+      />
+      <Text type="secondary" style={{ display: "block", marginTop: 16 }}>
+        {label}
+      </Text>
+      <Title level={2} style={{ margin: "8px 0 0", color: token.colorText }}>
+        {loading ? <Spin size="small" /> : value}
+      </Title>
+    </Card>
+  );
+}
+
 export default function MargotDashboard() {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const { user } = useAuth();
+
+  const firstName =
+    user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
+ 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/test-firebase")
-      .then((res) => res.json())
-      .then((data) => {
-        if(data.status === "success"){
-          const formatted = data.data.map((item) => ({
-            id: item.id,
-            title: item.formType,
-            meta: `${item.requesterName} • Due ${new Date(
-              item.dueDate
-            ).toLocaleDateString()}`,
-            status:
-              item.status === "open"
-                ? "Under Review"
-                : item.status
-          }));
+    const fetchData = async () => {
+      setLoading(true);
+      try {
+        const collectionNames = ["requests", "travel_authorization_request"];
+
+        const snapshots = await Promise.all(
+          collectionNames.map((colName) => getDocs(collection(db, colName)))
+        );
+
+        const allResults = snapshots.flatMap((snapshot, index) =>
+          snapshot.docs.map((doc) => {
+            const d = doc.data();
+
           
-          setRequests(formatted);
-        }
+            let dueDateText = "";
+            const due = d?.dueDate;
+            if (due?.toDate) dueDateText = due.toDate().toLocaleDateString();
+            else if (typeof due === "string") dueDateText = due;
+
+            return {
+              id: doc.id,
+              ...d,
+              dueDate: dueDateText,
+              originCollection: collectionNames[index],
+            };
+          })
+        );
+
+        setRequests(allResults);
+      } catch (error) {
+        console.error("Firebase fetch failed:", error);
+        setRequests([]);
+      } finally {
         setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error fetching data:", err);
-        setLoading(false);
-      });
+      }
+    };
+
+    fetchData();
   }, []);
-  
+
+
+const stats = useMemo(() => {
+  let open = 0;
+  let pendingReview = 0;
+  let closed = 0;
+
+  for (const r of requests) {
+    const s = (r.status || "").toString().trim().toLowerCase();
+
+    if (IN_PROGRESS_STATUSES.includes(s)) open++;
+    if (s === "under_review") pendingReview++;
+    if (s === "completed" || s === "rejected" || s === "approved") closed++;
+  }
+
+  console.log("DASHBOARD COUNTS:", { open, pendingReview, closed });
+
+  return [
+    { label: "Open", value: open, color: "#22c55e", icon: <ClockCircleOutlined /> },
+    { label: "Pending Review", value: pendingReview, color: "#f59e0b", icon: <InfoCircleOutlined /> },
+    { label: "Closed", value: closed, color: "#ef4444", icon: <CheckCircleOutlined /> },
+  ];
+}, [requests]);
+
   return (
-    <div className="text-white">
-        {/* Main Content */}
-        <main className="p-10">
-          
-          {/* Header with Greeting and New Request Button */}
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold">
-                Good morning, {margot.name.split(" ")[0]}
-              </h1>
-              <p className="mt-1 text-white/50">
-                {margot.dateLabel}
-              </p>
-            </div>
+    <div style={{ padding: 16 }}>
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div>
+          <Title level={3} style={{ margin: 0, color: token.colorText }}>
+            {getGreeting()}, {firstName}
+          </Title>
+          <Text type="secondary">{getDateLabel()}</Text>
+        </div>
 
-            <button
-              onClick={() => navigate("/new-request")}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold transition-colors"
-            >
-              <span className="text-lg leading-none">+</span>
-              New Request
-            </button>
-          </div>
-
-          {/* Stats */}
-          <div className="mt-8 grid grid-cols-4 gap-6">
-            {stats.map((s) => (
-              <StatCard key={s.label} {...s} />
-            ))}
-          </div>
-
-          {/* Requests & Tasks Grid */}
-          <div className="mt-8 grid grid-cols-2 gap-6">
-            
-            {/* Requests Section */}
-            <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <div className="flex justify-between items-center">
-                <h2 className="font-semibold">Requests Needing Attention</h2>
-                <button
-                  onClick={() => navigate("/requests")}
-                  className="text-sm text-sky-300 hover:text-sky-200"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="mt-4 divide-y divide-white/10">
-                {loading ? (
-                  <div className="text-white/50 text-sm">Loading requests...</div>
-                ) : (
-                  requests.map((r) => <RequestRow key={r.id} r={r} />)
-                )}
-              </div>
-            </section>
-
-            {/* Delegated Tasks Section */}
-            <section className="rounded-2xl bg-white/5 border border-white/10 p-6">
-              <h2 className="font-semibold">Delegated Tasks</h2>
-              <div className="mt-4 space-y-4">
-                {delegatedTasks.map((t) => (
-                  <div key={t.title} className="rounded-xl bg-white/5 border border-white/10 p-4">
-                    <div className="font-semibold text-sm">{t.title}</div>
-                    <div className="text-xs text-white/50 mt-1">{t.progress}</div>
-                    <div className="mt-3 h-2 bg-white/10 rounded-full">
-                      <div className="h-2 bg-indigo-400/60 rounded-full w-1/2" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-          </div>
-        </main>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate("/new-request")}>
+          New Request
+        </Button>
       </div>
+
+      {/* Stats */}
+      <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
+        {stats.map((s) => (
+          <Col xs={24} sm={12} lg={8} key={s.label}>
+            <StatCard {...s} loading={loading} />
+          </Col>
+        ))}
+      </Row>
+
+      {/* Recent Requests */}
+      <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
+        <Col xs={24}>
+          <Card
+            title="Recent Requests"
+            extra={
+              <Button type="link" icon={<EyeOutlined />} onClick={() => navigate("/requests")}>
+                View All
+              </Button>
+            }
+          >
+            {loading ? (
+              <Spin />
+            ) : requests.length > 0 ? (
+              requests.slice(0, 5).map((r, i) => (
+                <div key={r.id}>
+                  <RequestRow r={r} />
+                  {i < Math.min(4, requests.length - 1) && <Divider style={{ margin: 0 }} />}
+                </div>
+              ))
+            ) : (
+              <Text type="secondary">No requests found</Text>
+            )}
+          </Card>
+        </Col>
+      </Row>
+    </div>
   );
 }
