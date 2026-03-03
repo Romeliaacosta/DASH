@@ -41,11 +41,28 @@ project-root/
 
 ## Getting Started
 
-**Administrator credentials (for testing)**
-Email: administrator@dash.co
+**Testing credentials**
+
+Administrators:
+* administrator@dash.com
+* mmoran7@utep.edu (Margot)
+ 
+Faculty:
+* dmmejia2@utep.edu (Dr. Mejia)
+* abaquier1@miners.utep.edu
+ 
+Front Desk:
+* cjmoreno3@miners.utep.edu
+* marcoaf@miners.utep.edu
+ 
+New Hire:
+* misalazar@miners.utep.edu
+* racosta23@miners.utep.edu
+
+**Password for all test accounts**  
 PW: 123LetMeIn!
 
-
+**Steps:**
 1. Start Backend 
 2. Start Fronend
 3. Use credentials to log in. Can browse by using demo access (testing only)
