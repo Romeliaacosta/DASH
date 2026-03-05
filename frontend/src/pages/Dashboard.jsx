@@ -48,7 +48,7 @@ function getDateLabel() {
 const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
 
 
-{/*TODO: makke const or something so requests component can use it*/}
+{/*TODO: make const or something so requests component can use it*/}
 function getStatusColor(status) {
   const s = (status || "").toString().trim().toLowerCase();
   if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
