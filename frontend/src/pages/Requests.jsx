@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { db } from "../firebaseConfig.js";
+import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import RequestDetailModal from "./RequestDetailModal";
-import { auth } from "../firebaseConfig";
-import {FORM_CONFIGS} from "../formConfigs";
+import RequestDetailModal from "../components/RequestDetailModal";
+import { auth } from "../config/firebaseConfig";
+import {FORM_CONFIGS} from "../config/formConfigs";
 
 const Requests = () => {
   const [data, setData] = useState([]);

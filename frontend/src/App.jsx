@@ -6,10 +6,10 @@ import './App.css';
 import Logo from './components/Logo';
 import MenuList from './components/MenuList';
 import AppHeader from './components/AppHeader';
-import Requests from './components/Requests';
-import MargotDashboard from "./components/MargotDashboard";
-import NewRequest from "./NewRequest";
-import Login from './components/Login';
+import Requests from './pages/Requests';
+import Dashboard from "./pages/Dashboard";
+import NewRequest from "./pages/NewRequest";
+import Login from './pages/Login';
 import Users from './pages/Users';
 import useSessionTimeout from './hooks/useSessionTimeout';
 
@@ -36,7 +36,7 @@ const MainLayout = () => {
                 <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
                 <Content style={{ padding: '24px', minHeight: '280px' }}>
                     <Routes>
-                        <Route path="/dashboard" element={<MargotDashboard />} />
+                        <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
                         <Route path="/requests" element={<Requests />} />
                         <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />

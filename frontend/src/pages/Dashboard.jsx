@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import {FORM_CONFIGS} from "../formConfigs";
+import {FORM_CONFIGS} from "../config/formConfigs";
 import { useEffect, useState, useMemo } from "react";
 import {
   Card,
@@ -23,7 +23,7 @@ import {
 } from "@ant-design/icons";
 
 import { useAuth } from "../contexts/AuthContext";
-import { db } from "../firebaseConfig";
+import { db } from "../config/firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 
 const { Title, Text } = Typography;
@@ -106,7 +106,7 @@ function StatCard({ label, value, icon, color, loading }) {
   );
 }
 
-export default function MargotDashboard() {
+export default function Dashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const { user } = useAuth();
