@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import RequestDetailModal from "../components/RequestDetailModal";
-import { auth } from "../config/firebaseConfig";
+import { auth } from "../config/firebaseConfig.js";
 import {FORM_CONFIGS} from "../config/formConfigs";
 
 const Requests = () => {
+  const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -18,7 +19,7 @@ const Requests = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const collectionNames = ["requests", "travel_authorization_request"];
+      const collectionNames = ["requests"];
       const fetchPromises = collectionNames.map((colName) =>
         getDocs(collection(db, colName))
       );
@@ -182,16 +183,14 @@ const Requests = () => {
         pagination={tableParams.pagination}
         onChange={(pagination) => setTableParams({ pagination })}
         onRow={(record) => ({
-          onClick: () => setSelectedRequest(record),
+          onClick: () => {
+          // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
+          console.log("Navigating to:", `/requests/${record.id}`); 
+          navigate(`/requests/${record.id}`);
+        },
           style: { cursor: "pointer" },
         })}
         scroll={{ x: 800 }}
-      />
-
-      <RequestDetailModal
-        request={selectedRequest}
-        onClose={() => setSelectedRequest(null)}
-        onAction={handleAction}
       />
     </div>
   );

@@ -12,6 +12,7 @@ import NewRequest from "./pages/NewRequest";
 import Login from './pages/Login';
 import Users from './pages/Users';
 import useSessionTimeout from './hooks/useSessionTimeout';
+import RequestDetailsPage from './pages/RequestDetailsPage';
 
 const { Sider, Content } = Layout;
 
@@ -38,9 +39,10 @@ const MainLayout = () => {
                     <Routes>
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
+                        <Route path="/requests/:requestId" element={<RequestDetailsPage />} />
                         <Route path="/requests" element={<Requests />} />
                         <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />
-                        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                        {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                     </Routes>
                 </Content>
             </Layout>
