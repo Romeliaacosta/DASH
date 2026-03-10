@@ -13,13 +13,15 @@ import Login from './pages/Login';
 import Users from './pages/Users';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
+import { getAllowedRoles } from './config/roleConfig';
 
 const { Sider, Content } = Layout;
 
-// Only allows admin users to access wrapped routes
-const AdminRoute = ({ children }) => {
+// Generic route guard — redirects to /dashboard if the user's role isn't in the allowed list.
+// Derive the roles array from roleConfig via getAllowedRoles() so guards stay in sync with the config.
+const RoleRoute = ({ children, roles }) => {
     const { role } = useAuth();
-    if (role !== 'admin') return <Navigate to="/dashboard" replace />;
+    if (!roles.includes(role)) return <Navigate to="/dashboard" replace />;
     return children;
 };
 
@@ -41,7 +43,7 @@ const MainLayout = () => {
                         <Route path="/new-request" element={<NewRequest />} />
                         <Route path="/requests/:requestId" element={<RequestDetailsPage />} />
                         <Route path="/requests" element={<Requests />} />
-                        <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />
+                        <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
                         {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                     </Routes>
                 </Content>
