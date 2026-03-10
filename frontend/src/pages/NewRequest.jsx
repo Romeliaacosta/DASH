@@ -2,9 +2,9 @@
 
 import {useState} from 'react';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
-import DynamicForm from './components/DynamicForm';
-import { FORM_CONFIGS } from './formConfigs';
-import { auth } from './firebaseConfig';
+import DynamicForm from '../components/DynamicForm';
+import { FORM_CONFIGS } from '../config/formConfigs';
+import { auth } from '../config/firebaseConfig';
 
 const { Title, Text} = Typography;
 

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import {FORM_CONFIGS} from "../formConfigs";
+import {FORM_CONFIGS} from "../config/formConfigs";
 import { useEffect, useState, useMemo } from "react";
 import {
   Card,
@@ -23,7 +23,7 @@ import {
 } from "@ant-design/icons";
 
 import { useAuth } from "../contexts/AuthContext";
-import { db } from "../firebaseConfig";
+import { db } from "../config/firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 
 const { Title, Text } = Typography;
@@ -44,18 +44,18 @@ function getDateLabel() {
   });
 }
 
-{/*TODO: ask margo about when these statuses change and if we are keeping them all*/}
+//TODO: ask margo about when these statuses change and if we are keeping them all*/}
 const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
 
 
-{/*TODO: makke const or something so requests component can use it*/}
+//TODO: make const or something so requests component can use it*/}
 function getStatusColor(status) {
   const s = (status || "").toString().trim().toLowerCase();
-  if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
   if (s === "under_review") return "orange";
   if (s === "pending_info") return "purple";
-  if (s === "approved") return "green";
   if (s === "submitted_for_processing") return "cyan";
+  if (s === "submitted") return "blue";
+  if (s === "approved") return "green";
   if (s === "completed") return "green";
   if (s === "rejected") return "volcano";
   return "default";
@@ -106,7 +106,7 @@ function StatCard({ label, value, icon, color, loading }) {
   );
 }
 
-export default function MargotDashboard() {
+export default function Dashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const { user } = useAuth();

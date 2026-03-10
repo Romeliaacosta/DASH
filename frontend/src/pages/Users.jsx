@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip, List, Card, Grid } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '../firebaseConfig';
+import { auth } from '../config/firebaseConfig';
 
 const { Title, Text } = Typography;
 
