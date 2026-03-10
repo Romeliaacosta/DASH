@@ -11,7 +11,7 @@ import Dashboard from './pages/Dashboard';
 import NewRequest from './pages/NewRequest';
 import Login from './pages/Login';
 import Users from './pages/Users';
-import Inventory from './components/Inventory';
+import Inventory from './pages/Inventory';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
 import { getAllowedRoles } from './config/roleConfig';
