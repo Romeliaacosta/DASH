@@ -1,8 +1,6 @@
-// AccountBalanceWidget — placeholder for faculty fund account info.
-//
-// Faculty manage their own fund accounts and select from them when submitting requests.
-// The actual fund account feature is Sprint 3 task 1.5, so this just reserves the
-// dashboard real estate and gives faculty a heads-up that it's coming.
+// AccountBalanceWidget — placeholder for faculty fund account balances.
+// Faculty manually update their own balances to track pending spending in real time.
+// Full fund account management (CRUD + dropdown on request forms) is a future sprint.
 import { Card, Empty, Typography } from "antd";
 import { WalletOutlined } from "@ant-design/icons";
 
@@ -11,8 +9,8 @@ const { Text } = Typography;
 export default function AccountBalanceWidget() {
   return (
     <Card title={<span><WalletOutlined /> Fund Accounts</span>}>
-      {/* TODO (task 1.5): replace this with a list of the faculty member's accounts,
-          each showing account number, name, and current balance pulled from Firestore */}
+      {/* TODO: replace with faculty's fund accounts — account number, name, balance,
+          and a way to manually adjust it after submitting a request */}
       <Empty
         description={
           <Text type="secondary">
