@@ -1,6 +1,6 @@
 // OnboardingChecklistWidget — shown only to new_hire users on their dashboard.
 //
-// Onboarding steps: offer letter review, signature, and document submission.
+// Two onboarding steps: sign the offer letter, and submit all required HR documents.
 // Checked state is saved to Firestore so admin can see the new hire's progress —
 // not just the student. For demo users (no real uid) we fall back to local state only.
 import { useEffect, useState } from "react";
@@ -13,11 +13,19 @@ import { db } from "../../config/firebaseConfig";
 
 const { Text } = Typography;
 
-// Exactly the three steps the client described in the onboarding workflow
+// Two steps confirmed by the client: sign the offer letter, then submit all
+// required HR documents (I-9, background check, direct deposit, new employee training, etc.)
 const CHECKLIST_ITEMS = [
-  { key: "reviewOffer",  label: "Review your offer letter" },
-  { key: "signOffer",    label: "Sign your offer letter" },
-  { key: "submitDocs",   label: "Submit required onboarding documents" },
+  {
+    key:   "signOffer",
+    label: "Sign offer letter",
+    desc:  "Review and sign your employment offer",
+  },
+  {
+    key:   "submitDocs",
+    label: "Submit required onboarding documents",
+    desc:  "I-9, background check, direct deposit, and new employee training",
+  },
 ];
 
 export default function OnboardingChecklistWidget() {
@@ -84,14 +92,18 @@ export default function OnboardingChecklistWidget() {
         <>
           <Progress percent={pct} style={{ marginBottom: 16 }} />
 
-          <Space direction="vertical" style={{ width: "100%" }}>
+          <Space direction="vertical" size={12} style={{ width: "100%" }}>
             {CHECKLIST_ITEMS.map((item) => (
               <Checkbox
                 key={item.key}
                 checked={!!checked[item.key]}
                 onChange={() => toggle(item.key)}
               >
-                <Text delete={!!checked[item.key]}>{item.label}</Text>
+                <div>
+                  <Text strong delete={!!checked[item.key]}>{item.label}</Text>
+                  <br />
+                  <Text type="secondary" style={{ fontSize: 12 }}>{item.desc}</Text>
+                </div>
               </Checkbox>
             ))}
           </Space>
