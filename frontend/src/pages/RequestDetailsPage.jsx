@@ -10,6 +10,16 @@ import { FORM_CONFIGS } from '../config/formConfigs';
 const { Title, Text } = Typography;
 const { TextArea } = Input;
 
+function getStatusColor(status) {
+  const s = (status || "").toLowerCase().trim();
+  if (s === "approved" || s === "completed") return "green";
+  if (s === "rejected") return "volcano";
+  if (s === "under_review") return "orange";
+  if (s === "pending_info") return "purple";
+  if (s === "submitted_for_processing") return "cyan";
+  return "blue";
+}
+
 const RequestDetailsPage = () => {
     const { requestId } = useParams();
     const navigate = useNavigate();
@@ -102,7 +112,7 @@ const RequestDetailsPage = () => {
     };
 
     //show a spinner while the data is loading
-    if (loading) return <div className="flex justify-center p-20"><Spin size="large" description="Loading Request Details..." /></div>;
+    if (loading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
     
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
@@ -110,26 +120,24 @@ const RequestDetailsPage = () => {
     return (
         <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
             
-            {/* back button using Ant Design icon and Tailwind for margin */}
-            <Button 
-                icon={<LeftOutlined />} 
-                onClick={() => navigate(-1)} 
-                className="mb-6"
+            {/* back button */}
+            <Button
+                icon={<LeftOutlined />}
+                onClick={() => navigate(-1)}
+                style={{ marginBottom: 24 }}
             >
                 Back to Requests
             </Button>
 
             {/* main request container */}
-            <Card 
+            <Card
                 variant="borderless"
-                className="shadow-sm"
                 title={
                     <Space>
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        {/* status tag color */}
-                        <Tag color="processing">{request.status?.toUpperCase()}</Tag>
+                        <Tag color={getStatusColor(request.status)}>{request.status?.toUpperCase()}</Tag>
                     </Space>
                 }
                 extra={
@@ -196,7 +204,7 @@ const RequestDetailsPage = () => {
 
                 {/* action buttons footer (shown when not editing) */}
                 {!isEditing && (
-                    <div className="flex flex-col gap-4">
+                    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
                             <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
                                 Approve
@@ -210,9 +218,9 @@ const RequestDetailsPage = () => {
                         </Space>
 
                         {activeAction && (
-                            <Card size="small" className="bg-gray-50 mt-4" title={activeAction === 'rejected' ? "Reason" : "Message"}>
+                            <Card size="small" style={{ marginTop: 16 }} title={activeAction === 'rejected' ? "Reason" : "Message"}>
                                 <TextArea rows={4} value={actionMessage} onChange={e => setActionMessage(e.target.value)} />
-                                <Button type="primary" className="mt-3" danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
+                                <Button type="primary" style={{ marginTop: 12 }} danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
                                     Submit
                                 </Button>
                             </Card>
