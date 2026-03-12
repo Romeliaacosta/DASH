@@ -41,8 +41,9 @@ const MainLayout = () => {
                     <Routes>
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
-                        <Route path="/requests/:requestId" element={<RequestDetailsPage />} />
                         <Route path="/requests" element={<Requests />} />
+                        <Route path="/requests/:type" element={<Requests />} />
+                        <Route path="/requests/:requestId" element={<RequestDetailsPage />} />
                         <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
                         {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                     </Routes>
@@ -58,7 +59,7 @@ const MainLayout = () => {
                 okText="Stay Logged In"
                 cancelText="Log Out"
                 closable={false}
-                maskClosable={false}
+                mask={{ closable: false }}
             >
                 <p>Your session will expire in <strong>{secondsLeft}</strong> seconds due to inactivity.</p>
                 <p>Click "Stay Logged In" to continue, or you will be logged out automatically.</p>
