@@ -1,5 +1,5 @@
 import { Modal, Button, Tag, Descriptions, Input } from 'antd';
-import { FORM_CONFIGS } from '../config/formConfigs';
+import { FORM_CONFIGS } from '../formConfigs';
 import { useState } from 'react';
 
 const RequestDetailModal = ({ request, onClose, onAction }) => {

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import {FORM_CONFIGS} from "../config/formConfigs";
+import {FORM_CONFIGS} from "../formConfigs";
 import { useEffect, useState, useMemo } from "react";
 import {
   Card,
@@ -23,7 +23,7 @@ import {
 } from "@ant-design/icons";
 
 import { useAuth } from "../contexts/AuthContext";
-import { db } from "../config/firebaseConfig";
+import { db } from "../firebaseConfig";
 import { collection, getDocs } from "firebase/firestore";
 
 const { Title, Text } = Typography;
@@ -48,7 +48,7 @@ function getDateLabel() {
 const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
 
 
-{/*TODO: make const or something so requests component can use it*/}
+{/*TODO: makke const or something so requests component can use it*/}
 function getStatusColor(status) {
   const s = (status || "").toString().trim().toLowerCase();
   if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
@@ -106,7 +106,7 @@ function StatCard({ label, value, icon, color, loading }) {
   );
 }
 
-export default function Dashboard() {
+export default function MargotDashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const { user } = useAuth();
