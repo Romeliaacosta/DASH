@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Card, Typography, Spin, Space, Divider, Empty } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js"; 
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 
 
@@ -20,16 +20,25 @@ const RequestDetailsPage = () => {
     const [actionMessage, setActionMessage] = useState('');
     const config = FORM_CONFIGS[request?.request_type];
 
+    //for editing
+    const [isEditing, setIsEditing] = useState(false);
+    const [editedRequest, setEditedRequest] = useState(null);
+    //update editedRequest whenever the main request is loaded
+    useEffect(() => {
+        if (request) setEditedRequest(request);
+    }, [request]);
+
     //get the request's document from Firestore when page loads
     useEffect(() => {
         const fetchRequest = async () => {
             try {
-                // Hardcode 'requests' since they are all in one place now
                 const docRef = doc(db, "requests", requestId); 
                 const docSnap = await getDoc(docRef);
                 
                 if (docSnap.exists()) {
-                    setRequest({ id: docSnap.id, ...docSnap.data() });
+                    const data = { id: docSnap.id, ...docSnap.data() };
+                    setRequest(data);
+                    setEditedRequest(data);
                 }
             } catch (error) {
                 console.error("Error fetching request:", error);
@@ -39,6 +48,24 @@ const RequestDetailsPage = () => {
         };
         fetchRequest();
     }, [requestId]);
+
+    //write to firebase any changes made
+    const handleSave = async () => {
+        try {
+            setLoading(true);
+            const docRef = doc(db, "requests", requestId);
+            //remove 'id' from the object before saving to Firestore
+            const { id, ...dataToSave } = editedRequest;
+            await updateDoc(docRef, editedRequest);
+            setRequest(editedRequest); //update
+            setIsEditing(false);
+        } catch (error) {
+            console.error("Error updating document:", error);
+            message.error("Failed to update request.");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     //handle approval or rejection logic through backend
     const handleAction = async (action, message = '') => {
@@ -83,7 +110,7 @@ const RequestDetailsPage = () => {
     return (
         <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
             
-            {/* Back Button - Using Ant Design icon and Tailwind for margin */}
+            {/* back button using Ant Design icon and Tailwind for margin */}
             <Button 
                 icon={<LeftOutlined />} 
                 onClick={() => navigate(-1)} 
@@ -92,99 +119,106 @@ const RequestDetailsPage = () => {
                 Back to Requests
             </Button>
 
-            {/* Main Request Container */}
+            {/* main request container */}
             <Card 
-                bordered={false}
+                variant="borderless"
                 className="shadow-sm"
                 title={
                     <Space>
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        {/* Dynamic status tag color */}
+                        {/* status tag color */}
                         <Tag color="processing">{request.status?.toUpperCase()}</Tag>
                     </Space>
                 }
-                extra={<Text type="secondary">Doc ID: {request.id}</Text>}
+                extra={
+                    <Space>
+                        {isEditing ? (
+                            <>
+                                <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                    Cancel
+                                </Button>
+                                <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
+                                    Save
+                                </Button>
+                            </>
+                        ) : (
+                            <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
+                                Edit
+                            </Button>
+                        )}
+                        <Text type="secondary" style={{ fontSize: '12px' }}>ID: {request.id}</Text>
+                    </Space>
+                }
             >
-                {/* 4. Displaying Request Fields automatically */}
+                {/* display status message at the top */}
+                {request.status_message && (
+                    <Alert
+                        title={<Text strong>Status Message</Text>}
+                        description={request.status_message}
+                        type="info"
+                        showIcon
+                        style={{ marginBottom: '20px', borderLeft: '5px solid #1890ff' }}
+                    />
+                )}
+                {/* displaying request fields */}
                 <Descriptions bordered column={1} size="middle">
-                    {Object.entries(request).map(([key, value]) => {
-                        // Skip internal system fields or objects (except dates)
-                        const hiddenFields = ['id', 'originCollection', 'key', 'request_type'];
-                        if (hiddenFields.includes(key) || typeof value === 'object') return null;
-                        
+                    {Object.entries(editedRequest || {}).map(([key, value]) => {
+                        const hiddenFields = ['id', 'originCollection', 'key', 'request_type', 'status'];
+                        if (hiddenFields.includes(key)) return null;
+
+                        //check if it's a Firebase timestamp
+                        const isTimestamp = value?.toDate && typeof value.toDate === 'function';
+
                         return (
                             <Descriptions.Item key={key} label={formatLabel(key)}>
-                                {String(value)}
+                                {isEditing && !isTimestamp ? (
+                                    <Input 
+                                        value={value} 
+                                        onChange={(e) => setEditedRequest({
+                                            ...editedRequest,
+                                            [key]: e.target.value
+                                        })} 
+                                    />
+                                ) : (
+                                    // Display Logic
+                                    isTimestamp 
+                                        ? value.toDate().toLocaleDateString() 
+                                        : String(value)
+                                )}
                             </Descriptions.Item>
                         );
-                    })}
-                    
-                    {/* Specifically handle Firebase Timestamps to show human-readable dates */}
-                    {Object.entries(request).map(([key, value]) => {
-                        if (value?.toDate) {
-                            return (
-                                <Descriptions.Item key={key} label={formatLabel(key)}>
-                                    {value.toDate().toLocaleDateString()}
-                                </Descriptions.Item>
-                            );
-                        }
-                        return null;
                     })}
                 </Descriptions>
 
                 <Divider />
 
-                {/* 5. Action Buttons Footer */}
-                <div className="flex flex-col gap-4">
-                    <Space size="middle">
-                        <Button 
-                            type="primary" 
-                            icon={<CheckCircleOutlined />} 
-                            onClick={() => handleAction('approved')}
-                        >
-                            Approve
-                        </Button>
-                        <Button 
-                            danger 
-                            icon={<CloseCircleOutlined />} 
-                            onClick={() => setActiveAction('rejected')}
-                        >
-                            Reject
-                        </Button>
-                        <Button 
-                            icon={<InfoCircleOutlined />} 
-                            onClick={() => setActiveAction('pending_info')}
-                        >
-                            Request More Info
-                        </Button>
-                    </Space>
-
-                    {/* Conditional Input Section: Shows up if Reject or More Info is clicked */}
-                    {activeAction && (
-                        <Card 
-                            size="small" 
-                            className="bg-gray-50 mt-4" 
-                            title={activeAction === 'rejected' ? "Reason for Rejection" : "Message to Requester"}
-                        >
-                            <TextArea 
-                                rows={4} 
-                                value={actionMessage} 
-                                onChange={e => setActionMessage(e.target.value)}
-                                placeholder="Enter your comments here..."
-                            />
-                            <Button 
-                                type="primary" 
-                                className="mt-3"
-                                danger={activeAction === 'rejected'}
-                                onClick={() => handleAction(activeAction, actionMessage)}
-                            >
-                                Submit {activeAction === 'rejected' ? 'Rejection' : 'Request'}
+                {/* action buttons footer (shown when not editing) */}
+                {!isEditing && (
+                    <div className="flex flex-col gap-4">
+                        <Space size="middle">
+                            <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
+                                Approve
                             </Button>
-                        </Card>
-                    )}
-                </div>
+                            <Button danger icon={<CloseCircleOutlined />} onClick={() => setActiveAction('rejected')}>
+                                Reject
+                            </Button>
+                            <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
+                                Request More Info
+                            </Button>
+                        </Space>
+
+                        {activeAction && (
+                            <Card size="small" className="bg-gray-50 mt-4" title={activeAction === 'rejected' ? "Reason" : "Message"}>
+                                <TextArea rows={4} value={actionMessage} onChange={e => setActionMessage(e.target.value)} />
+                                <Button type="primary" className="mt-3" danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
+                                    Submit
+                                </Button>
+                            </Card>
+                        )}
+                    </div>
+                )}
             </Card>
         </div>
     );
