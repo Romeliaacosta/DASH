@@ -194,7 +194,8 @@ const Requests = () => {
         onRow={(record) => ({
           onClick: () => {
           // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
-          console.log("Navigating to:", `/requests/detail/${record.id}`); 
+          console.log("Navigating to:", `/requests/detail/${record.id}`);
+          navigate(`/requests/detail/${record.id}`);
         },
           style: { cursor: "pointer" },
         })}
