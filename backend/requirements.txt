@@ -5,4 +5,3 @@ python-docx
 reportlab
 pydantic[email]
 firebase-admin
-pydancic[email]

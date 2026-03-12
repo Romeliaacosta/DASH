@@ -1,16 +1,20 @@
 import { useState, useEffect } from "react";
-import { db } from "../firebaseConfig.js";
-import { collection, getDocs } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography } from "antd";
+import { useNavigate, useParams } from 'react-router-dom';
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { Table, Tag, Input, Button, Typography, message } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import RequestDetailModal from "./RequestDetailModal";
-import { auth } from "../firebaseConfig";
-import {FORM_CONFIGS} from "../formConfigs";
+import { FORM_CONFIGS } from "../config/formConfigs";
+
+const { Title } = Typography;
 
 const Requests = () => {
+  //get request type from url to filter for each sidebar page
+  const { type } = useParams();
+  const navigate = useNavigate();
+
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [tableParams, setTableParams] = useState({
     pagination: { current: 1, pageSize: 10 },
   });
@@ -18,23 +22,28 @@ const Requests = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const collectionNames = ["requests", "travel_authorization_request"];
-      const fetchPromises = collectionNames.map((colName) =>
-        getDocs(collection(db, colName))
-      );
-      const snapshots = await Promise.all(fetchPromises);
+      const requestsRef = collection(db, "requests");
+      let q;
 
-      const allResults = snapshots.flatMap((snapshot, index) =>
-        snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-          originCollection: collectionNames[index],
-        }))
-      );
+      //if type is in url then filter firebase query
+      if(type){
+        q = query(requestsRef, where("request_type", "==", type));
+      } else{
+        q = query(requestsRef);
+      }
+
+      const querySnapshot = await getDocs(q);
+      const allResults = querySnapshot.docs.map((doc) =>({
+        id: doc.id,
+        ...doc.data(),
+        originCollection: "requests",
+      }));
 
       setData(allResults);
+
     } catch (error) {
       console.error("Firebase fetch failed: ", error);
+      message.error("Failed to load requests.");
       setData([]);
     } finally {
       setLoading(false);
@@ -43,8 +52,9 @@ const Requests = () => {
 
   
   useEffect(() => {
+    console.log("Filtering for type:", type);
     fetchData();
-  }, []);
+  }, [type]);
 
   const handleAction = async(action, requestId, message) => {
     try {
@@ -182,16 +192,14 @@ const Requests = () => {
         pagination={tableParams.pagination}
         onChange={(pagination) => setTableParams({ pagination })}
         onRow={(record) => ({
-          onClick: () => setSelectedRequest(record),
+          onClick: () => {
+          // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
+          console.log("Navigating to:", `/requests/detail/${record.id}`);
+          navigate(`/requests/detail/${record.id}`);
+        },
           style: { cursor: "pointer" },
         })}
         scroll={{ x: 800 }}
-      />
-
-      <RequestDetailModal
-        request={selectedRequest}
-        onClose={() => setSelectedRequest(null)}
-        onAction={handleAction}
       />
     </div>
   );

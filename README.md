@@ -22,17 +22,22 @@ project-root/
 │   ├── app/
 │   │   ├── __init__.py
 │   │   ├── main.py           # FastAPI entry point
+│   │   ├── firebase.py       # Firestore client init
 │   │   ├── routers/          # API route modules
 │   │   ├── models/           # Data models
 │   │   └── schemas/          # Pydantic schemas
 │   ├── requirements.txt
-│   ├── .env                  # Environment variables (not tracked)
-│   └── venv/                 # Virtual environment (not tracked)
+│   └── .env                  # Environment variables (not tracked)
 ├── frontend/
 │   ├── src/
-│   │   ├── components/       # React components
-│   │   ├── App.jsx           # Main layout
-│   │   └── firebaseConfig.js
+│   │   ├── pages/            # Page-level components (one per route)
+│   │   ├── components/       # Reusable UI components
+│   │   ├── config/           # App configuration (Firebase, form configs)
+│   │   ├── contexts/         # React contexts (Auth)
+│   │   ├── hooks/            # Custom hooks (session timeout)
+│   │   ├── assets/           # Static assets (logo)
+│   │   ├── App.jsx           # Root component (routing + layout)
+│   │   └── main.jsx          # Entry point
 │   ├── package.json
 │   └── vite.config.js
 ├── .gitignore
