@@ -1,4 +1,4 @@
-from pydandic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime
 
@@ -9,12 +9,12 @@ class AccountBase(BaseModel):
     currentBalance: float
     amountSpent: float
     status: str
-    lastUpdated: datetime = datetime.now()
+    lastUpdated: datetime = Field(default_factory=datetime.now)
 
-class AcountCreate(AccountBase):
+class AccountCreate(AccountBase):
     pass
 
-class AccountUptade(BaseModel):
+class AccountUpdate(BaseModel):
     accountName: Optional[str] = None
     currentBalance: Optional[float] = None
     status: Optional[str] = None
