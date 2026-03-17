@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@ant-design/pro-chat": "^1.15.3",
+    "antd-style": "^4.1.0"
+  }
+}
