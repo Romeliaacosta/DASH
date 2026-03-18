@@ -1,4 +1,4 @@
-// StatsWidget — shows the Open / Pending Review / Closed request counts.
+// StatsWidget — shows Open / Needs Info / Closed request counts.
 // Admin and front_desk see numbers for ALL requests in the system.
 // Faculty and new_hire see counts scoped to only their own submissions.
 import { useEffect, useMemo, useState } from "react";
@@ -6,7 +6,7 @@ import { Avatar, Card, Col, Row, Spin, Typography, theme } from "antd";
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
-  InfoCircleOutlined,
+  ExclamationCircleOutlined,
 } from "@ant-design/icons";
 import { collection, getDocs, query, where } from "firebase/firestore";
 
@@ -15,13 +15,11 @@ import { db } from "../../config/firebaseConfig";
 
 const { Title, Text } = Typography;
 
-// Any request in one of these statuses counts as "open" (still in progress)
-const IN_PROGRESS_STATUSES = [
-  "submitted",
-  "under_review",
-  "pending_info",
-  "submitted_for_processing",
-];
+// Actively moving through the pipeline — someone on staff is handling it
+const OPEN_STATUSES = ["submitted", "under_review", "submitted_for_processing"];
+
+// Blocked waiting on the faculty to provide more information
+const NEEDS_INFO_STATUSES = ["pending_info"];
 
 // We pull from both collections since travel authorizations live separately
 const COLLECTIONS = ["requests", "travel_authorization_request"];
@@ -94,25 +92,25 @@ export default function StatsWidget() {
   // Compute the three counts from whatever requests we fetched
   const stats = useMemo(() => {
     let open = 0;
-    let pendingReview = 0;
+    let needsInfo = 0;
     let closed = 0;
 
     for (const r of requests) {
       const s = (r.status || "").toLowerCase().trim();
 
-      // "Open" includes everything still moving through the pipeline
-      if (IN_PROGRESS_STATUSES.includes(s)) open++;
+      // Actively in the pipeline — staff is handling it
+      if (OPEN_STATUSES.includes(s)) open++;
 
-      // "Pending Review" is a subset of open — specifically waiting on staff review
-      if (s === "under_review") pendingReview++;
+      // Blocked — admin asked for more info and is waiting on the faculty to respond
+      if (NEEDS_INFO_STATUSES.includes(s)) needsInfo++;
 
-      // "Closed" means the request reached a terminal state (good or bad)
+      // Terminal state — approved, completed, or rejected
       if (s === "completed" || s === "rejected" || s === "approved") closed++;
     }
 
     return [
       { label: "Open", value: open, color: "#22c55e", icon: <ClockCircleOutlined /> },
-      { label: "Pending Review", value: pendingReview, color: "#f59e0b", icon: <InfoCircleOutlined /> },
+      { label: "Needs Info", value: needsInfo, color: "#8b5cf6", icon: <ExclamationCircleOutlined /> },
       { label: "Closed", value: closed, color: "#ef4444", icon: <CheckCircleOutlined /> },
     ];
   }, [requests]);
