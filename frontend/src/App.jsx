@@ -137,7 +137,6 @@ const MainLayout = () => {
                     <Routes>
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/new-request" element={<NewRequest />} />
-                        <Route path="/requests/:requestId" element={<RequestDetailsPage />} />
                         <Route path="/requests" element={<Requests />} />
                         <Route path="/users" element={<AdminRoute><Users /></AdminRoute>} />
                          <Route path="/inventory" element={<Inventory />} />
@@ -146,22 +145,25 @@ const MainLayout = () => {
                 </Content>
             </Layout>
 
-            {/* Session timeout warning — shown 1 minute before auto-logout */}
-            <Modal
-                title="Session Expiring"
-                open={showWarning}
-                onOk={dismissWarning}
-                onCancel={handleLogout}
-                okText="Stay Logged In"
-                cancelText="Log Out"
-                closable={false}
-                maskClosable={false}
-            >
-                <p>Your session will expire in <strong>{secondsLeft}</strong> seconds due to inactivity.</p>
-                <p>Click "Stay Logged In" to continue, or you will be logged out automatically.</p>
-            </Modal>
-        </Layout>
-    );
+      <Modal
+        title="Session Expiring"
+        open={showWarning}
+        onOk={dismissWarning}
+        onCancel={handleLogout}
+        okText="Stay Logged In"
+        cancelText="Log Out"
+        closable={false}
+        maskClosable={false}
+      >
+        <p>
+          Your session will expire in <strong>{secondsLeft}</strong> seconds due to inactivity.
+        </p>
+        <p>
+          Click "Stay Logged In" to continue, or you will be logged out automatically.
+        </p>
+      </Modal>
+    </Layout>
+  );
 };
 
 

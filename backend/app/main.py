@@ -2,9 +2,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import requests as requests_router
-from app.routers import users
-from app.routers import inventory
+from app.routers import users 
 from app.firebase import get_firestore_client
+
 
 app = FastAPI()
 
@@ -22,21 +22,20 @@ app.add_middleware(
 )
 
 app.include_router(users.router, prefix="/api")
+
 app.include_router(requests_router.router)
-app.include_router(inventory.router)
 
 
 @app.get("/api/home")
 def read_root():
     return {"message": "Hello from FastAPI"}
 
-
 @app.get("/api/test-firebase")
 def test_firebase():
     try:
         db = get_firestore_client()
-        docs = db.collection("requests").stream()
+        docs = db.collection('requests').stream()
         request_list = [doc.to_dict() for doc in docs]
         return {"status": "success", "data": request_list}
-    except Exception as e:
+    except Exception as e: 
         return {"status": "error", "message": str(e)}

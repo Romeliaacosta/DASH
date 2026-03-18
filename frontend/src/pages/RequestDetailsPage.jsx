@@ -54,8 +54,6 @@ const RequestDetailsPage = () => {
         try {
             setLoading(true);
             const docRef = doc(db, "requests", requestId);
-            //remove 'id' from the object before saving to Firestore
-            const { id, ...dataToSave } = editedRequest;
             await updateDoc(docRef, editedRequest);
             setRequest(editedRequest); //update
             setIsEditing(false);
@@ -121,7 +119,7 @@ const RequestDetailsPage = () => {
 
             {/* main request container */}
             <Card 
-                variant="borderless"
+                bordered={false}
                 className="shadow-sm"
                 title={
                     <Space>
@@ -155,7 +153,7 @@ const RequestDetailsPage = () => {
                 {/* display status message at the top */}
                 {request.status_message && (
                     <Alert
-                        title={<Text strong>Status Message</Text>}
+                        message={<Text strong>Status Message</Text>}
                         description={request.status_message}
                         type="info"
                         showIcon

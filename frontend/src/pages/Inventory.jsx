@@ -1,19 +1,34 @@
-import { useEffect, useState } from "react";
-import {
-  Card,
-  Typography,
-  Row,
-  Col,
-  Tag,
-  Space,
-  Input,
-  Button,
-  Table,
-  Spin,
-} from "antd";
+import { Card, Typography, Row, Col, Tag, Space, Input, Button, Table } from "antd";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 
 const { Title, Text } = Typography;
+
+const inventoryData = [
+  {
+    key: "1",
+    itemName: "Laptop",
+    category: "Electronics",
+    quantity: 12,
+    status: "In Stock",
+    location: "Main Office",
+  },
+  {
+    key: "2",
+    itemName: "Projector",
+    category: "Electronics",
+    quantity: 2,
+    status: "Low Stock",
+    location: "Conference Room",
+  },
+  {
+    key: "3",
+    itemName: "Printer Paper",
+    category: "Office Supplies",
+    quantity: 0,
+    status: "Out of Stock",
+    location: "Storage Room",
+  },
+];
 
 const columns = [
   {
@@ -41,11 +56,9 @@ const columns = [
           ? "green"
           : status === "Low Stock"
           ? "orange"
-          : status === "Out of Stock"
-          ? "red"
-          : "default";
+          : "red";
 
-      return <Tag color={color}>{status || "Unknown"}</Tag>;
+      return <Tag color={color}>{status}</Tag>;
     },
   },
   {
@@ -56,29 +69,6 @@ const columns = [
 ];
 
 export default function Inventory() {
-  const [inventoryData, setInventoryData] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/inventory")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.status === "success") {
-          setInventoryData(data.data || []);
-        } else {
-          console.error("Inventory API error:", data.message);
-          setInventoryData([]);
-        }
-      })
-      .catch((err) => {
-        console.error("Inventory fetch failed:", err);
-        setInventoryData([]);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
-
   return (
     <div style={{ padding: 16 }}>
       <Row justify="space-between" align="middle" style={{ marginBottom: 24 }}>
@@ -86,7 +76,9 @@ export default function Inventory() {
           <Title level={3} style={{ margin: 0 }}>
             Inventory
           </Title>
-          <Text type="secondary">View and manage inventory items</Text>
+          <Text type="secondary">
+            View and manage inventory items
+          </Text>
         </Col>
 
         <Col>
@@ -104,16 +96,11 @@ export default function Inventory() {
       </Row>
 
       <Card>
-        {loading ? (
-          <Spin />
-        ) : (
-          <Table
-            columns={columns}
-            dataSource={inventoryData}
-            rowKey="id"
-            pagination={{ pageSize: 8 }}
-          />
-        )}
+        <Table
+          columns={columns}
+          dataSource={inventoryData}
+          pagination={{ pageSize: 8 }}
+        />
       </Card>
     </div>
   );
