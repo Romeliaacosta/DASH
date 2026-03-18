@@ -51,33 +51,14 @@ const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
-        const isDemo = user && !user.uid;
         setRole(null);
         setUserProfile(null);
         setUser(null);
-        // Demo users have no Firebase session — just clear state
-        if (!isDemo) {
-            await signOut(auth);
-        }
+        await signOut(auth);
     };
 
     const resetPassword = (email) => {
         return sendPasswordResetEmail(auth, email);
-    };
-
-    // Demo login — sets a fake user and role without hitting Firebase
-    const DEMO_PROFILES = {
-        admin: { firstName: 'Admin', lastName: 'Demo', email: 'admin@demo.utep.edu', role: 'admin' },
-        front_desk: { firstName: 'Front Desk', lastName: 'Demo', email: 'frontdesk@demo.utep.edu', role: 'front_desk' },
-        faculty: { firstName: 'Faculty', lastName: 'Demo', email: 'faculty@demo.utep.edu', role: 'faculty' },
-        new_hire: { firstName: 'New Hire', lastName: 'Demo', email: 'newhire@demo.utep.edu', role: 'new_hire' },
-    };
-
-    const demoLogin = (demoRole) => {
-        const profile = DEMO_PROFILES[demoRole];
-        setUser({ email: profile.email, displayName: `${profile.firstName} ${profile.lastName}` });
-        setRole(profile.role);
-        setUserProfile(profile);
     };
 
     const value = {
@@ -88,7 +69,6 @@ const AuthProvider = ({ children }) => {
         login,
         logout,
         resetPassword,
-        demoLogin,
     };
 
     return (
