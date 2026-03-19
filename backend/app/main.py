@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers import requests as requests_router
 from app.routers import users 
 from app.firebase import get_firestore_client
-
+from app.routers import accounts
 
 app = FastAPI()
 
@@ -24,6 +24,8 @@ app.add_middleware(
 app.include_router(users.router, prefix="/api")
 
 app.include_router(requests_router.router)
+
+app.include_router(accounts.router, prefix="/api")
 
 
 @app.get("/api/home")

@@ -1,0 +1,73 @@
+from fastapi import APIRouter, HTTPException, Depends
+from app.firebase import get_firestore_client
+from app.schemas.account import AccountCreate, AccountUpdate
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from firebase_admin import auth
+
+router = APIRouter(prefix="/accounts", tags=["Accounts"])
+db = get_firestore_client()
+bearer_scheme = HTTPBearer()
+
+async def verify_token(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)):
+    try:
+        decoded_token = auth.verify_id_token(credentials.credentials)
+        return decoded_token
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    
+# --- GET Endpoint (Fetch all accounts) ---
+
+@router.get("/", response_model=list[dict])
+async def get_accounts(user=Depends(verify_token)):
+    try:
+        accounts_ref = db.collection("accounts").stream()
+        return [{**doc.to_dict(), "id": doc.id} for doc in accounts_ref]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+# --- POST Endpoint (Create account) ---
+
+@router.post("/")
+async def create_account(account: AccountCreate, user=Depends(verify_token)):
+    try:
+        account_data = account.dict()
+        new_doc = db.collection("accounts").document()
+        new_doc.set(account_data)
+        return {"id": new_doc.id, **account_data}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Error creating account: {str(e)}")
+
+# --- PUT Endpoint (Update account) ---
+
+@router.put("/{account_id}")
+async def update_account(account_id: str, update_data: AccountUpdate, user=Depends(verify_token)):
+    try:
+        account_ref = db.collection("accounts").document(account_id)
+
+        if not account_ref.get().exists:
+            raise HTTPException(status_code=404, detail="Account not found")
+
+        data_to_update = update_data.dict(exclude_unset=True)
+
+        if data_to_update:
+            account_ref.update(data_to_update)
+            return {"message": f"Account {account_id} updated successfully", "updated_fields": data_to_update}
+        else:
+            return {"message": "No changes were provided"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Update failed: {str(e)}")
+
+# --- DELETE Endpoint (Delete account) ---
+
+@router.delete("/{account_id}")
+async def delete_account(account_id: str, user=Depends(verify_token)):
+    try:
+        account_ref = db.collection("accounts").document(account_id)
+
+        if not account_ref.get().exists:
+            raise HTTPException(status_code=404, detail="Account not found")
+
+        account_ref.delete()
+        return {"message": f"Account {account_id} deleted successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Delete failed: {str(e)}")
