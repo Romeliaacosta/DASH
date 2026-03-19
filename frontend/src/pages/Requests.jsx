@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from 'react-router-dom';
-import { db, auth } from "../config/firebaseConfig.js";
+import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, message } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { Table, Tag, Input, Button, Typography } from "antd";
+import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
+import { useAuth } from "../contexts/AuthContext";
 
 const { Title } = Typography;
 
@@ -12,6 +13,7 @@ const Requests = () => {
   //get request type from url to filter for each sidebar page
   const { type } = useParams();
   const navigate = useNavigate();
+  const { role, user } = useAuth();
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,10 +27,19 @@ const Requests = () => {
       const requestsRef = collection(db, "requests");
       let q;
 
-      //if type is in url then filter firebase query
-      if(type){
+      // Faculty only see their own submissions — admin and front_desk see everything
+      const isFaculty = role === "faculty";
+
+      if (type && isFaculty && user?.displayName) {
+        q = query(requestsRef,
+          where("request_type", "==", type),
+          where("requester", "==", user.displayName)
+        );
+      } else if (type) {
         q = query(requestsRef, where("request_type", "==", type));
-      } else{
+      } else if (isFaculty && user?.displayName) {
+        q = query(requestsRef, where("requester", "==", user.displayName));
+      } else {
         q = query(requestsRef);
       }
 
@@ -43,38 +54,15 @@ const Requests = () => {
 
     } catch (error) {
       console.error("Firebase fetch failed: ", error);
-      message.error("Failed to load requests.");
       setData([]);
     } finally {
       setLoading(false);
     }
   };
 
-  
   useEffect(() => {
-    console.log("Filtering for type:", type);
     fetchData();
-  }, [type]);
-
-  const handleAction = async(action, requestId, message) => {
-    try {
-      const currentUser = auth.currentUser;
-      const token = await currentUser.getIdToken();
-
-      await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ message }),
-      });
-      setSelectedRequest(null); //close the modal
-      fetchData(); //refresh the table
-    } catch (error) {
-      console.error('Error updating request status: ', error);
-    }
-  };
+  }, [type, role, user?.displayName]);
 
   const makeSearchFilter = (dataIndex) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
@@ -138,8 +126,7 @@ const Requests = () => {
         { text: "Submitted for Processing", value: "submitted_for_processing" },
         { text: "Completed", value: "completed" },
         { text: "Rejected", value: "rejected" },
-    ],
-      
+      ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
         const color =
@@ -178,11 +165,29 @@ const Requests = () => {
     },
   ];
 
+  // Use the form config label for type pages (e.g. "Purchase Order Requests"),
+  // fall back to "Requests" on the main /requests page
+  const pageTitle = type
+    ? `${FORM_CONFIGS[type]?.label || type} Requests`
+    : "Requests";
+
   return (
     <div style={{ padding: 16 }}>
-      <Typography.Title level={3} style={{ marginBottom: 24 }}>
-        Requests
-      </Typography.Title>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 24 }}>
+        <Title level={3} style={{ margin: 0 }}>
+          {pageTitle}
+        </Title>
+
+        {/* When on a type-specific page the button passes the type to NewRequest
+            so the form dropdown is pre-selected for that request type */}
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => navigate("/new-request", { state: { defaultType: type ?? null } })}
+        >
+          New Request
+        </Button>
+      </div>
 
       <Table
         columns={columns}
@@ -192,11 +197,7 @@ const Requests = () => {
         pagination={tableParams.pagination}
         onChange={(pagination) => setTableParams({ pagination })}
         onRow={(record) => ({
-          onClick: () => {
-          // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
-          console.log("Navigating to:", `/requests/detail/${record.id}`);
-          navigate(`/requests/detail/${record.id}`);
-        },
+          onClick: () => navigate(`/requests/detail/${record.id}`),
           style: { cursor: "pointer" },
         })}
         scroll={{ x: 800 }}
