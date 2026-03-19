@@ -24,9 +24,10 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'accountBalance'],
     },
     new_hire: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests'],
+        // New hires only see the dashboard — no request creation or viewing
+        allowedRoutes: ['/dashboard'],
         managementItems: [],
-        dashboardWidgets: ['stats', 'onboardingChecklist'],
+        dashboardWidgets: ['onboardingChecklist'],
     },
 };
 

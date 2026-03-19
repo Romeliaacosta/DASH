@@ -10,22 +10,31 @@ const MenuList = () => {
     const selectedKeys = [location.pathname];
     const { role } = useAuth();
 
-    //pull the management items allowed for this role
+    //pull the allowed routes and management items for this role
+    const allowedRoutes = roleConfig[role]?.allowedRoutes ?? [];
     const managementItems = roleConfig[role]?.managementItems ?? [];
 
-    //menu items array
+    //dashboard is always visible
     const items = [
         {
             key: '/dashboard',
             icon: <HomeOutlined />,
             label: <Link to="/dashboard">Dashboard</Link>,
         },
-        {
+    ];
+
+    //only show Requests if this role can access it
+    if (allowedRoutes.includes('/requests')) {
+        items.push({
             key: '/requests',
             icon: <BookOutlined />,
             label: <Link to="/requests">Requests</Link>,
-        },
-        {
+        });
+    }
+
+    //only show Financial submenu if this role has access to /financial
+    if (allowedRoutes.includes('/financial')) {
+        items.push({
             key: 'financial',
             icon: <DollarOutlined />,
             label: 'Financial',
@@ -38,8 +47,12 @@ const MenuList = () => {
                 { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
                 { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
             ],
-        },
-        {
+        });
+    }
+
+    //administrative submenu is visible to everyone who can access requests
+    if (allowedRoutes.includes('/requests')) {
+        items.push({
             key: 'administrative',
             icon: <PaperClipOutlined />,
             label: 'Administrative',
@@ -48,8 +61,8 @@ const MenuList = () => {
                 { key: 'offer-letters', label: <Link to="/requests/offer_letter">Offer Letters</Link> },
                 { key: '/requests/travel_authorization_request', label: <Link to="/requests/travel_authorization_request">Travel Authentication</Link> },
             ],
-        },
-    ];
+        });
+    }
 
     //management submenu only for admin
     if (managementItems.length > 0) {
