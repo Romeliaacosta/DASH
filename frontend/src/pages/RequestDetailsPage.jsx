@@ -1,14 +1,24 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
-import { db, auth } from "../config/firebaseConfig.js"; 
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+
+// common fields shown first in every request type, in this order
+const COMMON_FIELDS_ORDER = [
+    'request_id',
+    'requester',
+    'assignee',
+    'submitted_at',
+    'dueDate',
+    'updated_at',
+];
 
 function getStatusColor(status) {
   const s = (status || "").toLowerCase().trim();
@@ -28,7 +38,28 @@ const RequestDetailsPage = () => {
     const [loading, setLoading] = useState(true);
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
+    const [userMap, setUserMap] = useState({});
     const config = FORM_CONFIGS[request?.request_type];
+
+    // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
+    useEffect(() => {
+        const fetchUsers = async () => {
+            try {
+                const snapshot = await getDocs(collection(db, "users"));
+                const map = {};
+                snapshot.docs.forEach((doc) => {
+                    const { firstName, lastName } = doc.data();
+                    if (firstName || lastName) {
+                        map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    }
+                });
+                setUserMap(map);
+            } catch (err) {
+                console.error("Failed to fetch users for name lookup:", err);
+            }
+        };
+        fetchUsers();
+    }, []);
 
     //for editing
     const [isEditing, setIsEditing] = useState(false);
@@ -66,7 +97,7 @@ const RequestDetailsPage = () => {
             const docRef = doc(db, "requests", requestId);
             //remove 'id' from the object before saving to Firestore
             const { id, ...dataToSave } = editedRequest;
-            await updateDoc(docRef, editedRequest);
+            await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);
         } catch (error) {
@@ -94,6 +125,27 @@ const RequestDetailsPage = () => {
             console.error('Action failed:', error);
         }
     }
+
+    // requester is immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['requester']);
+
+    // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+
+    // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    const getOrderedEntries = () => {
+        if (!editedRequest) return [];
+        const allKeys = Object.keys(editedRequest).filter(k => !hiddenFields.has(k));
+        const typeSpecificKeys = (config?.fields || []).map(f => f.name);
+        const knownKeys = new Set([...COMMON_FIELDS_ORDER, ...typeSpecificKeys]);
+        const extraKeys = allKeys.filter(k => !knownKeys.has(k));
+        const ordered = [
+            ...COMMON_FIELDS_ORDER.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...extraKeys,
+        ];
+        return ordered.map(k => [k, editedRequest[k]]);
+    };
 
     //change text like request_info to Request Info
     const formatLabel = (key) => {
@@ -171,29 +223,40 @@ const RequestDetailsPage = () => {
                     />
                 )}
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="middle">
-                    {Object.entries(editedRequest || {}).map(([key, value]) => {
-                        const hiddenFields = ['id', 'originCollection', 'key', 'request_type', 'status'];
-                        if (hiddenFields.includes(key)) return null;
-
+                <Descriptions bordered column={1} size="middle" labelStyle={{ width: '220px' }}>
+                    {getOrderedEntries().map(([key, value]) => {
                         //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
 
                         return (
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
-                                    <Input 
-                                        value={value} 
-                                        onChange={(e) => setEditedRequest({
-                                            ...editedRequest,
-                                            [key]: e.target.value
-                                        })} 
-                                    />
+                                    readOnlyInEditMode.has(key) ? (
+                                        <Text type="secondary">{userMap[value] || value || "—"}</Text>
+                                    ) : key === 'assignee' ? (
+                                        <Select
+                                            value={value}
+                                            style={{ width: '100%' }}
+                                            onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
+                                            options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
+                                            showSearch
+                                        />
+                                    ) : (
+                                        <Input
+                                            value={value}
+                                            onChange={(e) => setEditedRequest({
+                                                ...editedRequest,
+                                                [key]: e.target.value
+                                            })}
+                                        />
+                                    )
                                 ) : (
                                     // Display Logic
-                                    isTimestamp 
-                                        ? value.toDate().toLocaleDateString() 
-                                        : String(value)
+                                    isTimestamp
+                                        ? value.toDate().toLocaleDateString()
+                                        : (key === 'requester' || key === 'assignee')
+                                            ? (userMap[value] || "—")
+                                            : String(value)
                                 )}
                             </Descriptions.Item>
                         );
