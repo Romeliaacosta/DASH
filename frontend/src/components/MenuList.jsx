@@ -59,7 +59,7 @@ const MenuList = () => {
             children: [
                 { key: 'appointments', label: <Link to="/requests/appointment">Appointments</Link>},
                 { key: 'offer-letters', label: <Link to="/requests/offer_letter">Offer Letters</Link> },
-                { key: '/requests/travel_authorization_request', label: <Link to="/requests/travel_authorization_request">Travel Authentication</Link> },
+                { key: '/requests/travel_authorization', label: <Link to="/requests/travel_authorization">Travel Authorization</Link> },
             ],
         });
     }

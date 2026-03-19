@@ -60,13 +60,13 @@ export default function StatsWidget() {
 
         const snapshots = await Promise.all(
           COLLECTIONS.map((colName) => {
-            if (isLimitedRole && user?.displayName) {
-              // Filter by display name — this relies on the requester field matching
-              // how the name was stored when the request was submitted
+            if (isLimitedRole && user?.uid) {
+              // Filter by Firebase UID — the backend stores uid in the requester field,
+              // not displayName
               return getDocs(
                 query(
                   collection(db, colName),
-                  where("requester", "==", user.displayName)
+                  where("requester", "==", user.uid)
                 )
               );
             }
@@ -87,7 +87,7 @@ export default function StatsWidget() {
     };
 
     fetchRequests();
-  }, [role, user?.displayName]);
+  }, [role, user?.uid]);
 
   // Compute the three counts from whatever requests we fetched
   const stats = useMemo(() => {

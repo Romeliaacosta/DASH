@@ -41,9 +41,7 @@ const WIDGET_MAP = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
-  const { user } = useAuth();
-
-  const role = user?.role || "faculty";
+  const { user, role } = useAuth();
   const firstName =
     user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
 
@@ -60,13 +58,16 @@ export default function Dashboard() {
           <Text type="secondary">{getDateLabel()}</Text>
         </div>
 
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => navigate("/new-request")}
-        >
-          New Request
-        </Button>
+        {/* New hires cannot create requests — hide the button for them */}
+        {role !== "new_hire" && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => navigate("/new-request")}
+          >
+            New Request
+          </Button>
+        )}
       </div>
 
       {/* Role-specific widgets — driven entirely by roleConfig.dashboardWidgets */}

@@ -14,7 +14,7 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     front_desk: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory', '/financial'],
         managementItems: ['schedules', 'inventory'],
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },

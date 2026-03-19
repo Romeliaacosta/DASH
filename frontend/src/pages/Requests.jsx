@@ -9,6 +9,37 @@ import { useAuth } from "../contexts/AuthContext";
 
 const { Title } = Typography;
 
+// Pages where the New Request button doesn't apply — no submittable form or backend endpoint
+// exists for these request types yet.
+const NO_NEW_REQUEST_TYPES = new Set(["offer_letter", "reconcilliation"]);
+
+// URL params that don't map 1:1 to a FORM_CONFIGS key need a readable display name
+const TYPE_DISPLAY_NAMES = {
+  reimbursement:   "Reimbursement",
+  reconcilliation: "Reconciliation",
+};
+
+// Some type pages need a fully custom title instead of auto-appending "Requests"
+const TYPE_FULL_TITLES = {
+  offer_letter:          "Offer Letters",
+  travel_authorization:  "Travel Authorization Requests",
+};
+
+// Maps URL params to the correct FORM_CONFIGS key for the New Request button pre-selection.
+// Only needed when the sidebar route param differs from the FORM_CONFIGS key
+// (e.g. /requests/reimbursement groups two subtypes, so we default to reimbursement_travel).
+const DEFAULT_FORM_TYPE = {
+  reimbursement: "reimbursement_travel",
+};
+
+// Some sidebar pages aggregate multiple request_type values (e.g. "reimbursement" covers
+// both reimbursement_travel and reimbursement_other). When a mapping exists here, we use
+// Firestore's "in" operator instead of "==" so all subtypes appear on the same page.
+// All other URL params match their Firestore request_type value directly.
+const TYPE_QUERY_MAP = {
+  reimbursement: ["reimbursement_travel", "reimbursement_other"],
+};
+
 const Requests = () => {
   //get request type from url to filter for each sidebar page
   const { type } = useParams();
@@ -21,24 +52,61 @@ const Requests = () => {
     pagination: { current: 1, pageSize: 10 },
   });
 
+  // uid → "First Last" lookup built once on mount from the users collection.
+  // Keeps Requester/Assignee columns readable — the backend stores UIDs, not names.
+  // The users collection is expected to stay under ~100 docs so a full fetch is fine.
+  const [userMap, setUserMap] = useState({});
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, "users"));
+        const map = {};
+        snapshot.docs.forEach((doc) => {
+          const { firstName, lastName } = doc.data();
+          if (firstName || lastName) {
+            map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+          }
+        });
+        setUserMap(map);
+      } catch (err) {
+        console.error("Failed to fetch users for name lookup:", err);
+      }
+    };
+    fetchUsers();
+  }, []); // runs once — user list doesn't change during a session
+
   const fetchData = async () => {
     setLoading(true);
     try {
       const requestsRef = collection(db, "requests");
       let q;
 
-      // Faculty only see their own submissions — admin and front_desk see everything
+      // Faculty only see their own submissions — admin and front_desk see everything.
+      // The backend stores the Firebase UID in the requester field, so we filter by uid.
       const isFaculty = role === "faculty";
 
-      if (type && isFaculty && user?.displayName) {
-        q = query(requestsRef,
-          where("request_type", "==", type),
-          where("requester", "==", user.displayName)
+      // Some URL params (e.g. "reimbursement") map to multiple Firestore request_type
+      // values. When a mapping exists, use the "in" operator; otherwise use "==".
+      const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
+
+      if (typeValues && isFaculty && user?.uid) {
+        // Faculty + specific type: filter by both requester uid and type(s).
+        // Fetch by uid and filter client-side to avoid needing a composite index.
+        const uidSnap = await getDocs(
+          query(requestsRef, where("requester", "==", user.uid))
         );
-      } else if (type) {
-        q = query(requestsRef, where("request_type", "==", type));
-      } else if (isFaculty && user?.displayName) {
-        q = query(requestsRef, where("requester", "==", user.displayName));
+        const allResults = uidSnap.docs
+          .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+          .filter((r) => typeValues.includes(r.request_type));
+        setData(allResults);
+        return;
+      } else if (typeValues && typeValues.length > 1) {
+        q = query(requestsRef, where("request_type", "in", typeValues));
+      } else if (typeValues) {
+        q = query(requestsRef, where("request_type", "==", typeValues[0]));
+      } else if (isFaculty && user?.uid) {
+        q = query(requestsRef, where("requester", "==", user.uid));
       } else {
         q = query(requestsRef);
       }
@@ -62,7 +130,7 @@ const Requests = () => {
 
   useEffect(() => {
     fetchData();
-  }, [type, role, user?.displayName]);
+  }, [type, role, user?.uid]);
 
   const makeSearchFilter = (dataIndex) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
@@ -106,12 +174,15 @@ const Requests = () => {
       title: "Requester",
       dataIndex: "requester",
       key: "requester",
+      // Resolve stored UID to a display name; show "—" when uid is missing or unknown
+      render: (uid) => userMap[uid] || (uid ? "—" : "—"),
       ...makeSearchFilter("requester"),
     },
     {
       title: "Assignee",
       dataIndex: "assignee",
       key: "assignee",
+      render: (uid) => userMap[uid] || (uid ? "—" : "—"),
       ...makeSearchFilter("assignee"),
     },
     {
@@ -146,15 +217,19 @@ const Requests = () => {
       title: "Due By",
       dataIndex: "dueDate",
       key: "dueDate",
-      render: (dueDate) => {
+      render: (dueDate, record) => {
         if (!dueDate) return "No Date";
 
         // Convert Firebase Timestamp -> JS Date
         const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
-        const now = new Date();
 
-        const diffInTime = date.getTime() - now.getTime();
-        const diffInDays = Math.ceil(diffInTime / (1000 * 3600 * 24));
+        // Terminal statuses — request is resolved so urgency no longer applies
+        const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
+        if (terminalStatuses.has(record.status)) {
+          return <Tag color="default">{date.toLocaleDateString()}</Tag>;
+        }
+
+        const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
 
         let color = "green";
         if (diffInDays < 0) color = "volcano";
@@ -165,11 +240,13 @@ const Requests = () => {
     },
   ];
 
-  // Use the form config label for type pages (e.g. "Purchase Order Requests"),
-  // fall back to "Requests" on the main /requests page
+  // Use a full custom title when defined, otherwise build one from the FORM_CONFIGS
+  // label or the display name map (handles URL params that don't match a config key)
   const pageTitle = type
-    ? `${FORM_CONFIGS[type]?.label || type} Requests`
+    ? TYPE_FULL_TITLES[type] ?? `${FORM_CONFIGS[type]?.label || TYPE_DISPLAY_NAMES[type] || type} Requests`
     : "Requests";
+
+  const showNewRequestButton = !NO_NEW_REQUEST_TYPES.has(type);
 
   return (
     <div style={{ padding: 16 }}>
@@ -178,15 +255,17 @@ const Requests = () => {
           {pageTitle}
         </Title>
 
-        {/* When on a type-specific page the button passes the type to NewRequest
-            so the form dropdown is pre-selected for that request type */}
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => navigate("/new-request", { state: { defaultType: type ?? null } })}
-        >
-          New Request
-        </Button>
+        {/* Some pages (e.g. Offer Letters) don't have a submittable form — hide the button there.
+            When shown, pass the mapped default type so the form dropdown is pre-selected. */}
+        {showNewRequestButton && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => navigate("/new-request", { state: { defaultType: DEFAULT_FORM_TYPE[type] ?? type ?? null } })}
+          >
+            New Request
+          </Button>
+        )}
       </div>
 
       <Table
