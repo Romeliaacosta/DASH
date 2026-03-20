@@ -14,7 +14,7 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     front_desk: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory', '/financial'],
         managementItems: ['schedules', 'inventory'],
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
@@ -24,9 +24,10 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'accountBalance'],
     },
     new_hire: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests'],
+        // New hires only see the dashboard — no request creation or viewing
+        allowedRoutes: ['/dashboard'],
         managementItems: [],
-        dashboardWidgets: ['stats', 'onboardingChecklist'],
+        dashboardWidgets: ['onboardingChecklist'],
     },
 };
 

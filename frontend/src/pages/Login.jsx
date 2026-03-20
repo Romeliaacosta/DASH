@@ -1,5 +1,4 @@
-// Login page — handles email/password auth via Firebase,
-// a "forgot password" flow, and demo access buttons for testing.
+// Login page — handles email/password auth via Firebase and a "forgot password" flow.
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { Form, Input, Button, Alert, Modal } from 'antd';
@@ -16,7 +15,7 @@ const Login = () => {
     const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
     // Separate Form instance so forgot-password fields stay independent from login form
     const [forgotForm] = Form.useForm();
-    const { user, login, resetPassword, demoLogin } = useAuth();
+    const { user, login, resetPassword } = useAuth();
     const navigate = useNavigate();
 
     // If already authenticated, skip the login form entirely
@@ -47,12 +46,6 @@ const Login = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    // Demo buttons — bypass Firebase auth and set a mock user with the selected role
-    const handleDemoLogin = (role) => {
-        demoLogin(role);
-        navigate('/dashboard');
     };
 
     const handleForgotPassword = async (values) => {
@@ -159,35 +152,6 @@ const Login = () => {
                     </Button>
                 </div>
 
-                <div className="login-demo">
-                    <div className="login-demo-label">Demo Access (Testing Only)</div>
-                    <div className="demo-btns">
-                        <button
-                            className="demo-btn"
-                            onClick={() => handleDemoLogin('admin')}
-                        >
-                            Administrator
-                        </button>
-                        <button
-                            className="demo-btn"
-                            onClick={() => handleDemoLogin('front_desk')}
-                        >
-                            Front Desk
-                        </button>
-                        <button
-                            className="demo-btn"
-                            onClick={() => handleDemoLogin('faculty')}
-                        >
-                            Faculty
-                        </button>
-                        <button
-                            className="demo-btn"
-                            onClick={() => handleDemoLogin('new_hire')}
-                        >
-                            New Hire
-                        </button>
-                    </div>
-                </div>
             </div>
 
             <Modal

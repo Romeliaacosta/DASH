@@ -1,14 +1,34 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
-import { db, auth } from "../config/firebaseConfig.js"; 
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+
+// common fields shown first in every request type, in this order
+const COMMON_FIELDS_ORDER = [
+    'request_id',
+    'requester',
+    'assignee',
+    'submitted_at',
+    'dueDate',
+    'updated_at',
+];
+
+function getStatusColor(status) {
+  const s = (status || "").toLowerCase().trim();
+  if (s === "approved" || s === "completed") return "green";
+  if (s === "rejected") return "volcano";
+  if (s === "under_review") return "orange";
+  if (s === "pending_info") return "purple";
+  if (s === "submitted_for_processing") return "cyan";
+  return "blue";
+}
 
 const RequestDetailsPage = () => {
     const { requestId } = useParams();
@@ -18,7 +38,28 @@ const RequestDetailsPage = () => {
     const [loading, setLoading] = useState(true);
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
+    const [userMap, setUserMap] = useState({});
     const config = FORM_CONFIGS[request?.request_type];
+
+    // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
+    useEffect(() => {
+        const fetchUsers = async () => {
+            try {
+                const snapshot = await getDocs(collection(db, "users"));
+                const map = {};
+                snapshot.docs.forEach((doc) => {
+                    const { firstName, lastName } = doc.data();
+                    if (firstName || lastName) {
+                        map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    }
+                });
+                setUserMap(map);
+            } catch (err) {
+                console.error("Failed to fetch users for name lookup:", err);
+            }
+        };
+        fetchUsers();
+    }, []);
 
     //for editing
     const [isEditing, setIsEditing] = useState(false);
@@ -56,7 +97,7 @@ const RequestDetailsPage = () => {
             const docRef = doc(db, "requests", requestId);
             //remove 'id' from the object before saving to Firestore
             const { id, ...dataToSave } = editedRequest;
-            await updateDoc(docRef, editedRequest);
+            await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);
         } catch (error) {
@@ -85,6 +126,27 @@ const RequestDetailsPage = () => {
         }
     }
 
+    // requester is immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['requester']);
+
+    // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+
+    // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    const getOrderedEntries = () => {
+        if (!editedRequest) return [];
+        const allKeys = Object.keys(editedRequest).filter(k => !hiddenFields.has(k));
+        const typeSpecificKeys = (config?.fields || []).map(f => f.name);
+        const knownKeys = new Set([...COMMON_FIELDS_ORDER, ...typeSpecificKeys]);
+        const extraKeys = allKeys.filter(k => !knownKeys.has(k));
+        const ordered = [
+            ...COMMON_FIELDS_ORDER.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...extraKeys,
+        ];
+        return ordered.map(k => [k, editedRequest[k]]);
+    };
+
     //change text like request_info to Request Info
     const formatLabel = (key) => {
         // 1. Replace underscores with spaces
@@ -102,7 +164,7 @@ const RequestDetailsPage = () => {
     };
 
     //show a spinner while the data is loading
-    if (loading) return <div className="flex justify-center p-20"><Spin size="large" description="Loading Request Details..." /></div>;
+    if (loading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
     
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
@@ -110,26 +172,24 @@ const RequestDetailsPage = () => {
     return (
         <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
             
-            {/* back button using Ant Design icon and Tailwind for margin */}
-            <Button 
-                icon={<LeftOutlined />} 
-                onClick={() => navigate(-1)} 
-                className="mb-6"
+            {/* back button */}
+            <Button
+                icon={<LeftOutlined />}
+                onClick={() => navigate(-1)}
+                style={{ marginBottom: 24 }}
             >
                 Back to Requests
             </Button>
 
             {/* main request container */}
-            <Card 
+            <Card
                 variant="borderless"
-                className="shadow-sm"
                 title={
                     <Space>
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        {/* status tag color */}
-                        <Tag color="processing">{request.status?.toUpperCase()}</Tag>
+                        <Tag color={getStatusColor(request.status)}>{request.status?.toUpperCase()}</Tag>
                     </Space>
                 }
                 extra={
@@ -163,29 +223,40 @@ const RequestDetailsPage = () => {
                     />
                 )}
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="middle">
-                    {Object.entries(editedRequest || {}).map(([key, value]) => {
-                        const hiddenFields = ['id', 'originCollection', 'key', 'request_type', 'status'];
-                        if (hiddenFields.includes(key)) return null;
-
+                <Descriptions bordered column={1} size="middle" labelStyle={{ width: '220px' }}>
+                    {getOrderedEntries().map(([key, value]) => {
                         //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
 
                         return (
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
-                                    <Input 
-                                        value={value} 
-                                        onChange={(e) => setEditedRequest({
-                                            ...editedRequest,
-                                            [key]: e.target.value
-                                        })} 
-                                    />
+                                    readOnlyInEditMode.has(key) ? (
+                                        <Text type="secondary">{userMap[value] || value || "—"}</Text>
+                                    ) : key === 'assignee' ? (
+                                        <Select
+                                            value={value}
+                                            style={{ width: '100%' }}
+                                            onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
+                                            options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
+                                            showSearch
+                                        />
+                                    ) : (
+                                        <Input
+                                            value={value}
+                                            onChange={(e) => setEditedRequest({
+                                                ...editedRequest,
+                                                [key]: e.target.value
+                                            })}
+                                        />
+                                    )
                                 ) : (
                                     // Display Logic
-                                    isTimestamp 
-                                        ? value.toDate().toLocaleDateString() 
-                                        : String(value)
+                                    isTimestamp
+                                        ? value.toDate().toLocaleDateString()
+                                        : (key === 'requester' || key === 'assignee')
+                                            ? (userMap[value] || "—")
+                                            : String(value)
                                 )}
                             </Descriptions.Item>
                         );
@@ -196,7 +267,7 @@ const RequestDetailsPage = () => {
 
                 {/* action buttons footer (shown when not editing) */}
                 {!isEditing && (
-                    <div className="flex flex-col gap-4">
+                    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
                             <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
                                 Approve
@@ -210,9 +281,9 @@ const RequestDetailsPage = () => {
                         </Space>
 
                         {activeAction && (
-                            <Card size="small" className="bg-gray-50 mt-4" title={activeAction === 'rejected' ? "Reason" : "Message"}>
+                            <Card size="small" style={{ marginTop: 16 }} title={activeAction === 'rejected' ? "Reason" : "Message"}>
                                 <TextArea rows={4} value={actionMessage} onChange={e => setActionMessage(e.target.value)} />
-                                <Button type="primary" className="mt-3" danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
+                                <Button type="primary" style={{ marginTop: 12 }} danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
                                     Submit
                                 </Button>
                             </Card>
