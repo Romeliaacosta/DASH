@@ -32,7 +32,7 @@ const MainLayout = () => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar">
+            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220}>
                 <Logo collapsed={collapsed} />
                 <MenuList />
             </Sider>

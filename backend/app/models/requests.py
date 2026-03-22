@@ -4,7 +4,7 @@ from google.cloud import firestore as google_firestore
 from firebase_admin import firestore
 from app.firebase import get_firestore_client
 from app.models.RequestTypeIDMap import REQUEST_TYPE_ID_MAP
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 
 #Status constants
@@ -26,19 +26,71 @@ VALID_STATUSES = [
     STATUS_COMPLETED,
 ]
 
-#Map of request types and default assignee UID 
-#Currently all request go to default test admin UID
+# Default assignee UID — Margot Moran (administrator).
+# Each request type can be reassigned individually once the client confirms routing rules.
+_MARGOT_UID = "aIwRkZJMDcbjGvhQUdcQGnPp48g2"
+
+#Map of request types to their default assignee UID
 REQUEST_TYPE_ASSIGNEES = {
-    "travel_authorization": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "reimbursement_travel": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "reimbursement_other": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "purchase_order": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "appointment": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "snoa": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "stipend": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "transfer": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
-    "voucher": "8HKVrsmtqPWWxBUzIQAQLcibAiu2",
+    "travel_authorization": _MARGOT_UID,
+    "reimbursement_travel": _MARGOT_UID,
+    "reimbursement_other":  _MARGOT_UID,
+    "purchase_order":       _MARGOT_UID,
+    "appointment":          _MARGOT_UID,
+    "snoa":                 _MARGOT_UID,
+    "stipend":              _MARGOT_UID,
+    "transfer":             _MARGOT_UID,
+    "voucher":              _MARGOT_UID,
 }
+
+# Business hours window used for due date calculation (Mon–Fri, 9 AM–5 PM)
+WORK_START_HOUR    = 9   # 9 AM
+WORK_END_HOUR      = 17  # 5 PM
+DUE_BUSINESS_HOURS = 24  # requests are due 24 business hours after submission
+
+
+def add_business_hours(start: datetime, hours: int) -> datetime:
+    """
+    Returns a datetime that is `hours` business hours after `start`.
+    Business hours are Mon–Fri, 9 AM–5 PM.  Weekends are skipped entirely.
+    """
+    current = start.replace(second=0, microsecond=0)
+    remaining = float(hours)
+
+    while remaining > 0:
+        # Skip weekends — jump to Monday 9 AM
+        if current.weekday() >= 5:
+            days_to_monday = 7 - current.weekday()
+            current = (current + timedelta(days=days_to_monday)).replace(
+                hour=WORK_START_HOUR, minute=0
+            )
+            continue
+
+        # Before work hours — jump to 9 AM same day
+        if current.hour < WORK_START_HOUR:
+            current = current.replace(hour=WORK_START_HOUR, minute=0)
+
+        # After work hours — jump to 9 AM next business day
+        if current.hour >= WORK_END_HOUR:
+            current = (current + timedelta(days=1)).replace(hour=WORK_START_HOUR, minute=0)
+            while current.weekday() >= 5:
+                current += timedelta(days=1)
+            continue
+
+        # Hours available in the rest of today
+        hours_left_today = (WORK_END_HOUR - current.hour) - (current.minute / 60)
+
+        if remaining <= hours_left_today:
+            current += timedelta(hours=remaining)
+            remaining = 0
+        else:
+            remaining -= hours_left_today
+            current = (current + timedelta(days=1)).replace(hour=WORK_START_HOUR, minute=0)
+            while current.weekday() >= 5:
+                current += timedelta(days=1)
+
+    return current
+
 
 #pydanitic schena
 class BaseRequest(BaseModel):
@@ -53,10 +105,10 @@ def generate_request_id( db: google_firestore.Client, request_type: str) -> str:
     """
     Generate a request ID for a given request type increasing from last ID number.
     """
-   
+
     if request_type not in REQUEST_TYPE_ID_MAP:
         raise ValueError(f"Invalid request type: {request_type}")
-    
+
     prefix = REQUEST_TYPE_ID_MAP[request_type]
     counter_ref = db.collection("counters").document(request_type)
 
@@ -67,7 +119,7 @@ def generate_request_id( db: google_firestore.Client, request_type: str) -> str:
         new_count = current_count + 1
         transaction.set(counter_ref, {"count": new_count})
         return new_count
-    
+
     transaction = db.transaction()
     next_count = increment_counter(transaction)
     return f"{prefix}{next_count}"
@@ -81,13 +133,17 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
     db = get_firestore_client()
     request_id = generate_request_id(db, request_type)
 
+    submitted_at = datetime.now(timezone.utc)
+    due_date = add_business_hours(submitted_at, DUE_BUSINESS_HOURS)
+
     db.collection("requests").document(request_id).set({
         **data.model_dump(),
         "request_id": request_id,
         "request_type": request_type,
         "requester": submitted_by_uid,
-        "assignee" : REQUEST_TYPE_ASSIGNEES[request_type],
-        "submitted_at": datetime.now(timezone.utc),
+        "assignee": REQUEST_TYPE_ASSIGNEES[request_type],
+        "submitted_at": submitted_at,
+        "dueDate": due_date,
         "status": STATUS_SUBMITTED,
     })
     return request_id
@@ -95,7 +151,7 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
 def update_request_status(doc_id: str, new_status: str, message: str = None) -> None:
     """
     Update the status of a request.
-    Optional message saved for rejection and more info 
+    Optional message saved for rejection and more info
     """
     db = get_firestore_client()
     update_data = {

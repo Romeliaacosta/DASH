@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone
 from pydantic import BaseModel, field_validator
 from typing import Optional
 from app.firebase import get_firestore_client
+from app.models.requests import add_business_hours, DUE_BUSINESS_HOURS
 
 # ---------------------------------------------------------------------------
 # Collection names
@@ -45,10 +46,14 @@ def create_travel_authorization_request(data: TravelAuthorizationRequest, submit
     """
     db = get_firestore_client()
 
+    submitted_at = datetime.now(timezone.utc)
+    due_date = add_business_hours(submitted_at, DUE_BUSINESS_HOURS)
+
     document = {
         **data.model_dump(),
         'submitted_by': submitted_by_uid,
-        'submitted_at': datetime.now(timezone.utc),
+        'submitted_at': submitted_at,
+        'dueDate':      due_date,
         'status':       STATUS_PENDING_REVIEW,
         # Store dates as ISO strings for clean JSON serialization
         'travel_start_date': data.travel_start_date.isoformat(),

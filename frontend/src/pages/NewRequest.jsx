@@ -1,6 +1,7 @@
-//new request page with dropdown to select form type 
+//new request page with dropdown to select form type
 
-import {useState} from 'react';
+import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
 import DynamicForm from '../components/DynamicForm';
 import { FORM_CONFIGS } from '../config/formConfigs';
@@ -10,7 +11,14 @@ const { Title, Text} = Typography;
 
 
 const NewRequest = () => {
-    const [selectedFormType, setSelectedFormType] = useState(null);
+    const location = useLocation();
+
+    // When navigating from a type-specific requests page (e.g. /requests/voucher),
+    // the button passes the type via router state so we can pre-select the form
+    const defaultType = location.state?.defaultType ?? null;
+    const [selectedFormType, setSelectedFormType] = useState(
+        defaultType ? FORM_CONFIGS[defaultType] ?? null : null
+    );
     const [loading, setLoading] = useState(false);
 
     const handleFormTypeChange = (formTypeId) => {
