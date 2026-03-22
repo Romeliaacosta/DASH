@@ -71,7 +71,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
             {/* if user exists, show user info and sign out dropdown */}
             {user && (
                 <Space size={16} style={{ paddingRight: 24 }}>
-                    <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/chat')} />
+                    <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
                     <Badge count={4} size="small">
                         <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
                     </Badge>

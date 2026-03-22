@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback } from 'react';
 import {ProChat} from '@ant-design/pro-chat';
+import { StyleProvider } from 'antd-style';
 
-import { Tag, Button, Typography, Tooltip, Avatar } from 'antd';
+import { Tag, Button, Typography, Tooltip, Avatar, theme } from 'antd';
 import { FormOutlined, PaperClipOutlined, FileImageOutlined,
     FilePdfOutlined, FileTextOutlined, CloseOutlined, RobotOutlined,
 } from '@ant-design/icons';
@@ -14,9 +15,9 @@ const {useToken} = theme;
 const AIChat = () => {
     const { token } = useToken();
     const { user, userProfile } = useAuth();
-    const [formData, setFormData] = useState(null);
-    const [pendingFile, setPendingFile] = useState(null);
-    const pendingFileRef = useRef(null);
+   // const [formData, setFormData] = useState(null);
+    //const [pendingFile, setPendingFile] = useState(null);
+    //const pendingFileRef = useRef(null);
 
     //get user initials for bubble avatar
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
@@ -25,6 +26,32 @@ const AIChat = () => {
         ? `${firstName[0]}${lastName[0]}`.toUpperCase()
         : (user?.email?.[0] || 'U').toUpperCase();
 
+
+    //proChat calls this when user sends a message
+    //messages contains full chat history in the form [{"role": "user", "content": "message"}
+    //return responce object that proChat will use to render a reply
+    const handleRequest = useCallback( async (messages) => {
+        try {
+            const res = await fetch('http://localhost:8000/api/ai-chat',{
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    messages: messages.map(msg => ({
+                        role: msg.role,
+                        content: msg.content,
+                    })),
+                }),
+            });
+
+            if (!res.ok) throw new Error('Backend returned an error');
+            const data = await res.json();
+            return new Response(data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.');
+        }  catch(err) {
+            return new Response("Something went wrong. Please try again.");
+        }
+    },[]);
 
     return (
         <div style={{
@@ -62,8 +89,34 @@ const AIChat = () => {
                         <Text style={{ fontSize: 12, color: '#34d399' }}>● Online</Text>
                     </div>
                 </div>
+
+                <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+                    <StyleProvider>
+                        <ProChat
+                            style={{ height: '100%' }}
+                            request={handleRequest}
+                            assistantMeta={{
+                                avatar: '🤖',
+                                title: 'Request Assistant',
+                            }}
+                            userMeta={{
+                                avatar: initials,
+                                title: firstName || 'You',
+                            }}
+                            helloMessage={
+                                `Hi${firstName ? ` ${firstName}` : ''}! I'm your Request Assistant. ` +
+                                `Describe what you need — like a travel authorization, reimbursement, or purchase order — ` +
+                                `or attach a receipt, invoice, or itinerary and I'll start filling out the right form for you.`
+                            }
+                            placeholder="Describe your request… (Shift+Enter for new line)"
+                            locale="en-US"
+                        />
+                    </StyleProvider>
+                </div>
             </div>
         </div>
+        
+        
     );
 };
 

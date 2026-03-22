@@ -9,8 +9,8 @@ import base64
 
 
 router = APIRouter()
-genai.configure(api_key=os.getenv("AIzaSyAhpP3AQn-lTEXgf9vI4TUdzkSdaBs_C88"))
-gemmini = genai.GenerativeModel("gemini-2.5-flash")
+genai.configure(api_key="AIzaSyAhpP3AQn-lTEXgf9vI4TUdzkSdaBs_C88")
+gemini = genai.GenerativeModel("gemini-2.5-flash")
 
 SYSTEM_PROMPT = f"""
     You are an administrative request assistant for a University's CS department.
@@ -37,7 +37,7 @@ class Message(BaseModel):
     content: str
 
 class Document(BaseModel):
-    mimeType: str
+    mime_type: str
     base64: str
     name:str
 
@@ -58,7 +58,7 @@ async def chat(body: ChatRequest):
             if role == 'user' and is_last and body.document:
                 image_bytes = base64.b64decode(body.document.base64)
                 parts = [
-                    {"mimeType": body.document.mimeType, "data": image_bytes},
+                    {"mime_type": body.document.mime_type, "data": image_bytes},
                     msg.content or "Please analyze this document.",
                 ]
 
@@ -70,7 +70,7 @@ async def chat(body: ChatRequest):
         past = history[:-1]
 
         chat_session = gemini.start_chat(history = past)
-        response = chat_session.send_message({SYSTEM_PROMPT: last})
+        response = chat_session.send_message([SYSTEM_PROMPT] + last)
         raw = response.text.strip()
 
 
