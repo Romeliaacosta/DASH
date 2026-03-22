@@ -1,7 +1,8 @@
 import os
-import google.generativeai as genai
 import json
 from fastapi import APIRouter, HTTPException
+from google import genai
+from google.genai import types
 from ..config.form_configs import FORM_CONFIGS
 from pydantic import BaseModel
 from typing import Optional
@@ -9,8 +10,7 @@ import base64
 
 
 router = APIRouter()
-genai.configure(api_key="AIzaSyAhpP3AQn-lTEXgf9vI4TUdzkSdaBs_C88")
-gemini = genai.GenerativeModel("gemini-2.5-flash")
+client = genai.Client(api_key="AIzaSyAlD4CYd2hkyulEtv4bnOc38P3r2GLIO1Y")
 
 SYSTEM_PROMPT = f"""
     You are an administrative request assistant for a University's CS department.
@@ -31,7 +31,7 @@ SYSTEM_PROMPT = f"""
 
     Do not include any other text or comments outside the JSON object.
     """
-
+# models
 class Message(BaseModel):
     role: str
     content: str
@@ -45,42 +45,78 @@ class ChatRequest(BaseModel):
     messages: list[Message]
     document: Optional[Document] = None #for uploading documents later    
 
+#endpoint
 @router.post("/api/ai-chat")
 async def chat(body: ChatRequest):
     #prepare the messages list for gemini API
     try: 
         history = []
-        for i, msg in enumerate(body.messages):
+        messages= body.messages
+        for i, msg in enumerate(messages):
             role = 'model' if msg.role =='assistant' else 'user'
-            is_last = i == len(body.messages) - 1
+            is_last = i == len(messages) - 1
 
             #attach the document if exists to last user message
             if role == 'user' and is_last and body.document:
                 image_bytes = base64.b64decode(body.document.base64)
                 parts = [
-                    {"mime_type": body.document.mime_type, "data": image_bytes},
-                    msg.content or "Please analyze this document.",
+                      types.Part.from_bytes(
+                        data=image_bytes,
+                        mime_type=body.document.mime_type,
+                    ),
+                    types.Part.from_text(text=msg.content or "Please analyze this document."),
                 ]
 
-                history.append({"role":"user", "parts": parts})
+                history.append(types.Content(role="user", parts=parts))
             else:
-                history.append({"role": role, "parts": [msg.content]})
-            
-        last = history[-1]["parts"]
-        past = history[:-1]
+                history.append(
+                    types.Content(
+                        role=role,
+                        parts=[types.Part.from_text(text=msg.content)]
+                    )
+                )
+        #all messages except the last go in history
+        # last message sent via send_message()
+        past    = history[:-1]
+        last    = history[-1].parts
 
-        chat_session = gemini.start_chat(history = past)
-        response = chat_session.send_message([SYSTEM_PROMPT] + last)
+        chat_session = client.chats.create(
+            model="gemini-2.5-flash",
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+            history=past,
+        )
+
+        response = chat_session.send_message(last)
         raw = response.text.strip()
 
+        #handle empty response
+        if not raw:
+            raise HTTPException(
+                status_code=500,
+                detail="Gemini returned an empty response."
+            )
 
-        data = json.loads(raw)
+        # strip ```json``` because Gemini adds it sometimes
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        raw = raw.strip()
+ 
+
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            print(f"JSON parse error. Raw response was: {raw}")
+            raise HTTPException(
+                status_code=500,
+                detail="AI returned an unexpected JSON format."
+            )
+ 
         return data
 
-
-    except json.JSONDecodeError:
-        raise HTTPException(
-            status_code=500, 
-            detail= "AI returned an unexpected JSON format.")
+    except HTTPException:
+        raise
     except Exception as e:
+        print(f"ERROR in ai_chat: {e}")
         raise HTTPException(status_code=500, detail=str(e))
