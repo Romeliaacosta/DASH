@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from 'react-router-dom';
-import { db } from "../config/firebaseConfig.js";
-import { collection, getDocs } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography } from "antd";
+import { useNavigate, useParams } from 'react-router-dom';
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { Table, Tag, Input, Button, Typography, message } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
-import { auth } from "../config/firebaseConfig.js";
-import {FORM_CONFIGS} from "../config/formConfigs";
+import { FORM_CONFIGS } from "../config/formConfigs";
+
+const { Title } = Typography;
 
 const Requests = () => {
   const navigate = useNavigate();
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
@@ -16,22 +18,49 @@ const Requests = () => {
     pagination: { current: 1, pageSize: 10 },
   });
 
+  // uid → "First Last" lookup built once on mount from the users collection.
+  // Keeps Requester/Assignee columns readable — the backend stores UIDs, not names.
+  // The users collection is expected to stay under ~100 docs so a full fetch is fine.
+  const [userMap, setUserMap] = useState({});
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, "users"));
+        const map = {};
+        snapshot.docs.forEach((doc) => {
+          const { firstName, lastName } = doc.data();
+          if (firstName || lastName) {
+            map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+          }
+        });
+        setUserMap(map);
+      } catch (err) {
+        console.error("Failed to fetch users for name lookup:", err);
+      }
+    };
+    fetchUsers();
+  }, []); // runs once — user list doesn't change during a session
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const collectionNames = ["requests"];
-      const fetchPromises = collectionNames.map((colName) =>
-        getDocs(collection(db, colName))
-      );
-      const snapshots = await Promise.all(fetchPromises);
+      const requestsRef = collection(db, "requests");
+      let q;
 
-      const allResults = snapshots.flatMap((snapshot, index) =>
-        snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-          originCollection: collectionNames[index],
-        }))
-      );
+      //if type is in url then filter firebase query
+      if(type){
+        q = query(requestsRef, where("request_type", "==", type));
+      } else{
+        q = query(requestsRef);
+      }
+
+      const querySnapshot = await getDocs(q);
+      const allResults = querySnapshot.docs.map((doc) =>({
+        id: doc.id,
+        ...doc.data(),
+        originCollection: "requests",
+      }));
 
       setData(allResults);
     } catch (error) {
@@ -42,10 +71,9 @@ const Requests = () => {
     }
   };
 
-  
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [type]);
 
   const handleAction = async(action, requestId, message) => {
     try {
@@ -109,12 +137,15 @@ const Requests = () => {
       title: "Requester",
       dataIndex: "requester",
       key: "requester",
+      // Resolve stored UID to a display name; show "—" when uid is missing or unknown
+      render: (uid) => userMap[uid] || (uid ? "—" : "—"),
       ...makeSearchFilter("requester"),
     },
     {
       title: "Assignee",
       dataIndex: "assignee",
       key: "assignee",
+      render: (uid) => userMap[uid] || (uid ? "—" : "—"),
       ...makeSearchFilter("assignee"),
     },
     {
@@ -129,8 +160,7 @@ const Requests = () => {
         { text: "Submitted for Processing", value: "submitted_for_processing" },
         { text: "Completed", value: "completed" },
         { text: "Rejected", value: "rejected" },
-    ],
-      
+      ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
         const color =
@@ -150,15 +180,19 @@ const Requests = () => {
       title: "Due By",
       dataIndex: "dueDate",
       key: "dueDate",
-      render: (dueDate) => {
+      render: (dueDate, record) => {
         if (!dueDate) return "No Date";
 
         // Convert Firebase Timestamp -> JS Date
         const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
-        const now = new Date();
 
-        const diffInTime = date.getTime() - now.getTime();
-        const diffInDays = Math.ceil(diffInTime / (1000 * 3600 * 24));
+        // Terminal statuses — request is resolved so urgency no longer applies
+        const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
+        if (terminalStatuses.has(record.status)) {
+          return <Tag color="default">{date.toLocaleDateString()}</Tag>;
+        }
+
+        const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
 
         let color = "green";
         if (diffInDays < 0) color = "volcano";
@@ -169,11 +203,33 @@ const Requests = () => {
     },
   ];
 
+  // Use a full custom title when defined, otherwise build one from the FORM_CONFIGS
+  // label or the display name map (handles URL params that don't match a config key)
+  const pageTitle = type
+    ? TYPE_FULL_TITLES[type] ?? `${FORM_CONFIGS[type]?.label || TYPE_DISPLAY_NAMES[type] || type} Requests`
+    : "Requests";
+
+  const showNewRequestButton = !NO_NEW_REQUEST_TYPES.has(type);
+
   return (
     <div style={{ padding: 16 }}>
-      <Typography.Title level={3} style={{ marginBottom: 24 }}>
-        Requests
-      </Typography.Title>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 24 }}>
+        <Title level={3} style={{ margin: 0 }}>
+          {pageTitle}
+        </Title>
+
+        {/* Some pages (e.g. Offer Letters) don't have a submittable form — hide the button there.
+            When shown, pass the mapped default type so the form dropdown is pre-selected. */}
+        {showNewRequestButton && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => navigate("/new-request", { state: { defaultType: DEFAULT_FORM_TYPE[type] ?? type ?? null } })}
+          >
+            New Request
+          </Button>
+        )}
+      </div>
 
       <Table
         columns={columns}
@@ -185,8 +241,8 @@ const Requests = () => {
         onRow={(record) => ({
           onClick: () => {
           // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
-          console.log("Navigating to:", `/requests/${record.id}`); 
-          navigate(`/requests/${record.id}`);
+          console.log("Navigating to:", `/requests/detail/${record.id}`);
+          navigate(`/requests/detail/${record.id}`);
         },
           style: { cursor: "pointer" },
         })}

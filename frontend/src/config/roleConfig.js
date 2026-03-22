@@ -7,26 +7,27 @@
 export const roleConfig = {
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial'],
         // Management submenu items to render — empty array hides the whole submenu
-        managementItems: ['users', 'schedules', 'inventory'],
+        managementItems: ['users', 'schedules', 'inventory', 'accounts'],
         // Dashboard widget keys loaded by Dashboard.jsx (task 1.3)
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     front_desk: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory', '/financial'],
         managementItems: ['schedules', 'inventory'],
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     faculty: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests','/financial'],
         managementItems: [],
         dashboardWidgets: ['stats', 'recentRequests', 'accountBalance'],
     },
     new_hire: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests'],
+        // New hires only see the dashboard — no request creation or viewing
+        allowedRoutes: ['/dashboard'],
         managementItems: [],
-        dashboardWidgets: ['stats', 'onboardingChecklist'],
+        dashboardWidgets: ['onboardingChecklist'],
     },
 };
 

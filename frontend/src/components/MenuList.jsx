@@ -15,8 +15,70 @@ const MenuList = () => {
     const location = useLocation();
     const selectedKeys = [location.pathname];
     const { role } = useAuth();
-    console.log("Current role:", role);
-    const managementItems = roleConfig[role]?.managementItems || [];
+
+    //pull the management items allowed for this role
+    const managementItems = roleConfig[role]?.managementItems ?? [];
+
+    //menu items array
+    const items = [
+        {
+            key: '/dashboard',
+            icon: <HomeOutlined />,
+            label: <Link to="/dashboard">Dashboard</Link>,
+        },
+        {
+            key: '/requests',
+            icon: <BookOutlined />,
+            label: <Link to="/requests">Requests</Link>,
+        },
+        {
+            key: 'financial',
+            icon: <DollarOutlined />,
+            label: 'Financial',
+            children: [
+                { key: '/requests/reconcilliation', label: <Link to="/requests/reconcilliation">Reconciliation</Link> },
+                { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
+                { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
+                { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
+                { key: '/requests/stipend', label: <Link to="/requests/stipend">Stipends</Link> },
+                { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
+                { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
+            ],
+        },
+        {
+            key: 'administrative',
+            icon: <PaperClipOutlined />,
+            label: 'Administrative',
+            children: [
+                { key: 'appointments', label: <Link to="/requests/appointment">Appointments</Link>},
+                { key: 'offer-letters', label: <Link to="/requests/offer_letter">Offer Letters</Link> },
+                { key: '/requests/travel_authorization_request', label: <Link to="/requests/travel_authorization_request">Travel Authentication</Link> },
+            ],
+        },
+    ];
+
+    //management submenu only for admin
+    if (managementItems.length > 0) {
+        const mgtChildren = [];
+        if (managementItems.includes('users')) {
+            mgtChildren.push({ key: '/users', label: <Link to="/users">Users</Link> });
+        }
+        if (managementItems.includes('schedules')) {
+            mgtChildren.push({ key: 'schedules', label: 'Schedules' });
+        }
+        if (managementItems.includes('inventory')) {
+            mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
+        }
+
+        if (mgtChildren.length > 0) {
+            items.push({
+                key: 'management',
+                icon: <TeamOutlined />,
+                label: 'Management',
+                children: mgtChildren,
+            });
+        }
+    }
 
     return (
         <Menu theme="dark" selectedKeys={selectedKeys} mode="inline" className="menu-bar">
