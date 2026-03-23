@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
-import { db, auth } from "../config/firebaseConfig.js"; 
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 
 
@@ -41,6 +41,26 @@ const RequestDetailsPage = () => {
     const [userMap, setUserMap] = useState({});
     const config = FORM_CONFIGS[request?.request_type];
 
+    // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
+    useEffect(() => {
+        const fetchUsers = async () => {
+            try {
+                const snapshot = await getDocs(collection(db, "users"));
+                const map = {};
+                snapshot.docs.forEach((doc) => {
+                    const { firstName, lastName } = doc.data();
+                    if (firstName || lastName) {
+                        map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    }
+                });
+                setUserMap(map);
+            } catch (err) {
+                console.error("Failed to fetch users for name lookup:", err);
+            }
+        };
+        fetchUsers();
+    }, []);
+
     //for editing
     const [isEditing, setIsEditing] = useState(false);
     const [editedRequest, setEditedRequest] = useState(null);
@@ -53,12 +73,13 @@ const RequestDetailsPage = () => {
     useEffect(() => {
         const fetchRequest = async () => {
             try {
-                // Hardcode 'requests' since they are all in one place now
                 const docRef = doc(db, "requests", requestId); 
                 const docSnap = await getDoc(docRef);
                 
                 if (docSnap.exists()) {
-                    setRequest({ id: docSnap.id, ...docSnap.data() });
+                    const data = { id: docSnap.id, ...docSnap.data() };
+                    setRequest(data);
+                    setEditedRequest(data);
                 }
             } catch (error) {
                 console.error("Error fetching request:", error);
@@ -76,7 +97,7 @@ const RequestDetailsPage = () => {
             const docRef = doc(db, "requests", requestId);
             //remove 'id' from the object before saving to Firestore
             const { id, ...dataToSave } = editedRequest;
-            await updateDoc(docRef, editedRequest);
+            await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);
         } catch (error) {
@@ -151,29 +172,45 @@ const RequestDetailsPage = () => {
     return (
         <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
             
-            {/* back button using Ant Design icon and Tailwind for margin */}
-            <Button 
-                icon={<LeftOutlined />} 
-                onClick={() => navigate(-1)} 
-                className="mb-6"
+            {/* back button */}
+            <Button
+                icon={<LeftOutlined />}
+                onClick={() => navigate(-1)}
+                style={{ marginBottom: 24 }}
             >
                 Back to Requests
             </Button>
 
             {/* main request container */}
-            <Card 
+            <Card
                 variant="borderless"
-                className="shadow-sm"
                 title={
                     <Space>
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        {/* status tag color */}
-                        <Tag color="processing">{request.status?.toUpperCase()}</Tag>
+                        <Tag color={getStatusColor(request.status)}>{request.status?.toUpperCase()}</Tag>
                     </Space>
                 }
-                extra={<Text type="secondary">Doc ID: {request.id}</Text>}
+                extra={
+                    <Space>
+                        {isEditing ? (
+                            <>
+                                <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                    Cancel
+                                </Button>
+                                <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
+                                    Save
+                                </Button>
+                            </>
+                        ) : (
+                            <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
+                                Edit
+                            </Button>
+                        )}
+                        <Text type="secondary" style={{ fontSize: '12px' }}>ID: {request.id}</Text>
+                    </Space>
+                }
             >
                 {/* display status message at the top */}
                 {request.status_message && (
@@ -186,44 +223,43 @@ const RequestDetailsPage = () => {
                     />
                 )}
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="middle">
-                    {Object.entries(editedRequest || {}).map(([key, value]) => {
-                        const hiddenFields = ['id', 'originCollection', 'key', 'request_type', 'status'];
-                        if (hiddenFields.includes(key)) return null;
-
+                <Descriptions bordered column={1} size="middle" labelStyle={{ width: '220px' }}>
+                    {getOrderedEntries().map(([key, value]) => {
                         //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
 
                         return (
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
-                                    <Input 
-                                        value={value} 
-                                        onChange={(e) => setEditedRequest({
-                                            ...editedRequest,
-                                            [key]: e.target.value
-                                        })} 
-                                    />
+                                    readOnlyInEditMode.has(key) ? (
+                                        <Text type="secondary">{userMap[value] || value || "—"}</Text>
+                                    ) : key === 'assignee' ? (
+                                        <Select
+                                            value={value}
+                                            style={{ width: '100%' }}
+                                            onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
+                                            options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
+                                            showSearch
+                                        />
+                                    ) : (
+                                        <Input
+                                            value={value}
+                                            onChange={(e) => setEditedRequest({
+                                                ...editedRequest,
+                                                [key]: e.target.value
+                                            })}
+                                        />
+                                    )
                                 ) : (
                                     // Display Logic
-                                    isTimestamp 
-                                        ? value.toDate().toLocaleDateString() 
-                                        : String(value)
+                                    isTimestamp
+                                        ? value.toDate().toLocaleDateString()
+                                        : (key === 'requester' || key === 'assignee')
+                                            ? (userMap[value] || "—")
+                                            : String(value)
                                 )}
                             </Descriptions.Item>
                         );
-                    })}
-                    
-                    {/* Specifically handle Firebase Timestamps to show human-readable dates */}
-                    {Object.entries(request).map(([key, value]) => {
-                        if (value?.toDate) {
-                            return (
-                                <Descriptions.Item key={key} label={formatLabel(key)}>
-                                    {value.toDate().toLocaleDateString()}
-                                </Descriptions.Item>
-                            );
-                        }
-                        return null;
                     })}
                 </Descriptions>
 
@@ -231,7 +267,7 @@ const RequestDetailsPage = () => {
 
                 {/* action buttons footer (shown when not editing) */}
                 {!isEditing && (
-                    <div className="flex flex-col gap-4">
+                    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
                             <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
                                 Approve
@@ -245,9 +281,9 @@ const RequestDetailsPage = () => {
                         </Space>
 
                         {activeAction && (
-                            <Card size="small" className="bg-gray-50 mt-4" title={activeAction === 'rejected' ? "Reason" : "Message"}>
+                            <Card size="small" style={{ marginTop: 16 }} title={activeAction === 'rejected' ? "Reason" : "Message"}>
                                 <TextArea rows={4} value={actionMessage} onChange={e => setActionMessage(e.target.value)} />
-                                <Button type="primary" className="mt-3" danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
+                                <Button type="primary" style={{ marginTop: 12 }} danger={activeAction === 'rejected'} onClick={() => handleAction(activeAction, actionMessage)}>
                                     Submit
                                 </Button>
                             </Card>

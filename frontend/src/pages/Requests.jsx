@@ -1,19 +1,53 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from 'react-router-dom';
-import { db, auth } from "../config/firebaseConfig.js";
+import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, message } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { Table, Tag, Input, Button, Typography } from "antd";
+import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
+import { useAuth } from "../contexts/AuthContext";
 
 const { Title } = Typography;
 
+// Pages where the New Request button doesn't apply — no submittable form or backend endpoint
+// exists for these request types yet.
+const NO_NEW_REQUEST_TYPES = new Set(["offer_letter", "reconcilliation"]);
+
+// URL params that don't map 1:1 to a FORM_CONFIGS key need a readable display name
+const TYPE_DISPLAY_NAMES = {
+  reimbursement:   "Reimbursement",
+  reconcilliation: "Reconciliation",
+};
+
+// Some type pages need a fully custom title instead of auto-appending "Requests"
+const TYPE_FULL_TITLES = {
+  offer_letter:          "Offer Letters",
+  travel_authorization:  "Travel Authorization Requests",
+};
+
+// Maps URL params to the correct FORM_CONFIGS key for the New Request button pre-selection.
+// Only needed when the sidebar route param differs from the FORM_CONFIGS key
+// (e.g. /requests/reimbursement groups two subtypes, so we default to reimbursement_travel).
+const DEFAULT_FORM_TYPE = {
+  reimbursement: "reimbursement_travel",
+};
+
+// Some sidebar pages aggregate multiple request_type values (e.g. "reimbursement" covers
+// both reimbursement_travel and reimbursement_other). When a mapping exists here, we use
+// Firestore's "in" operator instead of "==" so all subtypes appear on the same page.
+// All other URL params match their Firestore request_type value directly.
+const TYPE_QUERY_MAP = {
+  reimbursement: ["reimbursement_travel", "reimbursement_other"],
+};
+
 const Requests = () => {
+  //get request type from url to filter for each sidebar page
+  const { type } = useParams();
   const navigate = useNavigate();
+  const { role, user } = useAuth();
 
   const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [tableParams, setTableParams] = useState({
     pagination: { current: 1, pageSize: 10 },
   });
@@ -48,10 +82,32 @@ const Requests = () => {
       const requestsRef = collection(db, "requests");
       let q;
 
-      //if type is in url then filter firebase query
-      if(type){
-        q = query(requestsRef, where("request_type", "==", type));
-      } else{
+      // Faculty only see their own submissions — admin and front_desk see everything.
+      // The backend stores the Firebase UID in the requester field, so we filter by uid.
+      const isFaculty = role === "faculty";
+
+      // Some URL params (e.g. "reimbursement") map to multiple Firestore request_type
+      // values. When a mapping exists, use the "in" operator; otherwise use "==".
+      const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
+
+      if (typeValues && isFaculty && user?.uid) {
+        // Faculty + specific type: filter by both requester uid and type(s).
+        // Fetch by uid and filter client-side to avoid needing a composite index.
+        const uidSnap = await getDocs(
+          query(requestsRef, where("requester", "==", user.uid))
+        );
+        const allResults = uidSnap.docs
+          .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+          .filter((r) => typeValues.includes(r.request_type));
+        setData(allResults);
+        return;
+      } else if (typeValues && typeValues.length > 1) {
+        q = query(requestsRef, where("request_type", "in", typeValues));
+      } else if (typeValues) {
+        q = query(requestsRef, where("request_type", "==", typeValues[0]));
+      } else if (isFaculty && user?.uid) {
+        q = query(requestsRef, where("requester", "==", user.uid));
+      } else {
         q = query(requestsRef);
       }
 
@@ -63,6 +119,7 @@ const Requests = () => {
       }));
 
       setData(allResults);
+
     } catch (error) {
       console.error("Firebase fetch failed: ", error);
       setData([]);
@@ -73,27 +130,7 @@ const Requests = () => {
 
   useEffect(() => {
     fetchData();
-  }, [type]);
-
-  const handleAction = async(action, requestId, message) => {
-    try {
-      const currentUser = auth.currentUser;
-      const token = await currentUser.getIdToken();
-
-      await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ message }),
-      });
-      setSelectedRequest(null); //close the modal
-      fetchData(); //refresh the table
-    } catch (error) {
-      console.error('Error updating request status: ', error);
-    }
-  };
+  }, [type, role, user?.uid]);
 
   const makeSearchFilter = (dataIndex) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
@@ -239,11 +276,7 @@ const Requests = () => {
         pagination={tableParams.pagination}
         onChange={(pagination) => setTableParams({ pagination })}
         onRow={(record) => ({
-          onClick: () => {
-          // We remove the extra 'requests/' segment so the URL becomes /requests/RT1
-          console.log("Navigating to:", `/requests/detail/${record.id}`);
-          navigate(`/requests/detail/${record.id}`);
-        },
+          onClick: () => navigate(`/requests/detail/${record.id}`),
           style: { cursor: "pointer" },
         })}
         scroll={{ x: 800 }}

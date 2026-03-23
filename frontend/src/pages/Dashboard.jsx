@@ -28,67 +28,15 @@ function getDateLabel() {
   });
 }
 
-{/*TODO: ask margo about when these statuses change and if we are keeping them all*/}
-const IN_PROGRESS_STATUSES = ["submitted", "under_review", "pending_info", "submitted_for_processing"];
-
-
-{/*TODO: make const or something so requests component can use it*/}
-function getStatusColor(status) {
-  const s = (status || "").toString().trim().toLowerCase();
-  if (IN_PROGRESS_STATUSES.includes(s)) return "blue";
-  if (s === "under_review") return "orange";
-  if (s === "pending_info") return "purple";
-  if (s === "approved") return "green";
-  if (s === "submitted_for_processing") return "cyan";
-  if (s === "completed") return "green";
-  if (s === "rejected") return "volcano";
-  return "default";
-}
-
-function StatusPill({ status }) {
-  const s = (status || "unknown").toString().trim().toUpperCase();
-  return <Tag color={getStatusColor(status)}>{s}</Tag>;
-}
-
-function RequestRow({ r }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0" }}>
-      <Space size={12}>
-        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
-        <div>
-          <Text strong style={{ fontSize: 13 }}>{FORM_CONFIGS[r.request_type]?.label || "Request"}</Text>
-          <br />
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {(r.requester || "Unknown")}{r.dueDate ? ` • Due ${r.dueDate}` : ""}
-          </Text>
-        </div>
-      </Space>
-
-      <StatusPill status={r.status} />
-    </div>
-  );
-}
-
-function StatCard({ label, value, icon, color, loading }) {
-  const { token } = theme.useToken();
-
-  return (
-    <Card size="small" styles={{ body: { padding: 24 } }}>
-      <Avatar
-        shape="square"
-        size={40}
-        style={{ borderRadius: 12, backgroundColor: color }}
-        icon={icon}
-      />
-      <Text type="secondary" style={{ display: "block", marginTop: 16 }}>
-        {label}
-      </Text>
-      <Title level={2} style={{ margin: "8px 0 0", color: token.colorText }}>
-        {loading ? <Spin size="small" /> : value}
-      </Title>
-    </Card>
-  );
-}
+// Maps widget key → component and how wide it should span on large screens.
+// Each widget is self-contained and handles its own data fetching.
+const WIDGET_MAP = {
+  stats:              { Component: StatsWidget,              span: 24 },
+  recentRequests:     { Component: RecentRequestsWidget,     span: 24 },
+  myTasks:            { Component: MyTasksWidget,            span: 24 },
+  accountBalance:     { Component: AccountBalanceWidget,     span: 24 },
+  onboardingChecklist:{ Component: OnboardingChecklistWidget, span: 24 },
+};
 
 export default function Dashboard() {
   const navigate = useNavigate();

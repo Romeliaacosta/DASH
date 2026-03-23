@@ -1,12 +1,6 @@
-// this page is for the sidebar
+//this page is for the sidebar
 import { Menu } from 'antd';
-import {
-  HomeOutlined,
-  BookOutlined,
-  DollarOutlined,
-  PaperClipOutlined,
-  TeamOutlined,
-} from '@ant-design/icons';
+import { HomeOutlined, BookOutlined, DollarOutlined, PaperClipOutlined, TeamOutlined } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { roleConfig } from '../config/roleConfig';
@@ -16,22 +10,31 @@ const MenuList = () => {
     const selectedKeys = [location.pathname];
     const { role } = useAuth();
 
-    //pull the management items allowed for this role
+    //pull the allowed routes and management items for this role
+    const allowedRoutes = roleConfig[role]?.allowedRoutes ?? [];
     const managementItems = roleConfig[role]?.managementItems ?? [];
 
-    //menu items array
+    //dashboard is always visible
     const items = [
         {
             key: '/dashboard',
             icon: <HomeOutlined />,
             label: <Link to="/dashboard">Dashboard</Link>,
         },
-        {
+    ];
+
+    //only show Requests if this role can access it
+    if (allowedRoutes.includes('/requests')) {
+        items.push({
             key: '/requests',
             icon: <BookOutlined />,
             label: <Link to="/requests">Requests</Link>,
-        },
-        {
+        });
+    }
+
+    //only show Financial submenu if this role has access to /financial
+    if (allowedRoutes.includes('/financial')) {
+        items.push({
             key: 'financial',
             icon: <DollarOutlined />,
             label: 'Financial',
@@ -44,18 +47,22 @@ const MenuList = () => {
                 { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
                 { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
             ],
-        },
-        {
+        });
+    }
+
+    //administrative submenu is visible to everyone who can access requests
+    if (allowedRoutes.includes('/requests')) {
+        items.push({
             key: 'administrative',
             icon: <PaperClipOutlined />,
             label: 'Administrative',
             children: [
                 { key: 'appointments', label: <Link to="/requests/appointment">Appointments</Link>},
                 { key: 'offer-letters', label: <Link to="/requests/offer_letter">Offer Letters</Link> },
-                { key: '/requests/travel_authorization_request', label: <Link to="/requests/travel_authorization_request">Travel Authentication</Link> },
+                { key: '/requests/travel_authorization', label: <Link to="/requests/travel_authorization">Travel Authorization</Link> },
             ],
-        },
-    ];
+        });
+    }
 
     //management submenu only for admin
     if (managementItems.length > 0) {
@@ -81,46 +88,14 @@ const MenuList = () => {
     }
 
     return (
-        <Menu theme="dark" selectedKeys={selectedKeys} mode="inline" className="menu-bar">
-            <Menu.Item key="/dashboard" icon={<HomeOutlined />}>
-                <Link to="/dashboard">Dashboard </Link>
-            </Menu.Item>
-            <Menu.Item key="/requests" icon={<BookOutlined />}>
-                <Link to="/requests">Requests</Link>
-            </Menu.Item>
-            <Menu.SubMenu key="financial" icon={<DollarOutlined />} title="Financial">
-                <Menu.Item key="reconcilliation">Reconcilliation</Menu.Item>
-                <Menu.Item key="purchase-orders">Purchase Orders</Menu.Item>
-                <Menu.Item key="reimbursements">Reimbursements</Menu.Item>
-                <Menu.Item key="vouchers">Vouchers</Menu.Item>
-                <Menu.Item key="stipends">Stipends</Menu.Item>
-                <Menu.Item key="transfers">Transfers</Menu.Item>
-                <Menu.Item key="snoas">SNOAs</Menu.Item>
-            </Menu.SubMenu>
-            <Menu.SubMenu key="administrative" icon={<PaperClipOutlined />} title="Administrative">
-                <Menu.Item key="appointments">Appointments</Menu.Item>
-                <Menu.Item key="offer-letters">Offer Letters</Menu.Item>
-                <Menu.Item key="travel-auth">Travel Authentication</Menu.Item>
-            </Menu.SubMenu>
-            <Menu.SubMenu key="management" icon={<TeamOutlined />} title="Management">
-  {managementItems.includes('users') && (
-    <Menu.Item key="/users">
-      <Link to="/users">Users</Link>
-    </Menu.Item>
-  )}
-
-  {managementItems.includes('schedules') && (
-    <Menu.Item key="schedules">Schedules</Menu.Item>
-  )}
-
-  {managementItems.includes('inventory') && (
-    <Menu.Item key="/inventory">
-      <Link to="/inventory">Inventory</Link>
-    </Menu.Item>
-  )}
-</Menu.SubMenu>
-        </Menu>
-    )
+        <Menu 
+            theme="dark" 
+            selectedKeys={selectedKeys} 
+            mode="inline" 
+            className="menu-bar" 
+            items={items} //this is what Ant Design v5 expects
+        />
+    );
 }
 
 export default MenuList;
