@@ -14,6 +14,7 @@ import Users from './pages/Users';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
 import { getAllowedRoles } from './config/roleConfig';
+import { useThemeMode } from './contexts/ThemeContext';
 
 const { Sider, Content } = Layout;
 
@@ -28,10 +29,11 @@ const RoleRoute = ({ children, roles }) => {
 const MainLayout = () => {
     const [collapsed, setCollapsed] = useState(false);
     const { showWarning, secondsLeft, dismissWarning, handleLogout } = useSessionTimeout();
+    const { isDark } = useThemeMode();
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220}>
+            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'}>
                 <Logo collapsed={collapsed} />
                 <MenuList />
             </Sider>

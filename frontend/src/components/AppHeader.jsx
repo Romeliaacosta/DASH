@@ -63,7 +63,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     ];
 
     return (
-        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: token.colorBgContainer }}>
             <Button
                 type='text'
                 className="toggle"

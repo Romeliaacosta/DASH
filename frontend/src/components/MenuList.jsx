@@ -3,12 +3,14 @@ import { Menu } from 'antd';
 import { HomeOutlined, BookOutlined, DollarOutlined, PaperClipOutlined, TeamOutlined } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useThemeMode } from '../contexts/ThemeContext';
 import { roleConfig } from '../config/roleConfig';
 
 const MenuList = () => {
     const location = useLocation();
     const selectedKeys = [location.pathname];
     const { role } = useAuth();
+    const { isDark } = useThemeMode();
 
     //pull the allowed routes and management items for this role
     const allowedRoutes = roleConfig[role]?.allowedRoutes ?? [];
@@ -89,7 +91,7 @@ const MenuList = () => {
 
     return (
         <Menu 
-            theme="dark" 
+            theme={isDark ? 'dark' : 'light'}
             selectedKeys={selectedKeys} 
             mode="inline" 
             className="menu-bar" 
