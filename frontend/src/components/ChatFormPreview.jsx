@@ -62,12 +62,6 @@ const ChatFormPreview = ({formData}) => {
     const missingFields = formData.missing_fields??[];
     const extractFields = formData.extracted_fields??{};
 
-    //TODO:make label might be easier to extract from formConfig but have to change to backend api first
-    const typeLabel = formData.request_type
-    ?.replace(/_/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase())
-    ?? 'Unknown';
-
     const handleOpenForm = () => {
         //go to new request page and send data as route state
         navigate('/new-request', {
