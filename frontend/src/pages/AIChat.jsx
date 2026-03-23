@@ -76,7 +76,7 @@ const AIChat = () => {
         }}>
  
             {/* uses ProChat to render the chat interface*/}
-            <div style={{ flex: '0 1 65%', minWidth: 300, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <div style={{ flex: '0 1 65%', minWidth: 300, display: 'flex', flexDirection: 'column'}}>
  
                 {/*Chat header*/}
                 <div style={{
