@@ -58,7 +58,7 @@ function TaskRow({ r }) {
         <Button
           size="small"
           type="link"
-          onClick={() => navigate(`/requests/${r.id}`)}
+          onClick={() => navigate(`/requests/detail/${r.id}`)}
         >
           Review
         </Button>
