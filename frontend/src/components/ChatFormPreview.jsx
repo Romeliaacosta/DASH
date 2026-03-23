@@ -77,34 +77,41 @@ const ChatFormPreview = ({formData}) => {
         <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
  
             {/* Field cards */}
-            {Object.entries(extractFields).map(([key, val]) => (
-                <div key={key} style={{ marginBottom: 14 }}>
-                    <Text style={{
-                        fontSize: 11,
-                        color: token.colorTextSecondary,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        display: 'block',
-                        marginBottom: 4,
-                    }}>
-                        {key.replace(/_/g, ' ')}
-                    </Text>
-                    <div style={{
-                        background: val ? token.colorBgElevated : token.colorBgLayout,
-                        border: `1px solid ${val ? token.colorPrimary : token.colorBorder}`,
-                        borderRadius: token.borderRadius,
-                        padding: '8px 12px',
-                        fontSize: 13,
-                        color: val ? token.colorText : token.colorTextTertiary,
-                        minHeight: 36,
-                        display: 'flex',
-                        alignItems: 'center',
-                        transition: 'border-color 0.2s',
-                    }}>
-                        {val || 'Not provided yet'}
+            {Object.entries(extractFields).map(([key, val]) => {
+                const isEmpty = val === '' || val === null || val === undefined;
+                const displayVal = isEmpty
+                    ? 'Not provided yet'
+                    : typeof val === 'boolean'
+                        ? val ? 'Yes' : 'No'
+                        : String(val);
+                return (
+                    <div key={key} style={{ marginBottom: 14 }}>
+                        <Text style={{
+                            fontSize: 11,
+                            color: token.colorTextSecondary,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            display: 'block',
+                            marginBottom: 4,
+                        }}>
+                            {key.replace(/_/g, ' ')}
+                        </Text>
+                        <div style={{
+                            background: isEmpty ? token.colorBgLayout : token.colorBgElevated,
+                            border: `1px solid ${isEmpty ? token.colorBorder : token.colorPrimary}`,
+                            borderRadius: token.borderRadius,
+                            padding: '8px 12px',
+                            fontSize: 13,
+                            color: isEmpty ? token.colorTextTertiary : token.colorText,
+                            minHeight: 36,
+                            display: 'flex',
+                            alignItems: 'center',
+                        }}>
+                            {displayVal}
+                        </div>
                     </div>
-                </div>
-            ))}
+                );
+            })}
  
             {/* Missing fields warning */}
             {missingFields.length > 0 && (
