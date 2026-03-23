@@ -6,7 +6,7 @@ import { Form, Input, Select, DatePicker, Radio, Button, InputNumber} from 'antd
 
 const {TextArea} = Input;
 
-const DynamicForm = ({formConfig, onSubmit, loading}) => {
+const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}}) => {
     const [form] = Form.useForm();
 
     const renderField = (field) => {
@@ -62,6 +62,7 @@ const DynamicForm = ({formConfig, onSubmit, loading}) => {
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
+        initialValues={initialValues}
         style={{maxWidth: 800}}
         >
             {formConfig.fields.map(field =>(

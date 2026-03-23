@@ -15,10 +15,13 @@ const NewRequest = () => {
 
     // When navigating from a type-specific requests page (e.g. /requests/voucher),
     // the button passes the type via router state so we can pre-select the form
-    const defaultType = location.state?.defaultType ?? null;
+    //can also navigate from AIChat, and info is passed in 
+    const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
+    const extractedFields = location.state?.extractedFields?? {};
     const [selectedFormType, setSelectedFormType] = useState(
         defaultType ? FORM_CONFIGS[defaultType] ?? null : null
     );
+
     const [loading, setLoading] = useState(false);
 
     const handleFormTypeChange = (formTypeId) => {
@@ -106,6 +109,7 @@ const NewRequest = () => {
                             formConfig={selectedFormType}
                             onSubmit={handleSubmit}
                             loading={loading}
+                            initialValues={extractedFields}
                             />
                         </div>
                     </>

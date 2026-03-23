@@ -8,6 +8,7 @@ import { FormOutlined, PaperClipOutlined, FileImageOutlined,
 } from '@ant-design/icons';
 
 import { useAuth } from '../contexts/AuthContext';
+import ChatFormPreview from '../components/ChatFormPreview';
 
 const { Text} = Typography;
 const {useToken} = theme;
@@ -15,7 +16,7 @@ const {useToken} = theme;
 const AIChat = () => {
     const { token } = useToken();
     const { user, userProfile } = useAuth();
-   // const [formData, setFormData] = useState(null);
+   const [formData, setFormData] = useState(null);
     //const [pendingFile, setPendingFile] = useState(null);
     //const pendingFileRef = useRef(null);
 
@@ -47,6 +48,16 @@ const AIChat = () => {
 
             if (!res.ok) throw new Error('Backend returned an error');
             const data = await res.json();
+
+            //update form preview 
+            if (data.request_type) {
+                setFormData({
+                    request_type:     data.request_type,
+                    extracted_fields: data.extracted_fields ?? {},
+                    missing_fields:   data.missing_fields   ?? [],
+                });
+            }
+
             return new Response(data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.');
         }  catch(err) {
             return new Response("Something went wrong. Please try again.");
@@ -114,7 +125,44 @@ const AIChat = () => {
                     </StyleProvider>
                 </div>
             </div>
+
+            {/* Form preview */}
+            <div style={{
+                width: 300,
+                flexShrink: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                background: token.colorBgElevated,
+                borderLeft: `1px solid ${token.colorBorderSecondary}`,
+            }}>
+                {/* Panel header */}
+                <div style={{
+                    padding: '14px 20px',
+                    flexShrink: 0,
+                    borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    background: token.colorBgElevated,
+                }}>
+                    <FormOutlined style={{ color: token.colorPrimary, fontSize: 15 }} />
+                    <Text strong style={{ fontSize: 14, color: token.colorText }}>
+                        Form Preview
+                    </Text>
+                    {formData && (
+                        <Tag
+                            color="blue"
+                            style={{ marginLeft: 'auto', fontSize: 11 }}
+                        >
+                            {formData.request_type?.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                        </Tag>
+                    )}
+                </div>
+ 
+                <ChatFormPreview formData={formData} />
+            </div>
         </div>
+
         
         
     );
