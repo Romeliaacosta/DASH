@@ -3,11 +3,28 @@
 
 
 import { Form, Input, Select, DatePicker, Radio, Button, InputNumber} from 'antd';
-
+import dayjs from 'dayjs';
 const {TextArea} = Input;
 
-const DynamicForm = ({formConfig, onSubmit, loading}) => {
+const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}}) => {
     const [form] = Form.useForm();
+
+
+    //convert strings to dayjs objects
+    const dateFieldNames = formConfig.fields
+    .filter(f => f.type === 'date')
+    .map(f => f.name);
+
+    const parsedInitialValues = Object.fromEntries(
+        Object.entries(initialValues).map(([key, val]) => {
+            if (dateFieldNames.includes(key) && val && typeof val === 'string') {
+                const parsed = dayjs(val);
+                return [key, parsed.isValid() ? parsed : null];
+            }
+            return [key, val];
+        })
+    );
+
 
     const renderField = (field) => {
         switch (field.type) {
@@ -62,6 +79,7 @@ const DynamicForm = ({formConfig, onSubmit, loading}) => {
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
+        initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         >
             {formConfig.fields.map(field =>(

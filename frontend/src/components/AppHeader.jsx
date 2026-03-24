@@ -1,5 +1,5 @@
 import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge } from 'antd';
-import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined } from '@ant-design/icons';
+import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, RobotOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -71,6 +71,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
             {/* if user exists, show user info and sign out dropdown */}
             {user && (
                 <Space size={16} style={{ paddingRight: 24 }}>
+                    <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
                     <Badge count={4} size="small">
                         <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
                     </Badge>
