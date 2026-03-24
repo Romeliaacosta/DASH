@@ -43,9 +43,11 @@
 }
 
 /* Form labels */
-.login-card .form-label {
+.login-card .form-label,
+.login-card .ant-form-item-label > label {
     font-size: 13px;
     font-weight: 500;
+    color: #64748b !important;
 }
 
 /* Login-specific input overrides — darker input background than default theme */
@@ -54,6 +56,13 @@
     background-color: #232a3b !important;
     border-radius: 10px !important;
     padding: 14px 16px !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Placeholder text */
+.login-card .ant-input::placeholder,
+.login-card .ant-input-affix-wrapper .ant-input::placeholder {
+    color: rgba(255, 255, 255, 0.25) !important;
 }
 
 /* Sign In button — custom size and hover animation */
