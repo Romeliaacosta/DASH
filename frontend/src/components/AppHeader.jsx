@@ -1,5 +1,5 @@
 import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch } from 'antd';
-import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined } from '@ant-design/icons';
+import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, RobotOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useThemeMode } from '../contexts/ThemeContext';
@@ -79,6 +79,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                         checkedChildren={<MoonOutlined />}
                         unCheckedChildren={<SunOutlined />}
                     />
+                    <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
                     <Badge count={4} size="small">
                         <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
                     </Badge>

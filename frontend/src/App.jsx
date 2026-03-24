@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { Layout, Spin, Modal } from 'antd';
 import { useAuth } from './contexts/AuthContext';
 import './App.css';
+import AIChat from './pages/AIChat';
 import Logo from './components/Logo';
 import MenuList from './components/MenuList';
 import AppHeader from './components/AppHeader';
@@ -47,6 +48,7 @@ const MainLayout = () => {
                         <Route path="/requests/:type" element={<Requests />} />
                         <Route path="/requests" element={<Requests />} />
                         <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
+                        <Route path="/ai-chat" element={<AIChat />} />
                         {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                     </Routes>
                 </Content>
