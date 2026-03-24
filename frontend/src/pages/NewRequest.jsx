@@ -1,16 +1,27 @@
-//new request page with dropdown to select form type 
+//new request page with dropdown to select form type
 
-import {useState} from 'react';
+import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
-import DynamicForm from './components/DynamicForm';
-import { FORM_CONFIGS } from './formConfigs';
-import { auth } from './firebaseConfig';
+import DynamicForm from '../components/DynamicForm';
+import { FORM_CONFIGS } from '../config/formConfigs';
+import { auth } from '../config/firebaseConfig';
 
 const { Title, Text} = Typography;
 
 
 const NewRequest = () => {
-    const [selectedFormType, setSelectedFormType] = useState(null);
+    const location = useLocation();
+
+    // When navigating from a type-specific requests page (e.g. /requests/voucher),
+    // the button passes the type via router state so we can pre-select the form
+    //can also navigate from AIChat, and info is passed in 
+    const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
+    const extractedFields = location.state?.extractedFields?? {};
+    const [selectedFormType, setSelectedFormType] = useState(
+        defaultType ? FORM_CONFIGS[defaultType] ?? null : null
+    );
+
     const [loading, setLoading] = useState(false);
 
     const handleFormTypeChange = (formTypeId) => {
@@ -31,7 +42,7 @@ const NewRequest = () => {
             const token = await currentUser.getIdToken();
 
 
-            const response = await fetch( `http://localhost:8000/api/requests/${selectedFormType.id}/`,
+            const response = await fetch( `http://localhost:8000/api/requests/${selectedFormType.id}`,
                 {
                   method: 'POST',
                   headers: {
@@ -98,6 +109,7 @@ const NewRequest = () => {
                             formConfig={selectedFormType}
                             onSubmit={handleSubmit}
                             loading={loading}
+                            initialValues={extractedFields}
                             />
                         </div>
                     </>

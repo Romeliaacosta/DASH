@@ -43,9 +43,11 @@
 }
 
 /* Form labels */
-.login-card .form-label {
+.login-card .form-label,
+.login-card .ant-form-item-label > label {
     font-size: 13px;
     font-weight: 500;
+    color: #64748b !important;
 }
 
 /* Login-specific input overrides — darker input background than default theme */
@@ -54,6 +56,13 @@
     background-color: #232a3b !important;
     border-radius: 10px !important;
     padding: 14px 16px !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+}
+
+/* Placeholder text */
+.login-card .ant-input::placeholder,
+.login-card .ant-input-affix-wrapper .ant-input::placeholder {
+    color: rgba(255, 255, 255, 0.25) !important;
 }
 
 /* Sign In button — custom size and hover animation */
@@ -94,47 +103,4 @@
     margin-bottom: 8px;
 }
 
-/* ===== Quick Demo Access Section ===== */
-.login-demo {
-    margin-top: 32px;
-    padding-top: 24px;
-    border-top: 1px solid #334155;
-}
-
-.login-demo-label {
-    font-size: 12px;
-    color: #64748b;
-    margin-bottom: 12px;
-    text-align: center;
-}
-
-.demo-btns {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.demo-btn {
-    flex: 1 1 calc(50% - 4px);
-    padding: 10px;
-    background: #232a3b;
-    border: 1px solid #334155;
-    border-radius: 8px;
-    color: #94a3b8;
-    font-family: 'DM Sans', sans-serif;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.demo-btn:hover:not(:disabled) {
-    border-color: #3b82f6;
-    color: #f1f5f9;
-}
-
-.demo-btn-disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
 

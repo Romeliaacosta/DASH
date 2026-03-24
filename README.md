@@ -21,18 +21,44 @@ project-root/
 ├── backend/
 │   ├── app/
 │   │   ├── __init__.py
-│   │   ├── main.py           # FastAPI entry point
-│   │   ├── routers/          # API route modules
-│   │   ├── models/           # Data models
-│   │   └── schemas/          # Pydantic schemas
+│   │   ├── main.py               # FastAPI entry point
+│   │   ├── firebase.py           # Firestore client init
+│   │   ├── routers/              # API route modules
+│   │   │   ├── requests.py       # Request CRUD + status updates
+│   │   │   ├── users.py          # User endpoints
+│   │   │   └── travel_authorization.py
+│   │   ├── models/               # Data models + business logic
+│   │   └── schemas/              # Pydantic schemas
 │   ├── requirements.txt
-│   ├── .env                  # Environment variables (not tracked)
-│   └── venv/                 # Virtual environment (not tracked)
+│   └── .env                      # Environment variables (not tracked)
 ├── frontend/
 │   ├── src/
-│   │   ├── components/       # React components
-│   │   ├── App.jsx           # Main layout
-│   │   └── firebaseConfig.js
+│   │   ├── pages/                # Page-level components (one per route)
+│   │   │   ├── Dashboard.jsx     # Widget-driven, renders per-role widgets
+│   │   │   ├── Requests.jsx      # Requests table with search and filters
+│   │   │   ├── RequestDetailsPage.jsx
+│   │   │   ├── NewRequest.jsx    # Dynamic form builder
+│   │   │   ├── Users.jsx         # User management (admin only)
+│   │   │   └── Login.jsx         # Firebase email/password auth
+│   │   ├── components/           # Reusable UI components
+│   │   │   ├── widgets/          # Self-contained dashboard widgets
+│   │   │   │   ├── StatsWidget.jsx
+│   │   │   │   ├── RecentRequestsWidget.jsx
+│   │   │   │   ├── MyTasksWidget.jsx
+│   │   │   │   ├── AccountBalanceWidget.jsx
+│   │   │   │   └── OnboardingChecklistWidget.jsx
+│   │   │   ├── AppHeader.jsx
+│   │   │   ├── MenuList.jsx
+│   │   │   └── Logo.jsx
+│   │   ├── config/               # App configuration
+│   │   │   ├── firebaseConfig.js
+│   │   │   ├── formConfigs.js    # Form field definitions per request type
+│   │   │   └── roleConfig.js     # Single source of truth for role-based access
+│   │   ├── contexts/             # React contexts (Auth)
+│   │   ├── hooks/                # Custom hooks (session timeout)
+│   │   ├── assets/               # Static assets (logo)
+│   │   ├── App.jsx               # Root component (routing + layout)
+│   │   └── main.jsx              # Entry point
 │   ├── package.json
 │   └── vite.config.js
 ├── .gitignore
@@ -63,9 +89,9 @@ New Hire:
 PW: 123LetMeIn!
 
 **Steps:**
-1. Start Backend 
-2. Start Fronend
-3. Use credentials to log in. Can browse by using demo access (testing only)
+1. Start Backend
+2. Start Frontend
+3. Use test credentials above to log in
 
 ### Prerequisites
 

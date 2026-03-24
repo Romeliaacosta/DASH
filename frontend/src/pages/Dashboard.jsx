@@ -1,0 +1,88 @@
+import { useNavigate } from "react-router-dom";
+import { Row, Col, Typography, Button, theme } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+
+import { useAuth } from "../contexts/AuthContext";
+import { roleConfig } from "../config/roleConfig";
+import StatsWidget from "../components/widgets/StatsWidget";
+import RecentRequestsWidget from "../components/widgets/RecentRequestsWidget";
+import MyTasksWidget from "../components/widgets/MyTasksWidget";
+import AccountBalanceWidget from "../components/widgets/AccountBalanceWidget";
+import OnboardingChecklistWidget from "../components/widgets/OnboardingChecklistWidget";
+
+const { Title, Text } = Typography;
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+function getDateLabel() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+// Maps widget key → component and how wide it should span on large screens.
+// Each widget is self-contained and handles its own data fetching.
+const WIDGET_MAP = {
+  stats:              { Component: StatsWidget,              span: 24 },
+  recentRequests:     { Component: RecentRequestsWidget,     span: 24 },
+  myTasks:            { Component: MyTasksWidget,            span: 24 },
+  accountBalance:     { Component: AccountBalanceWidget,     span: 24 },
+  onboardingChecklist:{ Component: OnboardingChecklistWidget, span: 24 },
+};
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const { user, role } = useAuth();
+  const firstName =
+    user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
+
+  const widgets = roleConfig[role]?.dashboardWidgets || [];
+
+  return (
+    <div style={{ padding: 16 }}>
+      {/* Header */}
+      <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div>
+          <Title level={3} style={{ margin: 0, color: token.colorText }}>
+            {getGreeting()}, {firstName}
+          </Title>
+          <Text type="secondary">{getDateLabel()}</Text>
+        </div>
+
+        {/* New hires cannot create requests — hide the button for them */}
+        {role !== "new_hire" && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => navigate("/new-request")}
+          >
+            New Request
+          </Button>
+        )}
+      </div>
+
+      {/* Role-specific widgets — driven entirely by roleConfig.dashboardWidgets */}
+      <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
+        {widgets.map((key) => {
+          const entry = WIDGET_MAP[key];
+          if (!entry) return null;
+          const { Component, span } = entry;
+          return (
+            <Col xs={24} lg={span} key={key}>
+              <Component />
+            </Col>
+          );
+        })}
+      </Row>
+    </div>
+  );
+}

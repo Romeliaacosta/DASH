@@ -1,0 +1,131 @@
+// MyTasksWidget — surfaces requests that need staff action right now.
+// Only shown to admin and front_desk (configured in roleConfig.dashboardWidgets).
+//
+// "Needs action" means:
+//   - "submitted"     → brand new, hasn't been touched yet
+//   - "pending_info"  → waiting on more info from the requester
+//
+// Note: front_desk can review for completeness and assist with submissions,
+// but final approval stays with admin unless explicitly delegated.
+import { useEffect, useState } from "react";
+import { Badge, Button, Card, Divider, Space, Spin, Tag, Typography } from "antd";
+import { CheckSquareOutlined } from "@ant-design/icons";
+import { collection, getDocs } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
+
+import { db } from "../../config/firebaseConfig";
+import { FORM_CONFIGS } from "../../config/formConfigs";
+
+const { Text } = Typography;
+
+// Statuses that mean "someone on staff needs to do something with this"
+const ACTION_STATUSES = ["submitted", "pending_info"];
+
+// We pull from both collections — same pattern as the other widgets
+const COLLECTIONS = ["requests", "travel_authorization_request"];
+
+// A single task row with a direct link to review the request
+function TaskRow({ r }) {
+  const navigate = useNavigate();
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "12px 0",
+      }}
+    >
+      <Space size={12}>
+        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
+        <div>
+          <Text strong style={{ fontSize: 13 }}>
+            {FORM_CONFIGS[r.request_type]?.label || "Request"}
+          </Text>
+          <br />
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {r.requester || "Unknown"}
+          </Text>
+        </div>
+      </Space>
+
+      <Space>
+        {/* Purple for pending_info (waiting on requester), blue for newly submitted */}
+        <Tag color={r.status === "pending_info" ? "purple" : "blue"}>
+          {(r.status || "").toUpperCase()}
+        </Tag>
+        <Button
+          size="small"
+          type="link"
+          onClick={() => navigate(`/requests/detail/${r.id}`)}
+        >
+          Review
+        </Button>
+      </Space>
+    </div>
+  );
+}
+
+export default function MyTasksWidget() {
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchTasks = async () => {
+      setLoading(true);
+      try {
+        const snapshots = await Promise.all(
+          COLLECTIONS.map((colName) => getDocs(collection(db, colName)))
+        );
+
+        const all = snapshots.flatMap((snap) =>
+          snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+        );
+
+        // Filter down to just the requests that need staff attention
+        const actionItems = all.filter((r) =>
+          ACTION_STATUSES.includes((r.status || "").toLowerCase().trim())
+        );
+
+        setTasks(actionItems);
+      } catch (err) {
+        console.error("MyTasksWidget fetch error:", err);
+        setTasks([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTasks();
+  }, []);
+
+  return (
+    <Card
+      title={
+        <Space>
+          <CheckSquareOutlined />
+          Needs Action
+          {/* Badge shows the count at a glance — disappears when the queue is empty */}
+          {!loading && tasks.length > 0 && <Badge count={tasks.length} />}
+        </Space>
+      }
+    >
+      {loading ? (
+        <Spin />
+      ) : tasks.length > 0 ? (
+        // Show up to 5 — if there are more they'll still be visible on /requests
+        tasks.slice(0, 5).map((r, i) => (
+          <div key={r.id}>
+            <TaskRow r={r} />
+            {i < Math.min(4, tasks.length - 1) && (
+              <Divider style={{ margin: 0 }} />
+            )}
+          </div>
+        ))
+      ) : (
+        <Text type="secondary">No requests need your attention right now.</Text>
+      )}
+    </Card>
+  );
+}

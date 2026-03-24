@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip, List, Card, Grid } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '../firebaseConfig';
+import { auth } from '../config/firebaseConfig';
 
 const { Title, Text } = Typography;
 
@@ -199,7 +199,7 @@ const Users = () => {
 
     // Card layout for a single user — shown on mobile instead of a table row
     const UserCard = ({ user }) => (
-        <Card size="small" styles={{ body: { padding: 16 } }}>
+        <Card size="small" bodyStyle={{ padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text strong>{user.firstName} {user.lastName}</Text>
                 <Tag color={roleColors[user.role] || 'default'}>
