@@ -1,36 +1,30 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { ConfigProvider, theme } from "antd";
+import { ConfigProvider } from "antd";
 import AuthProvider from "./contexts/AuthContext";
+import ThemeProvider, { useThemeMode } from "./contexts/ThemeContext";
 import App from "./App";
 import "./index.css";
 
-const dashTheme = {
-  algorithm: theme.darkAlgorithm,
-  token: {
-    colorPrimary: "#3b82f6",
-    colorBgContainer: "#1a1f2e",
-    colorBgLayout: "#0b1120",
-    colorBgElevated: "#1a1f2e",
-    colorBorder: "#334155",
-    colorBorderSecondary: "#334155",
-    colorText: "#f1f5f9",
-    colorTextSecondary: "#94a3b8",
-    colorTextTertiary: "#64748b",
-    fontFamily: "'DM Sans', sans-serif",
-    borderRadius: 8,
-  },
+// Inner component so useThemeMode() can read from ThemeProvider above
+const ThemedApp = () => {
+  const { themeConfig } = useThemeMode();
+  return (
+    <ConfigProvider theme={themeConfig}>
+      <App />
+    </ConfigProvider>
+  );
 };
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <ConfigProvider theme={dashTheme}>
-          <App />
-        </ConfigProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <ThemedApp />
+        </AuthProvider>
+      </ThemeProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

@@ -1,7 +1,8 @@
-import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge } from 'antd';
-import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, RobotOutlined } from '@ant-design/icons';
+import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch } from 'antd';
+import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, RobotOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useThemeMode } from '../contexts/ThemeContext';
 
 const { Header } = Layout;
 
@@ -16,6 +17,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     const { user, logout, role, userProfile } = useAuth();
     const navigate = useNavigate();
     const { token } = theme.useToken();
+    const { isDark, toggleTheme } = useThemeMode();
 
     // Build display values from Firestore profile, with fallbacks
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
@@ -61,7 +63,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     ];
 
     return (
-        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: token.colorBgContainer }}>
             <Button
                 type='text'
                 className="toggle"
@@ -71,6 +73,12 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
             {/* if user exists, show user info and sign out dropdown */}
             {user && (
                 <Space size={16} style={{ paddingRight: 24 }}>
+                    <Switch
+                        checked={isDark}
+                        onChange={toggleTheme}
+                        checkedChildren={<MoonOutlined />}
+                        unCheckedChildren={<SunOutlined />}
+                    />
                     <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
                     <Badge count={4} size="small">
                         <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
