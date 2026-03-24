@@ -183,7 +183,7 @@ const RequestDetailsPage = () => {
 
             {/* main request container */}
             <Card
-                variant="borderless"
+                bordered={false}
                 title={
                     <Space>
                         <Title level={4} style={{ margin: 0 }}>
