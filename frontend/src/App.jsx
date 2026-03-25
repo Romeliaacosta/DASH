@@ -35,7 +35,7 @@ const MainLayout = () => {
     return (
         <Layout style={{ minHeight: '100vh' }}>
             <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'}>
-                <Logo collapsed={collapsed} />
+                <Logo collapsed={collapsed} isDark={isDark} />
                 <MenuList />
             </Sider>
             <Layout>
