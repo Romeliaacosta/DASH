@@ -40,19 +40,8 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
       }
     };
 
-    //items for sign out button Dropdown menu
+    //sign out button Dropdown menu
     const menuItems = [
-      {
-        key: 'profile',
-        label: 'View Profile',
-        icon: <UserOutlined />,
-      },
-      {
-        key: 'settings',
-        label: 'Settings',
-        icon: <SettingOutlined />,
-      },
-      { type: 'divider' },
       {
         key: 'logout',
         label: 'Sign Out',
