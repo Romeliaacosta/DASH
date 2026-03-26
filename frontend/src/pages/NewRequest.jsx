@@ -26,7 +26,7 @@ const NewRequest = () => {
 
     // re-read location.state when navigating to the same route (e.g. from AI chat "Open Full Form")
     useEffect(() => {
-        const type = location.state?.requestType ?? null;
+        const type = location.state?.defaultType ?? location.state?.requestType ?? null;
         const config = type ? FORM_CONFIGS[type] ?? null : null;
         setSelectedFormType(config);
     }, [location.state]);
