@@ -132,7 +132,7 @@ const Requests = () => {
     fetchData();
   }, [type, role, user?.uid]);
 
-  const makeSearchFilter = (dataIndex) => ({
+  const makeSearchFilter = (dataIndex, customMap= null, isType = false) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
       <>
         <Input
@@ -152,8 +152,18 @@ const Requests = () => {
       </>
     ),
     filterIcon: () => <SearchOutlined />,
-    onFilter: (value, record) =>
-      (record?.[dataIndex] || "").toString().toLowerCase().includes(value.toLowerCase()),
+    onFilter: (value, record) => {
+      let textToSearch = "";
+      if (customMap){
+        textToSearch = customMap[record[dataIndex]] || "";
+      } else if(isType){
+        const typeKey = record[dataIndex];
+        textToSearch = FORM_CONFIGS[typeKey]?.label || typeKey || "";
+      } else {
+        textToSearch = record[dataIndex] || "";
+      }
+      return textToSearch.toString().toLowerCase().includes(value.toLowerCase());
+    },
   });
 
   const columns = [
@@ -168,7 +178,7 @@ const Requests = () => {
       dataIndex: "request_type",
       key: "request_type",
       render: (request_type) => FORM_CONFIGS[request_type]?.label || "Request",
-      ...makeSearchFilter("request_type"),
+      ...makeSearchFilter("request_type", null, true),
     },
     {
       title: "Requester",
@@ -176,14 +186,14 @@ const Requests = () => {
       key: "requester",
       // Resolve stored UID to a display name; show "—" when uid is missing or unknown
       render: (uid) => userMap[uid] || (uid ? "—" : "—"),
-      ...makeSearchFilter("requester"),
+      ...makeSearchFilter("requester", userMap),
     },
     {
       title: "Assignee",
       dataIndex: "assignee",
       key: "assignee",
       render: (uid) => userMap[uid] || (uid ? "—" : "—"),
-      ...makeSearchFilter("assignee"),
+      ...makeSearchFilter("assignee", userMap),
     },
     {
       title: "Status",
