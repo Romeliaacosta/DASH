@@ -1,6 +1,6 @@
 //new request page with dropdown to select form type
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
 import DynamicForm from '../components/DynamicForm';
@@ -17,12 +17,21 @@ const NewRequest = () => {
     // the button passes the type via router state so we can pre-select the form
     //can also navigate from AIChat, and info is passed in 
     const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
-    const extractedFields = location.state?.extractedFields?? {};
     const [selectedFormType, setSelectedFormType] = useState(
         defaultType ? FORM_CONFIGS[defaultType] ?? null : null
     );
+    // keep extractedFields in state so it isn't lost if location.state changes before DynamicForm mounts
+    const [extractedFields, setExtractedFields] = useState(location.state?.extractedFields ?? {});
 
     const [loading, setLoading] = useState(false);
+
+    // re-read location.state when navigating to the same route (e.g. from AI chat "Open Full Form")
+    useEffect(() => {
+        const type = location.state?.defaultType ?? location.state?.requestType ?? null;
+        const config = type ? FORM_CONFIGS[type] ?? null : null;
+        setSelectedFormType(config);
+        setExtractedFields(location.state?.extractedFields ?? {});
+    }, [location.state]);
 
     const handleFormTypeChange = (formTypeId) => {
         const formConfig = FORM_CONFIGS[formTypeId];
