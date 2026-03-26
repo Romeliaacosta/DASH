@@ -2,6 +2,7 @@
 //It is used in the NewRequest component. 
 
 
+import { useEffect } from 'react';
 import { Form, Input, Select, DatePicker, Radio, Button, InputNumber} from 'antd';
 import dayjs from 'dayjs';
 const {TextArea} = Input;
@@ -25,6 +26,13 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}}) => {
         })
     );
 
+
+    // apply pre-filled values from AI chat when initialValues prop changes (Ant Design ignores initialValues after mount)
+    useEffect(() => {
+        if (Object.keys(parsedInitialValues).length > 0) {
+            form.setFieldsValue(parsedInitialValues);
+        }
+    }, [initialValues]);
 
     const renderField = (field) => {
         switch (field.type) {

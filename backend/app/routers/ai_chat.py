@@ -10,7 +10,7 @@ import base64
 
 
 router = APIRouter()
-client = genai.Client(api_key="AIzaSyDJE41WvNf4eUix9jmfmAcNr3TxQ75xBEw")
+client = genai.Client(api_key="AIzaSyAzZ7MGKHu89NdD03eCU0JsD8IVZOaZ6WI")
 
 SYSTEM_PROMPT = f"""
     You are an administrative request assistant for a University's CS department.
