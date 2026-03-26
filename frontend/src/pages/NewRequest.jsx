@@ -17,10 +17,11 @@ const NewRequest = () => {
     // the button passes the type via router state so we can pre-select the form
     //can also navigate from AIChat, and info is passed in 
     const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
-    const extractedFields = location.state?.extractedFields?? {};
     const [selectedFormType, setSelectedFormType] = useState(
         defaultType ? FORM_CONFIGS[defaultType] ?? null : null
     );
+    // keep extractedFields in state so it isn't lost if location.state changes before DynamicForm mounts
+    const [extractedFields, setExtractedFields] = useState(location.state?.extractedFields ?? {});
 
     const [loading, setLoading] = useState(false);
 
@@ -29,6 +30,7 @@ const NewRequest = () => {
         const type = location.state?.defaultType ?? location.state?.requestType ?? null;
         const config = type ? FORM_CONFIGS[type] ?? null : null;
         setSelectedFormType(config);
+        setExtractedFields(location.state?.extractedFields ?? {});
     }, [location.state]);
 
     const handleFormTypeChange = (formTypeId) => {
