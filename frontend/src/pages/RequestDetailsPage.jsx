@@ -5,6 +5,7 @@ import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutli
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
+import { useAuth } from '../contexts/AuthContext.jsx';
 
 
 const { Title, Text } = Typography;
@@ -33,6 +34,7 @@ function getStatusColor(status) {
 const RequestDetailsPage = () => {
     const { requestId } = useParams();
     const navigate = useNavigate();
+    const { role } = useAuth();
 
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -269,12 +271,18 @@ const RequestDetailsPage = () => {
                 {!isEditing && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
-                            <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
-                                Approve
-                            </Button>
-                            <Button danger icon={<CloseCircleOutlined />} onClick={() => setActiveAction('rejected')}>
-                                Reject
-                            </Button>
+                            {/* admin only buttons */}
+                            { role === 'admin' && (
+                                <>
+                                    <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
+                                        Approve
+                                    </Button>
+                                    <Button danger icon={<CloseCircleOutlined />} onClick={() => setActiveAction('rejected')}>
+                                        Reject
+                                    </Button>
+                                </>
+                            )}
+                            {/* all other roles */}
                             <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
                                 Request More Info
                             </Button>
