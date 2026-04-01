@@ -9,9 +9,6 @@ import { auth } from '../config/firebaseConfig';
 
 const { Title, Text } = Typography;
 
-// Dev-only base URL — will need to change for production deployment
-const API_BASE = 'http://localhost:8000/api';
-
 // Keep these in sync with the backend UserCreate/UserUpdate schemas
 const ROLE_OPTIONS = [
     { label: 'Administrator', value: 'admin' },
@@ -89,7 +86,7 @@ const Users = () => {
     const fetchUsers = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`${API_BASE}/users/`);
+            const res = await fetch('/api/users/');
             if (!res.ok) throw new Error('Failed to fetch users');
             const data = await res.json();
             setUsers(data);
@@ -119,7 +116,7 @@ const Users = () => {
 
     const handleCreateUser = async (values) => {
         try {
-            const res = await fetch(`${API_BASE}/users/`, {
+            const res = await fetch('/api/users/', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -146,7 +143,7 @@ const Users = () => {
 
     const handleEditUser = async (values) => {
         try {
-            const res = await fetch(`${API_BASE}/users/${editingUser.id}`, {
+            const res = await fetch(`/api/users/${editingUser.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ role: values.role, isActive: values.isActive }),
@@ -174,7 +171,7 @@ const Users = () => {
     // Soft-delete — backend disables the Firebase Auth account and sets isActive to false
     const handleDeleteUser = async (id) => {
         try {
-            const res = await fetch(`${API_BASE}/users/${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
             if (!res.ok) {
                 const err = await res.json();
                 throw new Error(err.detail || 'Failed to disable user');

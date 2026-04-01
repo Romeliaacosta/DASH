@@ -114,7 +114,7 @@ const RequestDetailsPage = () => {
     const handleAction = async (action, message = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
+            await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
