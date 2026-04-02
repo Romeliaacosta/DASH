@@ -179,7 +179,7 @@ export default function Accounts(){
 
             if (editingAccount){
                 //PATCH
-                const res = await fetch(`${API_BASE}/accounts/${editingAccount.id}/`, {
+                const res = await fetch(`${API_BASE}/accounts/${editingAccount.id}`, {
                     method: "PATCH",
                     headers: {
                         "Content-Type": "application/json",
