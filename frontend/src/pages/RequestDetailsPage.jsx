@@ -128,8 +128,8 @@ const RequestDetailsPage = () => {
         }
     }
 
-    // requester is immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['requester']);
+    // requester and request_id are immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['request_id', 'requester']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
     const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
