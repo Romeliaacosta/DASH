@@ -28,7 +28,7 @@ const COLLECTIONS = ["requests", "travel_authorization_request"];
 function StatCard({ label, value, icon, color, loading }) {
   const { token } = theme.useToken();
   return (
-    <Card size="small" bodyStyle={{ padding: 24 }}>
+    <Card size="small" styles={{ body: { padding: 24 } }}>
       <Avatar
         shape="square"
         size={40}

@@ -114,7 +114,7 @@ const RequestDetailsPage = () => {
     const handleAction = async (action, message = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
+            await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -128,8 +128,8 @@ const RequestDetailsPage = () => {
         }
     }
 
-    // requester is immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['requester']);
+    // requester and request_id are immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['request_id', 'requester']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
     const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);

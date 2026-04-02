@@ -24,8 +24,8 @@ SYSTEM_PROMPT = f"""
     Always respond with valid JSON in this format:
     {{
         "reply_to_user": "Your conversational reply here",
-        "request_type": "Travel Authorization" or "Purchase Order" or Null,
-        "extracted_fields": {{"field_name": "value or empty string}},
+        "request_type": "the exact FORM_CONFIGS key (e.g. snoa, travel_authorization) or null",
+        "extracted_fields": {{"field_name": "value or empty string"}},
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
 
