@@ -1,10 +1,13 @@
-import { useState,useEffect } from "react";
-import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space} from "antd";
-import { PlusOutlined, EditOutlined } from "@ant-design/icons";
-import { auth } from "../config/firebaseConfig.js";
+import { useState,useEffect, } from "react";
+import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, List, Card, Grid } from "antd";
+import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
+import { auth, db } from "../config/firebaseConfig.js";
+import { getDocs, collection } from "firebase/firestore";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
+
+const API_BASE = "http://localhost:8000/api";
 
 const STATUS_COLORS = {
     active: "green",
@@ -13,15 +16,74 @@ const STATUS_COLORS = {
     depleted: "volcano",
 };
 
-// ---Fethch Accounts---
+const getSearchFilterProps = (dataIndex) => ({
+    filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
+        <>
+            <Input
+                autoFocus
+                placeholder={`Search ${dataIndex}`}
+                value={selectedKeys[0]}
+                onChange={(e) => {
+                    setSelectedKeys(e.target.value ? [e.target.value] : []);
+                    confirm({ closeDropdown: false });
+                }}
+                onPressEnter={() => confirm()}
+                onBlur={() => confirm()}
+                style={{ marginBottom: 8, display: "block" }}
+            />
+            <Button onClick={() => confirm()} type="primary" size="small">
+                Search
+            </Button>
+        </>
+    ),
+    filterIcon: () => <SearchOutlined />,
+    onFilter: (value, record) =>
+        record[dataIndex]
+            ? record[dataIndex].toLowerCase().includes(value.toLowerCase())
+            : false,
+});
+
+const getOwnerSearchFilterProps = (userMap) => ({
+    filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
+        <>
+            <Input
+                autoFocus
+                placeholder="Search owner"
+                value={selectedKeys[0]}
+                onChange={(e) => {
+                    setSelectedKeys(e.target.value ? [e.target.value] : []);
+                    confirm({ closeDropdown: false });
+                }}
+                onPressEnter={() => confirm()}
+                onBlur={() => confirm()}
+                style={{ marginBottom: 8, display: "block" }}
+            />
+            <Button onClick={() => confirm()} type="primary" size="small">
+                Search
+            </Button>
+        </>
+    ),
+    filterIcon: () => <SearchOutlined />,
+    onFilter: (value, record) => {
+        const displayName = userMap[record.ownerID] || record.ownerID || "";
+        return displayName.toLowerCase().includes(value.toLowerCase());
+    },
+});
+
+// ---Fetch Accounts---
 
 export default function Accounts(){
     const {token} = theme.useToken();
+
+    const screens = Grid.useBreakpoint();
+    const isMobile = !screens.md;
 
     const [accounts, setAccounts]     = useState([]);
     const [loading, setLoading]       = useState(false);
     const [modalOpen, setModalOpen]   = useState(false);
     const [editingAccount, setEditing] = useState(null);
+    const [mobileSearch, setMobileSearch] = useState("");
+    const[userMap, setUserMap] = useState({});
 
 
     const [form] = Form.useForm();
@@ -30,10 +92,10 @@ export default function Accounts(){
         setLoading(true);
         try{
             const currentUser = auth.currentUser;
-            const token = await currentUser.getIdToken();
+            const idToken = await currentUser.getIdToken();
 
-            const res = await fetch("http://localhost:8000/api/accounts/", {
-                headers: {Authorization: `Bearer ${token}`},
+            const res = await fetch(`${API_BASE}/accounts/`, {
+                headers: {Authorization: `Bearer ${idToken}`},
             });
             if (!res.ok) throw new Error("Failed to fetch accounts");
             const data = await res.json();
@@ -46,12 +108,9 @@ export default function Accounts(){
         }
     };
 
-    const[userMap, setUserMap] = useState({});
     useEffect(() => {
         const fetchUsers = async () => {
             try{
-                const{ getDocs, collection} = await import("firebase/firestore");
-                const { db } = await import("../config/firebaseConfig.js");
                 const snapshot = await getDocs(collection(db, "users"));
                 const map = {};
                 snapshot.docs.forEach((doc) => {
@@ -72,8 +131,24 @@ export default function Accounts(){
         fetchAccounts();
     }, []);
 
-// ---Open modal for create or edit---
+    const handleDelete = async (record) => {
+        try {
+            const currentUser = auth.currentUser;
+            const idToken = await currentUser.getIdToken();
+            const res = await fetch(`${API_BASE}/accounts/${record.id}/`, {
+                method: "DELETE",
+                headers: { Authorization: `Bearer ${idToken}` },
+            });
+            if (!res.ok) throw new Error("Delete failed");
+            message.success("Account deleted successfully.");
+            fetchAccounts();
+        } catch (err) {
+            console.error("Delete error:", err);
+            message.error("Could not delete account. Try again.");
+        }
+    };
 
+// ---Open modal for create or edit---
     const openCreate = () => {
         setEditing(null);
         form.resetFields();
@@ -86,7 +161,6 @@ export default function Accounts(){
             accountName: record.accountName,
             ownerID: record.ownerID,
             initialAmount: record.initialAmount,
-            currentBalance: record.currentBalance,
             amountSpent: record.amountSpent,
             status: record.status,
         });
@@ -99,28 +173,31 @@ export default function Accounts(){
             const values = await form.validateFields();
             const currentUser = auth.currentUser;
             const idToken = await currentUser.getIdToken();
-            
+
+            const currentBalance = (values.initialAmount ?? 0) - (values.amountSpent ?? 0);
+            const payload = { ...values, currentBalance };
+
             if (editingAccount){
                 //PATCH
-                const res = await fetch(`http://localhost:8000/api/accounts/${editingAccount.id}`, {
+                const res = await fetch(`${API_BASE}/accounts/${editingAccount.id}/`, {
                     method: "PATCH",
                     headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${idToken}`,
                     },
-                    body: JSON.stringify(values),
+                    body: JSON.stringify(payload),
                 });
                 if (!res.ok) throw new Error("Update failed");
                 message.success("Account updated successfully.");
             } else{
                 //POST
-                const res = await fetch("http://localhost:8000/api/accounts/", {
+                const res = await fetch(`${API_BASE}/accounts/`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${idToken}`,
                     },
-                    body: JSON.stringify(values),
+                    body: JSON.stringify(payload),
             });
             if (!res.ok) throw new Error("Create failed");
             message.success("Account created successfully.");
@@ -130,52 +207,112 @@ export default function Accounts(){
         fetchAccounts();
         } catch (err) {
             console.error("Submit error:", err);
-            message.error("Something went wront. Try again.");
+            message.error("Something went wrong. Try again.");
         }
     };
-// --- Table ---
 
+    const AccountCard = ({ account }) => {
+        const balance = (account.initialAmount ?? 0) - (account.amountSpent ?? 0);
+        const balanceColor = balance < 0 ? "volcano" : balance < 500 ? "orange" : token.colorText;
+        return (
+            <Card size="small" bodyStyle={{ padding: 16}}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center"}}>
+                    <Text strong>{account.accountName}</Text>
+                    <Tag color={STATUS_COLORS[account.status] || "default"}>
+                        {(account.status || "unknown").toUpperCase()}
+                    </Tag>
+                </div>
+                <Text type="secondary" style={{ display:"block", marginTop: 4, fontSize: 13}}>
+                    {userMap[account.ownerID] || "—"}
+                </Text>
+                <div style={{ marginTop: 8, fontSize: 13 }}>
+                    <Text type="secondary">Initial: </Text>
+                    <Text>${Number(account.initialAmount ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}</Text>
+                    {"  ·  "}
+                    <Text type="secondary">Spent: </Text>
+                    <Text>${Number(account.amountSpent ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}</Text>
+                    {"  ·  "}
+                    <Text type="secondary">Balance: </Text>
+                    <Text style={{ color: balanceColor }}>
+                        ${Number(balance).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                    </Text>                    
+                </div>
+                <Space style={{ marginTop: 12}}>
+                    <Tooltip title="Edit Account">
+                        <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(account)} />
+                    </Tooltip>
+                    <Popconfirm
+                        title="Delete this account?"
+                        description="This action cannot be undone."
+                        onConfirm={() => handleDelete(account)}
+                        okText="Delete"
+                        okButtonProps={{ danger: true }} >
+                            <Tooltip title="Delete Account">
+                                <Button type="text" danger icon={<DeleteOutlined />} />
+                            </Tooltip>
+                    </Popconfirm>               
+                </Space>
+            </Card>
+
+        );
+    };
+
+    const filteredAccounts = mobileSearch
+        ? accounts.filter((a) => {
+            const q = mobileSearch.toLowerCase();
+            const ownerName = (userMap[a.ownerID] || "").toLowerCase();
+            return(
+              a.accountName?.toLowerCase().includes(q) ||
+              ownerName.includes(q)                
+            )
+        })
+    : accounts;
+// --- Table ---
   const columns = [
     {
-      title: "Account Name",
-      dataIndex: "accountName",
-      key: "accountName",
-      sorter: (a, b) => a.accountName.localeCompare(b.accountName),
-      render: (name) => <Text strong>{name}</Text>,
+        title: "Account Name",
+        dataIndex: "accountName",
+        key: "accountName",
+        sorter: (a, b) => a.accountName.localeCompare(b.accountName),
+        render: (name) => <Text strong>{name}</Text>,
+        ...getSearchFilterProps("accountName"),
     },
     {
-      title: "Owner ID",
-      dataIndex: "ownerID",
-      key: "ownerID",
-      render: (id) => <Text type="secondary">{userMap[id] || id || "—"}</Text>,
+        title: "Owner",
+        dataIndex: "ownerID",
+        key: "ownerID",
+        render: (id) => <Text type="secondary">{userMap[id] || "—"}</Text>,
+        ...getOwnerSearchFilterProps(userMap),
     },
     {
-      title: "Initial Amount",
-      dataIndex: "initialAmount",
-      key: "initialAmount",
-      sorter: (a, b) => a.initialAmount - b.initialAmount,
-      render: (val) => `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+        title: "Initial Amount",
+        dataIndex: "initialAmount",
+        key: "initialAmount",
+        sorter: (a, b) => a.initialAmount - b.initialAmount,
+        render: (val) => `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
     },
     {
-      title: "Current Balance",
-      dataIndex: "currentBalance",
-      key: "currentBalance",
-      sorter: (a, b) => a.currentBalance - b.currentBalance,
-      render: (val) => {
-        const color = val < 0 ? "volcano" : val < 500 ? "orange" : token.colorText;
-        return (
-          <Text style={{ color }}>
-            ${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-          </Text>
-        );
-      },
+        title: "Amount Spent",
+        dataIndex: "amountSpent",
+        key: "amountSpent",
+        sorter: (a,b) => a.amountSpent - b.amountSpent,
+        render: (val) => `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+    
     },
     {
-      title: "Amount Spent",
-      dataIndex: "amountSpent",
-      key: "amountSpent",
-      sorter: (a, b) => a.amountSpent - b.amountSpent,
-      render: (val) => `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+        title: "Balance",
+        key: "balance",
+        sorter: (a, b) =>
+            (a.initialAmount - a.amountSpent) - (b.initialAmount - b.amountSpent),
+        render: (_, record) => {
+            const balance = (record.initialAmount ?? 0) - (record.amountSpent ?? 0);
+            const color = balance < 0 ? "volcano" : balance < 500 ? "orange" : token.colorText;
+            return (
+                <Text style={{ color }}>
+                    ${Number(balance).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                </Text>
+            );
+        },
     },
     {
       title: "Status",
@@ -207,20 +344,44 @@ export default function Accounts(){
       },
     },
     {
-      title: "",
-      key: "actions",
-      render: (_, record) => (
-        <Button
-          size="small"
-          icon={<EditOutlined />}
-          onClick={(e) => {
-            e.stopPropagation();
-            openEdit(record);
-          }}
-        >
-          Edit
-        </Button>
-      ),
+        title: "Actions",
+        key: "actions",
+        render: (_, record) => (
+            <Space>
+                <Tooltip title="Edit Account">
+                    <Button
+                        type="text"
+                        size="small"
+                        icon={<EditOutlined />}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            openEdit(record);
+                        }}
+                    />
+                </Tooltip>
+                <Popconfirm
+                    title="Delete this account?"
+                    description="This action cannot be undone."
+                    onConfirm={(e) => {
+                        e?.stopPropagation();
+                        handleDelete(record);
+                    }}
+                    onCancel={(e) => e?.stopPropagation()}
+                    okText="Delete"
+                    okButtonProps={{ danger: true }}
+                >
+                    <Tooltip title="Delete Account">
+                        <Button
+                            type="text"
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                    </Tooltip>
+                </Popconfirm>
+            </Space>
+        ),
     },
   ];
 
@@ -239,15 +400,39 @@ export default function Accounts(){
             </div>
 
             {/* Table */}
-            <Table
-                columns={columns}
-                dataSource={accounts}
-                rowKey="id"
-                loading={loading}
-                pagination={{ pageSize: 10 }}
-                scroll={{ x: 900 }}
-            />
-
+            {isMobile ? (
+                <>
+                    <Input.Search
+                        placeholder="Search by name or owner"
+                        allowClear
+                        value={mobileSearch}
+                        onChange={(e) => setMobileSearch(e.target.value)}
+                        style={{ marginBottom: 16 }}
+                    />
+                    <List
+                        dataSource={filteredAccounts}
+                        loading={loading}
+                        pagination={{ pageSize: 10 }}
+                        grid={{ gutter: 16, column: 1 }}
+                        renderItem={(account) => (
+                            <List.Item style={{ padding: 0, marginBottom: 8 }}>
+                                <AccountCard account={account} />
+                            </List.Item>
+                        )}
+                        locale={{ emptyText: "No accounts found" }}
+                    />
+                </>
+            ) : (
+                <Table
+                    columns={columns}
+                    dataSource={accounts}
+                    rowKey="id"
+                    loading={loading}
+                    pagination={{ pageSize: 10 }}
+                    scroll={{ x: 900 }}
+                    style={{ marginTop: 24 }}
+                />
+            )}
             {/* Create / Edit Modal */}
             <Modal
                 title={editingAccount ? "Edit Account" : "Create New Account"}
@@ -268,10 +453,18 @@ export default function Accounts(){
                 
                     <Form.Item
                         name= "ownerID"
-                        label="Owner ID"
+                        label="Owner"
                         rules={[{ required: true, message: "Owner ID required"}]}
                     >
-                        <Input placeholder="Use UID"/>
+                        <Select
+                            placeholder="Select owner"
+                            showSearch
+                            optionFilterProp="label"
+                            options={Object.entries(userMap).map(([uid, name]) => ({
+                                value: uid,
+                                label: name,
+                            }))}
+                        />
                     </Form.Item>
 
                     <Form.Item
@@ -284,18 +477,6 @@ export default function Accounts(){
                             prefix="$"
                             style={{ width: "100%"}}
                             placeholder= "0.00"
-                        />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="currentBalance"
-                        label="Current Balance"
-                        rules= {[{required: true, message: "Current balance required" }]}
-                    >
-                        <InputNumber
-                            prefix="$"
-                            style={{ width: "100%" }}
-                            placeholder="0.00"  
                         />
                     </Form.Item>
                     
