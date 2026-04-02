@@ -16,6 +16,8 @@ class AccountCreate(AccountBase):
 
 class AccountUpdate(BaseModel):
     accountName: Optional[str] = None
+    ownerID: Optional[str] = None
+    initialAmount: Optional[float] = None
     currentBalance: Optional[float] = None
+    amountSpent: Optional[float] = None
     status: Optional[str] = None
-    
