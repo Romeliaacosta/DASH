@@ -10,6 +10,9 @@ venv.nosync/
 # Environment variables
 .env
 
+# Firebase service account key (shared via team Google Drive, not in repo)
+serviceAccountKey.json
+
 # OS files
 .DS_Store
 
