@@ -78,6 +78,9 @@ const MenuList = () => {
         if (managementItems.includes('inventory')) {
             mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
         }
+        if (managementItems.includes('new hire progress')) {
+            mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
+        }
 
         if (mgtChildren.length > 0) {
             items.push({
