@@ -100,6 +100,16 @@ PW: 123LetMeIn!
 - npm
 
 ### Backend Setup
+
+**1. Environment files (required before running):**
+
+Download these two files from the team's shared SharePoint Drive and place them in the `backend/` directory:
+- `.env` — contains the Gemini API key
+- `serviceAccountKey.json` — Firebase service account credentials
+
+If you already have a `.env` file, just make sure it includes the `GEMINI_API_KEY` variable (see `backend/.env.example` for reference).
+
+**2. Install and run:**
 ```bash
 cd backend
 python -m venv venv
