@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from fastapi import APIRouter, HTTPException
 from google import genai
 from google.genai import types
@@ -8,6 +9,8 @@ from pydantic import BaseModel
 from typing import Optional
 import base64
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -111,7 +114,7 @@ async def chat(body: ChatRequest):
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
-            print(f"JSON parse error. Raw response was: {raw}")
+            logger.warning("JSON parse error. Raw response was: %s", raw)
             raise HTTPException(
                 status_code=500,
                 detail="AI returned an unexpected JSON format."
@@ -122,5 +125,5 @@ async def chat(body: ChatRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"ERROR in ai_chat: {e}")
+        logger.error("ERROR in ai_chat: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
