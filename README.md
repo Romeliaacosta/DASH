@@ -103,7 +103,7 @@ PW: 123LetMeIn!
 
 **1. Environment files (required before running):**
 
-Download these two files from the team's shared SharePoint Drive and place them in the `backend/` directory:
+Download these two files from the team's shared SharePoint Site Environment Files folder and place them in the `backend/` directory:
 - `.env` — contains the Gemini API key
 - `serviceAccountKey.json` — Firebase service account credentials
 
