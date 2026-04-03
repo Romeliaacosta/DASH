@@ -1,4 +1,7 @@
 # backend/main.py
+from dotenv import load_dotenv
+load_dotenv()  # load .env before any routers/configs import
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import requests as requests_router

@@ -10,7 +10,11 @@ import base64
 
 
 router = APIRouter()
-client = genai.Client(api_key="AIzaSyAzZ7MGKHu89NdD03eCU0JsD8IVZOaZ6WI")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY environment variable is not set. See backend/.env.example")
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 SYSTEM_PROMPT = f"""
     You are an administrative request assistant for a University's CS department.
