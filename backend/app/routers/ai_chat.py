@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from fastapi import APIRouter, HTTPException
 from google import genai
 from google.genai import types
@@ -9,8 +10,14 @@ from typing import Optional
 import base64
 
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
-client = genai.Client(api_key="AIzaSyAzZ7MGKHu89NdD03eCU0JsD8IVZOaZ6WI")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY environment variable is not set. See backend/.env.example")
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 SYSTEM_PROMPT = f"""
     You are an administrative request assistant for a University's CS department.
@@ -107,7 +114,7 @@ async def chat(body: ChatRequest):
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
-            print(f"JSON parse error. Raw response was: {raw}")
+            logger.warning("JSON parse error. Raw response was: %s", raw)
             raise HTTPException(
                 status_code=500,
                 detail="AI returned an unexpected JSON format."
@@ -118,5 +125,5 @@ async def chat(body: ChatRequest):
     except HTTPException:
         raise
     except Exception as e:
-        print(f"ERROR in ai_chat: {e}")
+        logger.error("ERROR in ai_chat: %s", e)
         raise HTTPException(status_code=500, detail=str(e))
