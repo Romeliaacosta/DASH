@@ -30,7 +30,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
 
         let q;
         
-        if(role == 'admin'){
+        if(role === 'admin'){
             //admins see everything
             q = query(
                 collection(db, "requests"),
@@ -50,12 +50,10 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                 where("requester", "==", user.uid),
                 where("status", "in", ["approved", "rejected", "pending_info" ])
             )
-        } else if (role === 'new_hire') {
-            q = query(
-                collection(db, "requests"),
-                where("requester", "==", user.uid),
-                where("status", "==", "pending_info") 
-            );
+        } else{
+           setNotificationCount(0);
+            setHasOverdue(false);
+            return;
         }
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const now = new Date();

@@ -92,16 +92,19 @@ const Requests = () => {
       } else if (activeFilter === 'myRequests' && user?.uid) {
           //faculty view
           q = query(requestsRef, where("requester", "==", user.uid));
-      } else {
+      } else if (activeFilter === 'pending') {
+            q = query(requestsRef, where("status", "in", ["submitted", "under_review", "pending_info", "updated_by_requester"]));
+      }else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
 
           if (typeValues && isFaculty && user?.uid) {
               const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
-              const allResults = uidSnap.docs
+              const filtered = uidSnap.docs
                   .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
                   .filter((r) => typeValues.includes(r.request_type));
-              setData(allResults);
+              setData(filtered);
+              return;
           } else if (typeValues) {
               q = query(requestsRef, where("request_type", typeValues.length > 1 ? "in" : "==", typeValues.length > 1 ? typeValues : typeValues[0]));
           } else if (isFaculty && user?.uid) {
@@ -310,6 +313,17 @@ const Requests = () => {
           onClose={() => navigate('/requests')}
           style={{ marginBottom: 20 }}
         />
+      )}
+      {activeFilter === 'pending' && (
+          <Alert
+              message="Viewing All Pending Requests"
+              description="Showing all items currently requiring attention from the team."
+              type="warning"
+              showIcon
+              closable
+              onClose={() => navigate('/requests')}
+              style={{ marginBottom: 20 }}
+          />
       )}
 
       <Table
