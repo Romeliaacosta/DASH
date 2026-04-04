@@ -128,8 +128,8 @@ const RequestDetailsPage = () => {
         }
     }
 
-    // requester is immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['requester']);
+    // requester and request_id are immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['request_id', 'requester']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
     const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
@@ -172,7 +172,7 @@ const RequestDetailsPage = () => {
     if (!request) return <Empty description="Request not found" />;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+        <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
             
             {/* back button */}
             <Button
@@ -218,14 +218,15 @@ const RequestDetailsPage = () => {
                 {request.status_message && (
                     <Alert
                         title={<Text strong>Status Message</Text>}
-                        description={request.status_message}
+                        description={<Text style={{ fontSize: '16px' }}>{request.status_message}</Text>}
                         type="info"
                         showIcon
                         style={{ marginBottom: '20px', borderLeft: '5px solid #1890ff' }}
                     />
                 )}
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="middle" labelStyle={{ width: '220px' }}>
+                <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
+                contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
                     {getOrderedEntries().map(([key, value]) => {
                         //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
