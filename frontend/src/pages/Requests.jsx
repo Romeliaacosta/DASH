@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert } from "antd";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
@@ -43,6 +43,7 @@ const TYPE_QUERY_MAP = {
 const Requests = () => {
   //get request type from url to filter for each sidebar page
   const { type } = useParams();
+  const {search } = useLocation();
   const navigate = useNavigate();
   const { role, user } = useAuth();
 
@@ -51,6 +52,8 @@ const Requests = () => {
   const [tableParams, setTableParams] = useState({
     pagination: { current: 1, pageSize: 10 },
   });
+  const queryParams = new URLSearchParams(search);
+  const activeFilter = queryParams.get('filter');
 
   // uid → "First Last" lookup built once on mount from the users collection.
   // Keeps Requester/Assignee columns readable — the backend stores UIDs, not names.
@@ -80,43 +83,50 @@ const Requests = () => {
     setLoading(true);
     try {
       const requestsRef = collection(db, "requests");
-      let q;
+      let q = requestsRef;
 
-      // Faculty only see their own submissions — admin and front_desk see everything.
-      // The backend stores the Firebase UID in the requester field, so we filter by uid.
-      const isFaculty = role === "faculty";
-
-      // Some URL params (e.g. "reimbursement") map to multiple Firestore request_type
-      // values. When a mapping exists, use the "in" operator; otherwise use "==".
-      const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
-
-      if (typeValues && isFaculty && user?.uid) {
-        // Faculty + specific type: filter by both requester uid and type(s).
-        // Fetch by uid and filter client-side to avoid needing a composite index.
-        const uidSnap = await getDocs(
-          query(requestsRef, where("requester", "==", user.uid))
-        );
-        const allResults = uidSnap.docs
-          .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
-          .filter((r) => typeValues.includes(r.request_type));
-        setData(allResults);
-        return;
-      } else if (typeValues && typeValues.length > 1) {
-        q = query(requestsRef, where("request_type", "in", typeValues));
-      } else if (typeValues) {
-        q = query(requestsRef, where("request_type", "==", typeValues[0]));
-      } else if (isFaculty && user?.uid) {
-        q = query(requestsRef, where("requester", "==", user.uid));
+      //notification filter logic
+      if (activeFilter === 'assignedMe' && user?.uid) {
+          //only show items assigned to the current user
+          q = query(requestsRef, where("assignee", "==", user.uid));
+      } else if (activeFilter === 'myRequests' && user?.uid) {
+          //faculty view
+          q = query(requestsRef, where("requester", "==", user.uid));
       } else {
-        q = query(requestsRef);
+          const isFaculty = role === "faculty";
+          const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
+
+          if (typeValues && isFaculty && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const allResults = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => typeValues.includes(r.request_type));
+              setData(allResults);
+          } else if (typeValues) {
+              q = query(requestsRef, where("request_type", typeValues.length > 1 ? "in" : "==", typeValues.length > 1 ? typeValues : typeValues[0]));
+          } else if (isFaculty && user?.uid) {
+              q = query(requestsRef, where("requester", "==", user.uid));
+          }
       }
 
       const querySnapshot = await getDocs(q);
-      const allResults = querySnapshot.docs.map((doc) =>({
+      let allResults = querySnapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
         originCollection: "requests",
       }));
+
+      //overdue filter for notifications
+      if (activeFilter === 'overdue') {
+        const now = new Date();
+        allResults = allResults.filter((r) => {
+          // Convert Firebase timestamp to JS Date for comparison
+          const date = r.dueDate?.toDate ? r.dueDate.toDate() : new Date(r.dueDate);
+          // Only keep it if the date is in the past and it isn't already "completed/approved"
+          const isResolved = ["approved", "completed", "rejected"].includes(r.status);
+          return date < now && !isResolved;
+        });
+      }
 
       setData(allResults);
 
@@ -130,7 +140,7 @@ const Requests = () => {
 
   useEffect(() => {
     fetchData();
-  }, [type, role, user?.uid]);
+  }, [type, role, user?.uid, activeFilter]);
 
   const makeSearchFilter = (dataIndex, customMap= null, isType = false) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
@@ -277,6 +287,30 @@ const Requests = () => {
           </Button>
         )}
       </div>
+
+      {/*alert for notifications*/}
+      {activeFilter === 'assignedMe' && (
+        <Alert
+          message="Viewing items assigned to you"
+          description="These are your pending tasks."
+          type="info"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
+      {activeFilter === 'overdue' && (
+        <Alert
+          message="Overdue Requests"
+          description="These requests have passed their due date and require immediate attention."
+          type="error" // Use "error" for Red color
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
 
       <Table
         columns={columns}
