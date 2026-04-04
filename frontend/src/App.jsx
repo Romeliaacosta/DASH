@@ -14,7 +14,6 @@ import Login from './pages/Login';
 import Users from './pages/Users';
 import NewHireProgress from './pages/NewHireProgress';
 import Accounts from './pages/Accounts';
-import Inventory from './pages/Inventory';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
 import { getAllowedRoles } from './config/roleConfig';
@@ -53,7 +52,6 @@ const MainLayout = () => {
                         <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
                         <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
-                        <Route path="/inventory" element={<Inventory />} />
                         <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>

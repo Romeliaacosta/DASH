@@ -75,13 +75,10 @@ const MenuList = () => {
         if (managementItems.includes('schedules')) {
             mgtChildren.push({ key: 'schedules', label: 'Schedules' });
         }
-        if (managementItems.includes('inventory')) {
-            mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
-        }
         if (managementItems.includes('new hire progress')) {
             mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
         }
-            if (managementItems.includes('accounts')) {
+        if (managementItems.includes('accounts')) {
             mgtChildren.push({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
         }
 
