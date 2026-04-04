@@ -1,13 +1,12 @@
 import { useState,useEffect, } from "react";
-import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, List, Card, Grid } from "antd";
+import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, Card, Grid } from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { auth, db } from "../config/firebaseConfig.js";
 import { getDocs, collection } from "firebase/firestore";
 
 const { Title, Text } = Typography;
-const { Option } = Select;
 
-const API_BASE = "http://localhost:8000/api";
+const API_BASE = "/api";
 
 const STATUS_COLORS = {
     active: "green",
@@ -215,7 +214,7 @@ export default function Accounts(){
         const balance = (account.initialAmount ?? 0) - (account.amountSpent ?? 0);
         const balanceColor = balance < 0 ? "volcano" : balance < 500 ? "orange" : token.colorText;
         return (
-            <Card size="small" bodyStyle={{ padding: 16}}>
+            <Card size="small" styles={{ body: {padding: 16} }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center"}}>
                     <Text strong>{account.accountName}</Text>
                     <Tag color={STATUS_COLORS[account.status] || "default"}>
@@ -409,18 +408,17 @@ export default function Accounts(){
                         onChange={(e) => setMobileSearch(e.target.value)}
                         style={{ marginBottom: 16 }}
                     />
-                    <List
-                        dataSource={filteredAccounts}
-                        loading={loading}
-                        pagination={{ pageSize: 10 }}
-                        grid={{ gutter: 16, column: 1 }}
-                        renderItem={(account) => (
-                            <List.Item style={{ padding: 0, marginBottom: 8 }}>
-                                <AccountCard account={account} />
-                            </List.Item>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        {loading ? (
+                            <div style={{ textAlign: "center", padding: 24 }}>Loading...</div>
+                        ) : filteredAccounts.length === 0 ? (
+                            <div style={{ textAlign: "center", padding: 24 }}>No accounts found</div>
+                        ) : (
+                            filteredAccounts.map((account) => (
+                                <AccountCard key={account.id} account={account} />
+                            ))
                         )}
-                        locale={{ emptyText: "No accounts found" }}
-                    />
+                    </div>
                 </>
             ) : (
                 <Table
@@ -440,7 +438,7 @@ export default function Accounts(){
                 onOk={handleSubmit}
                 onCancel={() => setModalOpen(false)}
                 okText={editingAccount ? "Save Changes" : "Create Account"}
-                destroyOnClose
+                destroyOnHidden
             >
                 <Form form={form} layout="vertical" style={{ marginTop: 16}}>
                     <Form.Item
@@ -498,12 +496,15 @@ export default function Accounts(){
                         label="Status"
                         rules={[{ required: true, message: "Status required"}]}
                     >
-                        <Select placeholder="Select status">
-                            <Option value="active">Active</Option>
-                            <Option value="inactive">Inactive</Option>
-                            <Option value="low">Low</Option>
-                            <Option value="depleted">Depleted</Option>                   
-                        </Select>
+                        <Select 
+                            placeholder="Select status"
+                            options={[
+                                { value: "active", label: "Active"},
+                                { value: "inactive", label:"Inactive"},
+                                { value: "low", label:"Low"},
+                                { value: "depleted", label:"Depleted"}
+                            ]}
+                        />
                     </Form.Item>
                 </Form>
             </Modal>
