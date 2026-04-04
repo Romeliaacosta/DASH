@@ -50,6 +50,12 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                 where("requester", "==", user.uid),
                 where("status", "in", ["approved", "rejected", "pending_info" ])
             )
+        } else if (role === 'new_hire') {
+            q = query(
+                collection(db, "requests"),
+                where("requester", "==", user.uid),
+                where("status", "==", "pending_info") 
+            );
         }
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const now = new Date();
