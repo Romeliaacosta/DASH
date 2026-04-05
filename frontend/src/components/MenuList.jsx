@@ -81,7 +81,9 @@ const MenuList = () => {
         if (managementItems.includes('new hire progress')) {
             mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
         }
-
+        if (managementItems.includes('reconciliation')) {
+            mgtChildren.push({ key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> });
+        }
         if (mgtChildren.length > 0) {
             items.push({
                 key: 'management',

@@ -7,9 +7,9 @@
 export const roleConfig = {
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/reconciliation'],
         // Management submenu items to render — empty array hides the whole submenu
-        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress'],
+        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'reconciliation'],
         // Dashboard widget keys loaded by Dashboard.jsx (task 1.3)
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },

@@ -17,6 +17,7 @@ import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
 import { getAllowedRoles } from './config/roleConfig';
 import { useThemeMode } from './contexts/ThemeContext';
+import Reconciliation from './pages/Reconciliation';
 
 const { Sider, Content } = Layout;
 
@@ -51,6 +52,7 @@ const MainLayout = () => {
                         <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
                         <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
+                        <Route path="/reconciliation" element={<RoleRoute roles={getAllowedRoles('/reconciliation')}><Reconciliation /></RoleRoute>} />
                         {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                     </Routes>
                 </Content>
