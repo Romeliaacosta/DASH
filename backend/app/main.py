@@ -38,6 +38,10 @@ app.include_router(ai_chat_router.router)
 app.include_router(accounts.router, prefix="/api")
 
 
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
 @app.get("/api/home")
 def read_root():
     return {"message": "Hello from FastAPI"}
