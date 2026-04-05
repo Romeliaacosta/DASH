@@ -26,15 +26,16 @@ function getStatusColor(status) {
   if (s === "submitted_for_processing") return "cyan";
   return "blue"; // default covers "submitted" and anything unexpected
 }
+const formatStatus = (status) =>
+    (status || "unknown").replace(/_/g, " ").toUpperCase();
 
-// A single row showing the request ID, type, requester, due date, and status
+// A single row showing the type, requester, due date, and status
 function RequestRow({ r }) {
   return (
     <div
       style={{ display: "flex", justifyContent: "space-between", padding: "12px 0" }}
     >
       <Space size={12}>
-        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
           {/* Look up the human-readable label from formConfigs, fall back to "Request" */}
           <Text strong style={{ fontSize: 13 }}>
@@ -48,7 +49,7 @@ function RequestRow({ r }) {
         </div>
       </Space>
       <Tag color={getStatusColor(r.status)}>
-        {(r.status || "unknown").toUpperCase()}
+        {formatStatus(r.status)}
       </Tag>
     </div>
   );

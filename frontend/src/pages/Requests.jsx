@@ -6,6 +6,8 @@ import { Table, Tag, Input, Button, Typography, Alert } from "antd";
 import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
+import { useThemeMode } from '../contexts/ThemeContext';
+
 
 const { Title } = Typography;
 
@@ -40,12 +42,16 @@ const TYPE_QUERY_MAP = {
   reimbursement: ["reimbursement_travel", "reimbursement_other"],
 };
 
+const formatStatus = (status) =>
+    (status || "unknown").replace(/_/g, " ").toUpperCase();
+
 const Requests = () => {
   //get request type from url to filter for each sidebar page
   const { type } = useParams();
   const {search } = useLocation();
   const navigate = useNavigate();
   const { role, user } = useAuth();
+  const { isDark } = useThemeMode();
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -223,7 +229,7 @@ const Requests = () => {
       ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
-        const color =
+        const lightColor =
           status === "submitted"                  ? "blue"
           : status === "under_review"             ? "orange"
           : status === "pending_info"             ? "purple"
@@ -233,7 +239,21 @@ const Requests = () => {
           : status === "rejected"                 ? "volcano"
           : "default";
 
-        return <Tag color={color}>{(status || "unknown").toUpperCase()}</Tag>;
+        const darkColor =
+          status === "submitted"                  ? "#38BDF8"
+          : status === "under_review"             ? "#F59E0B"
+          : status === "pending_info"             ? "#C084FC"
+          : status === "approved"                 ? "#4ADE80"
+          : status === "submitted_for_processing" ? "#22D3EE"
+          : status === "completed"                ? "#34D399"
+          : status === "rejected"                 ? "#FF7A45"
+          : undefined;
+
+        return isDark && darkColor
+          ? <Tag style={{ color: darkColor, borderColor: darkColor, background: "transparent" }}>
+            {formatStatus(status)}
+          </Tag>
+        : <Tag color={lightColor}>{formatStatus(status)}</Tag>;
       },
     },
     {
@@ -241,24 +261,27 @@ const Requests = () => {
       dataIndex: "dueDate",
       key: "dueDate",
       render: (dueDate, record) => {
-        if (!dueDate) return "No Date";
+          if (!dueDate) return "No Date";
+          const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
+          const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
+          
+          if (terminalStatuses.has(record.status)) {
+              const resolvedColor = isDark ? "#9CA3AF" : "default";
+              return isDark
+                  ? <Tag style={{ color: resolvedColor, borderColor: resolvedColor, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+                  : <Tag color="default">{date.toLocaleDateString()}</Tag>;
+          }
 
-        // Convert Firebase Timestamp -> JS Date
-        const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
+          const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
 
-        // Terminal statuses — request is resolved so urgency no longer applies
-        const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
-        if (terminalStatuses.has(record.status)) {
-          return <Tag color="default">{date.toLocaleDateString()}</Tag>;
-        }
+          let lightColor = "green";
+          let darkColor = "#4ADE80";
+          if (diffInDays < 0) { lightColor = "volcano"; darkColor = "#F87171"; }
+          else if (diffInDays <= 3) { lightColor = "orange"; darkColor = "#FBBF24"; }
 
-        const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-
-        let color = "green";
-        if (diffInDays < 0) color = "volcano";
-        else if (diffInDays <= 3) color = "orange";
-
-        return <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+          return isDark
+              ? <Tag style={{ color: darkColor, borderColor: darkColor, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+              : <Tag color={lightColor}>{date.toLocaleDateString()}</Tag>;
       },
     },
   ];
