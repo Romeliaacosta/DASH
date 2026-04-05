@@ -1,8 +1,11 @@
-import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch } from 'antd';
-import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, RobotOutlined } from '@ant-design/icons';
+import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch, notification } from 'antd';
+import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, RobotOutlined, ClockCircleOutlined, RightOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useThemeMode } from '../contexts/ThemeContext';
+import { useEffect, useState } from 'react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from '../config/firebaseConfig';
 
 const { Header } = Layout;
 
@@ -18,6 +21,104 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     const navigate = useNavigate();
     const { token } = theme.useToken();
     const { isDark, toggleTheme } = useThemeMode();
+
+    //notification counting
+    const [notificationCount, setNotificationCount] = useState(0);
+    const [hasOverdue, setHasOverdue] = useState(false);
+    useEffect(() => {
+        if(!user?.uid|| !role) return;
+
+        let q;
+        
+        if(role === 'admin'){
+            //admins see everything
+            q = query(
+                collection(db, "requests"),
+                where("status", "in", ["submitted", "under_review", "pending_info"])
+            );
+        } else if(role === 'front_desk'){
+            //front desk will see items assigned to them that arent finished
+            q = query(
+                collection(db, "requests"),
+                where("assignee", "==", user.uid),
+                where("status", "in", ["submitted", "under_review", "updated_by_requester"])
+            );
+        } else if(role === 'faculty'){
+            //faculty users only see notifications for their own requests like when an admin has acted on them (approved or rejected or pending info)
+            q = query(
+                collection(db, "requests"),
+                where("requester", "==", user.uid),
+                where("status", "in", ["approved", "rejected", "pending_info" ])
+            )
+        } else{
+           setNotificationCount(0);
+            setHasOverdue(false);
+            return;
+        }
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        const now = new Date();
+        
+        //check for overdue tasks
+        const overdue = snapshot.docs.some(d => {
+            const data = d.data();
+            //ensure dueDate exists and is a Firestore Timestamp before calling .toDate()
+            return data.dueDate && typeof data.dueDate.toDate === 'function' && data.dueDate.toDate() < now;
+        });
+        
+        setHasOverdue(overdue);
+
+        //show notification popup if count increased
+        if (snapshot.size > notificationCount && notificationCount !== 0) {
+            notification.info({
+                message: 'New Task Assigned',
+                description: `You have ${snapshot.size} items requiring your attention.`,
+                placement: 'topRight',
+            });
+        }
+
+        //update the badge count
+        setNotificationCount(snapshot.size);
+    }, (error) => {
+        console.error("Firestore Subscription Error:", error);
+    });
+
+        return () => unsubscribe();
+    }, [user?.uid,role]);
+
+    //notification dropdown logic
+    const getNotificationMenu = () => {
+        if (role === 'admin') {
+            return {
+                items: [
+                    { 
+                        key: 'all-pending', 
+                        label: 'View All Pending', 
+                        onClick: () => navigate('/requests?filter=pending') 
+                    },
+                    { 
+                        key: 'overdue', 
+                        label: <Typography.Text type="danger">View Overdue Tasks</Typography.Text>, 
+                        onClick: () => navigate('/requests?filter=overdue') 
+                    },
+                    { type: 'divider' },
+                    { 
+                        key: 'all', 
+                        label: 'Go to Requests Page', 
+                        icon: <RightOutlined />, 
+                        onClick: () => navigate('/requests') 
+                    },
+                ]
+            };
+        }
+        //default menu for other roles
+        return {
+            items: [{
+                key: 'view',
+                label: 'View My Notifications',
+                onClick: () => navigate(role === 'front_desk' ? '/requests?filter=assignedMe' : '/requests?filter=myRequests')
+            }]
+        };
+    };
 
     // Build display values from Firestore profile, with fallbacks
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
@@ -41,7 +142,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     };
 
     //sign out button Dropdown menu
-    const menuItems = [
+    const userMenuItems = [
       {
         key: 'logout',
         label: 'Sign Out',
@@ -55,11 +156,10 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
         <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: token.colorBgContainer }}>
             <Button
                 type='text'
-                className="toggle"
                 onClick={() => setCollapsed(!collapsed)}
                 icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             />
-            {/* if user exists, show user info and sign out dropdown */}
+            
             {user && (
                 <Space size={16} style={{ paddingRight: 24 }}>
                     <Switch
@@ -69,27 +169,22 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                         unCheckedChildren={<SunOutlined />}
                     />
                     <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
-                    <Badge count={4} size="small">
-                        <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
-                    </Badge>
-                    <Dropdown menu={{ items: menuItems }} placement="bottomRight" trigger={['click']}>
+                    
+                    {/* BELL DROPDOWN */}
+                    <Dropdown menu={getNotificationMenu()} trigger={['click']} placement="bottomRight">
+                        <Badge count={notificationCount} status={hasOverdue ? "error" : "processing"}>
+                            <BellOutlined style={{ fontSize: 18, color: token.colorText, cursor: 'pointer' }} />
+                        </Badge>
+                    </Dropdown>
+
+                    <Dropdown menu={{ items: userMenuItems }} trigger={['click']}>
                         <Space style={{ cursor: 'pointer' }} size={10}>
-                            <Avatar
-                                style={{
-                                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                                    fontWeight: 600,
-                                    fontSize: 14,
-                                }}
-                            >
+                            <Avatar style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', fontWeight: 600 }}>
                                 {initials}
                             </Avatar>
                             <div style={{ lineHeight: 1.3 }}>
-                                <Typography.Text style={{ fontSize: 13, display: 'block', color: token.colorText }}>
-                                    {displayName}
-                                </Typography.Text>
-                                <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block' }}>
-                                    {roleLabel}
-                                </Typography.Text>
+                                <Typography.Text style={{ fontSize: 13, display: 'block', color: token.colorText }}>{displayName}</Typography.Text>
+                                <Typography.Text type="secondary" style={{ fontSize: 11 }}>{roleLabel}</Typography.Text>
                             </div>
                         </Space>
                     </Dropdown>

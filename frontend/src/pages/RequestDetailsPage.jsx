@@ -34,7 +34,7 @@ function getStatusColor(status) {
 const RequestDetailsPage = () => {
     const { requestId } = useParams();
     const navigate = useNavigate();
-    const { role } = useAuth();
+    const { role, user } = useAuth();
 
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -196,19 +196,24 @@ const RequestDetailsPage = () => {
                 }
                 extra={
                     <Space>
-                        {isEditing ? (
-                            <>
-                                <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
-                                    Cancel
+                        {/* edit/save buttons should only be visible if 
+                            1. you are admin
+                            2. you are front desk & are labeled as assignee */}
+                        {(role === 'admin' || (role === 'front_desk' && request.assignee === user.uid)) && (
+                            isEditing ? (
+                                <>
+                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                        Cancel
+                                    </Button>
+                                    <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
+                                        Save
+                                    </Button>
+                                </>
+                            ) : (
+                                <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
+                                    Edit
                                 </Button>
-                                <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
-                                    Save
-                                </Button>
-                            </>
-                        ) : (
-                            <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                Edit
-                            </Button>
+                            )
                         )}
                         <Text type="secondary" style={{ fontSize: '12px' }}>ID: {request.id}</Text>
                     </Space>
@@ -283,10 +288,12 @@ const RequestDetailsPage = () => {
                                     </Button>
                                 </>
                             )}
-                            {/* all other roles */}
-                            <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
-                                Request More Info
-                            </Button>
+                            {/* only admin & front desk */}
+                            { (role === 'admin' || role === 'front_desk') && (
+                                <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
+                                    Request More Info
+                                </Button>
+                            )}
                         </Space>
 
                         {activeAction && (
