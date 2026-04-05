@@ -174,7 +174,7 @@ gcloud run deploy dash-backend \
 The `--source .` flag builds the Dockerfile remotely via Cloud Build (no local Docker required).
 
 ### Health Check
-The backend exposes `GET /healthz` returning `{"status": "ok"}` for Cloud Run health checks.
+The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying the backend is running.
 
 > **Warning:** Do not deploy Firestore security rules yet (`firebase deploy --only firestore`). The frontend still reads/writes Firestore directly with permissive test-mode rules. Deploying restrictive rules without updating the frontend will break the app.
 
