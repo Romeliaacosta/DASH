@@ -102,7 +102,7 @@ const MenuList = () => {
             mode="inline"
             className="menu-bar"
             items={items} //this is what Ant Design v5 expects
-            style={isDark ? {} : { background: '#d5dde8' }}
+            style={isDark ? {} : { background: '#eaeff5' }}
         />
     );
 }
