@@ -29,7 +29,7 @@ const lightTokens = {
     token: {
         colorPrimary: '#3b82f6',
         colorBgContainer: '#ffffff',
-        colorBgLayout: '#f8fafc',
+        colorBgLayout: '#f1f5f9',
         colorBgElevated: '#ffffff',
         colorFillAlter: '#edf0f5',
         colorBorder: '#e5e7eb',
