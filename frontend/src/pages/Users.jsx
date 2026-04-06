@@ -6,6 +6,7 @@ import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popc
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../config/firebaseConfig';
+import { useAuth } from '../contexts/AuthContext';
 
 const { Title, Text } = Typography;
 
@@ -68,10 +69,20 @@ const getSearchFilterProps = (dataIndex) => ({
         record[dataIndex] ? record[dataIndex].toLowerCase().includes(value.toLowerCase()) : false,
 });
 
+// Elevated roles that only a superuser can assign or modify
+const ELEVATED_ROLES = ['superuser', 'admin'];
+
 const Users = () => {
     const { token } = theme.useToken();
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.md;
+    const { role: currentUserRole } = useAuth();
+    const isSuperuser = currentUserRole === 'superuser';
+
+    // admins can only assign non-elevated roles; superusers can assign any role
+    const availableRoleOptions = isSuperuser
+        ? ROLE_OPTIONS
+        : ROLE_OPTIONS.filter((opt) => !ELEVATED_ROLES.includes(opt.value));
 
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -197,6 +208,10 @@ const Users = () => {
         }
     };
 
+    // only superusers can modify users with elevated roles (admin/superuser)
+    const canManageUser = (targetRole) =>
+        isSuperuser || !ELEVATED_ROLES.includes(targetRole);
+
     // Card layout for a single user — shown on mobile instead of a table row
     const UserCard = ({ user }) => (
         <Card size="small" styles={{ body: { padding: 16 } }}>
@@ -212,32 +227,34 @@ const Users = () => {
             <Tag color={user.isActive ? 'green' : 'volcano'} style={{ marginTop: 8 }}>
                 {user.isActive ? 'ACTIVE' : 'INACTIVE'}
             </Tag>
-            <Space style={{ marginTop: 12 }}>
-                <Tooltip title="Edit User">
-                    <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(user)} />
-                </Tooltip>
-                <Popconfirm
-                    title="Send password reset email?"
-                    description={`A reset link will be sent to ${user.email}`}
-                    onConfirm={() => handleResetPassword(user.email)}
-                    okText="Send"
-                >
-                    <Tooltip title="Reset Password">
-                        <Button type="text" icon={<LockOutlined />} />
+            {canManageUser(user.role) && (
+                <Space style={{ marginTop: 12 }}>
+                    <Tooltip title="Edit User">
+                        <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(user)} />
                     </Tooltip>
-                </Popconfirm>
-                <Popconfirm
-                    title="Disable this user?"
-                    description="The user account will be deactivated."
-                    onConfirm={() => handleDeleteUser(user.id)}
-                    okText="Disable"
-                    okButtonProps={{ danger: true }}
-                >
-                    <Tooltip title="Delete User">
-                        <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Tooltip>
-                </Popconfirm>
-            </Space>
+                    <Popconfirm
+                        title="Send password reset email?"
+                        description={`A reset link will be sent to ${user.email}`}
+                        onConfirm={() => handleResetPassword(user.email)}
+                        okText="Send"
+                    >
+                        <Tooltip title="Reset Password">
+                            <Button type="text" icon={<LockOutlined />} />
+                        </Tooltip>
+                    </Popconfirm>
+                    <Popconfirm
+                        title="Disable this user?"
+                        description="The user account will be deactivated."
+                        onConfirm={() => handleDeleteUser(user.id)}
+                        okText="Disable"
+                        okButtonProps={{ danger: true }}
+                    >
+                        <Tooltip title="Delete User">
+                            <Button type="text" danger icon={<DeleteOutlined />} />
+                        </Tooltip>
+                    </Popconfirm>
+                </Space>
+            )}
         </Card>
     );
 
@@ -294,6 +311,7 @@ const Users = () => {
             title: 'Actions',
             key: 'actions',
             render: (_, record) => (
+                canManageUser(record.role) ? (
                 <Space>
                     <Tooltip title="Edit User">
                         <Button
@@ -324,6 +342,7 @@ const Users = () => {
                         </Tooltip>
                     </Popconfirm>
                 </Space>
+                ) : null
             ),
         },
     ];
@@ -460,7 +479,7 @@ const Users = () => {
                         label="Role"
                         rules={[{ required: true, message: 'Please select a role' }]}
                     >
-                        <Select placeholder="Select a role" options={ROLE_OPTIONS} />
+                        <Select placeholder="Select a role" options={availableRoleOptions} />
                     </Form.Item>
                     <Form.Item>
                         <Button type="primary" htmlType="submit" block>
@@ -487,7 +506,7 @@ const Users = () => {
                         label="Role"
                         rules={[{ required: true }]}
                     >
-                        <Select options={ROLE_OPTIONS} />
+                        <Select options={availableRoleOptions} />
                     </Form.Item>
                     <Form.Item
                         name="isActive"
