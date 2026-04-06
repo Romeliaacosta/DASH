@@ -9,13 +9,13 @@ export const roleConfig = {
     //   - System settings page (/settings route)
     //   - Audit log viewer (/audit-log route)
     superuser: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/audit-log'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/audit-log'],
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log'],
         dashboardWidgets: ['systemOverview', 'auditLog', 'stats', 'recentRequests', 'myTasks'],
     },
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/reconciliation'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/reconciliation'],
         // Management submenu items to render — empty array hides the whole submenu
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'reconciliation'],
         // Dashboard widget keys loaded by Dashboard.jsx (task 1.3)

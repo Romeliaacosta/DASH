@@ -13,6 +13,7 @@ import NewRequest from "./pages/NewRequest";
 import Login from './pages/Login';
 import Users from './pages/Users';
 import NewHireProgress from './pages/NewHireProgress';
+import Accounts from './pages/Accounts';
 import AuditLog from './pages/AuditLog';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
@@ -37,7 +38,7 @@ const MainLayout = () => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'}>
+            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'} style={isDark ? {} : { background: '#ffffff', borderRight: '1px solid #e5e7eb' }}>
                 <Logo collapsed={collapsed} isDark={isDark} />
                 <MenuList />
             </Sider>
@@ -56,6 +57,7 @@ const MainLayout = () => {
                         <Route path="/ai-chat" element={<AIChat />} />
                         <Route path="/reconciliation" element={<RoleRoute roles={getAllowedRoles('/reconciliation')}><Reconciliation /></RoleRoute>} />
                         {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
+                        <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Content>
