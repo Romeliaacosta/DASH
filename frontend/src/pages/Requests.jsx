@@ -3,7 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography, Alert } from "antd";
-import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
+import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -333,35 +333,35 @@ const Requests = () => {
       )}
       {activeFilter === 'open' && (
         <Alert
-          message="Open Requests"
+          message={<span style={{ color: "#22c55e", fontWeight: 600 }}>Open Requests</span>}
           description="Showing requests that are actively moving through the pipeline."
-          type="info"
           showIcon
+          icon={<InfoCircleOutlined style={{ color: "#22c55e" }} />}
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20, backgroundColor: "#dcfce7", borderColor: "#22c55e" }}
+          style={{ marginBottom: 20, backgroundColor: "rgba(34,197,94,0.12)", borderColor: "#22c55e" }}
         />
       )}
       {activeFilter === 'needsInfo' && (
         <Alert
-          message="Needs Info"
+          message={<span style={{ color: "#8b5cf6", fontWeight: 600 }}>Needs Info</span>}
           description="Showing requests waiting on additional information from the requester."
-          type="info"
           showIcon
+          icon={<InfoCircleOutlined style={{ color: "#8b5cf6" }} />}
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20, backgroundColor: "#ede9fe", borderColor: "#8b5cf6" }}
+          style={{ marginBottom: 20, backgroundColor: "rgba(139,92,246,0.12)", borderColor: "#8b5cf6" }}
         />
       )}
       {activeFilter === 'closed' && (
         <Alert
-          message="Closed Requests"
+          message={<span style={{ color: "#3b82f6", fontWeight: 600 }}>Closed Requests</span>}
           description="Showing requests that have been completed, approved, or rejected."
-          type="info"
           showIcon
+          icon={<InfoCircleOutlined style={{ color: "#3b82f6" }} />}
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20, backgroundColor: "#fee2e2", borderColor: "#ef4444" }}
+          style={{ marginBottom: 20, backgroundColor: "rgba(59,130,246,0.12)", borderColor: "#3b82f6" }}
         />
       )}
 
