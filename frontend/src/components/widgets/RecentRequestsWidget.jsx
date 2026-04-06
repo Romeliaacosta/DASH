@@ -69,11 +69,11 @@ export default function RecentRequestsWidget() {
 
         const snapshots = await Promise.all(
           COLLECTIONS.map((colName) => {
-            if (isLimitedRole && user?.displayName) {
+            if (isLimitedRole && user?.uid) {
               return getDocs(
                 query(
                   collection(db, colName),
-                  where("requester", "==", user.displayName)
+                  where("requester", "==", user.uid)
                 )
               );
             }
@@ -106,7 +106,7 @@ export default function RecentRequestsWidget() {
     };
 
     fetchRequests();
-  }, [role, user?.displayName]);
+  }, [role, user?.uid]);
 
   // Only show the 5 most recent — the full list is one click away on /requests
   const recent = requests.slice(0, 5);
