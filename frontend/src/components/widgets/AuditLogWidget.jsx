@@ -1,12 +1,12 @@
-// ActivityLogWidget — superuser-only dashboard card showing recent user
+// AuditLogWidget — superuser-only dashboard card showing recent user
 // management actions. Reads from the activity_log Firestore collection
 // written by the backend users.py endpoints.
 // Sprint 5 TODO: activity_log will also include request actions
-// Sprint 6 TODO: full Activity Logs page with filtering (Romelia/Chelsea)
 import { useEffect, useState } from "react";
-import { Card, List, Spin, Tag, Typography, Empty } from "antd";
-import { HistoryOutlined } from "@ant-design/icons";
+import { Button, Card, List, Spin, Tag, Typography, Empty } from "antd";
+import { HistoryOutlined, RightOutlined } from "@ant-design/icons";
 import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 import { db } from "../../config/firebaseConfig";
 
 const { Text } = Typography;
@@ -17,7 +17,8 @@ const ACTION_CONFIG = {
     user_disabled: { color: "volcano", label: "Disabled" },
 };
 
-export default function ActivityLogWidget() {
+export default function AuditLogWidget() {
+    const navigate = useNavigate();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -37,11 +38,11 @@ export default function ActivityLogWidget() {
                 });
                 setUserMap(map);
 
-                // fetch the 15 most recent activity log entries
+                // fetch the 10 most recent activity log entries for the dashboard preview
                 const q = query(
                     collection(db, "activity_log"),
                     orderBy("timestamp", "desc"),
-                    limit(15)
+                    limit(10)
                 );
                 const logsSnap = await getDocs(q);
                 const entries = logsSnap.docs.map((doc) => ({
@@ -50,7 +51,7 @@ export default function ActivityLogWidget() {
                 }));
                 setLogs(entries);
             } catch (err) {
-                console.error("ActivityLogWidget fetch error:", err);
+                console.error("AuditLogWidget fetch error:", err);
                 setLogs([]);
             } finally {
                 setLoading(false);
@@ -77,6 +78,11 @@ export default function ActivityLogWidget() {
                     <HistoryOutlined style={{ marginRight: 8 }} />
                     Audit Log
                 </span>
+            }
+            extra={
+                <Button type="link" size="small" icon={<RightOutlined />} onClick={() => navigate("/audit-log")}>
+                    View All
+                </Button>
             }
         >
             {loading ? (

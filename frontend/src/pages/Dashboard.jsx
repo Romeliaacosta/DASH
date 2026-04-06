@@ -10,7 +10,7 @@ import MyTasksWidget from "../components/widgets/MyTasksWidget";
 import AccountBalanceWidget from "../components/widgets/AccountBalanceWidget";
 import OnboardingChecklistWidget from "../components/widgets/OnboardingChecklistWidget";
 import SystemOverviewWidget from "../components/widgets/SystemOverviewWidget";
-import ActivityLogWidget from "../components/widgets/ActivityLogWidget";
+import AuditLogWidget from "../components/widgets/AuditLogWidget";
 
 const { Title, Text } = Typography;
 
@@ -34,7 +34,7 @@ function getDateLabel() {
 // Each widget is self-contained and handles its own data fetching.
 const WIDGET_MAP = {
   systemOverview:     { Component: SystemOverviewWidget,     span: 24 },
-  activityLog:        { Component: ActivityLogWidget,        span: 24 },
+  auditLog:           { Component: AuditLogWidget,            span: 24 },
   stats:              { Component: StatsWidget,              span: 24 },
   recentRequests:     { Component: RecentRequestsWidget,     span: 24 },
   myTasks:            { Component: MyTasksWidget,            span: 24 },
