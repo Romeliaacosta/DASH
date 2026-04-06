@@ -331,6 +331,39 @@ const Requests = () => {
               style={{ marginBottom: 20 }}
           />
       )}
+      {activeFilter === 'open' && (
+        <Alert
+          message="Open Requests"
+          description="Showing requests that are actively moving through the pipeline."
+          type="info"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
+      {activeFilter === 'needsInfo' && (
+        <Alert
+          message="Needs Info"
+          description="Showing requests waiting on additional information from the requester."
+          type="warning"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
+      {activeFilter === 'closed' && (
+        <Alert
+          message="Closed Requests"
+          description="Showing requests that have been completed, approved, or rejected."
+          type="success"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
 
       <Table
         columns={columns}
