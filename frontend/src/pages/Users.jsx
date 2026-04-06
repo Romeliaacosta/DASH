@@ -164,11 +164,23 @@ const Users = () => {
 
     const handleEditUser = async (values) => {
         try {
+            // only send fields that actually changed so the audit log is accurate
+            const changes = {};
+            if (values.role !== editingUser.role) changes.role = values.role;
+            if (values.isActive !== editingUser.isActive) changes.isActive = values.isActive;
+
+            if (Object.keys(changes).length === 0) {
+                setIsEditModalOpen(false);
+                setEditingUser(null);
+                editForm.resetFields();
+                return;
+            }
+
             const headers = await getAuthHeaders();
             const res = await fetch(`/api/users/${editingUser.id}`, {
                 method: 'PATCH',
                 headers,
-                body: JSON.stringify({ role: values.role, isActive: values.isActive }),
+                body: JSON.stringify(changes),
             });
             if (!res.ok) {
                 const err = await res.json();
