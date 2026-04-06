@@ -31,7 +31,7 @@ const lightTokens = {
         colorBgContainer: '#ffffff',
         colorBgLayout: '#f8fafc',
         colorBgElevated: '#ffffff',
-        colorFillAlter: '#f1f5f9',
+        colorFillAlter: '#edf0f5',
         colorBorder: '#e5e7eb',
         colorBorderSecondary: '#e5e7eb',
         colorText: '#1e293b',
@@ -39,6 +39,13 @@ const lightTokens = {
         colorTextTertiary: '#94a3b8',
         fontFamily: "'DM Sans', sans-serif",
         borderRadius: 8,
+    },
+    components: {
+        Table: {
+            headerBorderRadius: 0,
+            headerSplitColor: '#e5e7eb',
+            borderColor: '#e5e7eb',
+        },
     },
 };
 
