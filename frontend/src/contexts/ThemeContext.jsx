@@ -29,10 +29,10 @@ const lightTokens = {
     token: {
         colorPrimary: '#3b82f6',
         colorBgContainer: '#ffffff',
-        colorBgLayout: '#f1f5f9',
+        colorBgLayout: '#e2e8f0',
         colorBgElevated: '#ffffff',
-        colorBorder: '#e2e8f0',
-        colorBorderSecondary: '#e2e8f0',
+        colorBorder: '#cbd5e1',
+        colorBorderSecondary: '#cbd5e1',
         colorText: '#1e293b',
         colorTextSecondary: '#475569',
         colorTextTertiary: '#94a3b8',
