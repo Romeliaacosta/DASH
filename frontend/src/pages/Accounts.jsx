@@ -1,5 +1,5 @@
 import { useState,useEffect, } from "react";
-import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, Card, Grid } from "antd";
+import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, Card, Grid, Switch } from "antd";
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { auth, db } from "../config/firebaseConfig.js";
 import { getDocs, collection } from "firebase/firestore";
@@ -134,7 +134,7 @@ export default function Accounts(){
         try {
             const currentUser = auth.currentUser;
             const idToken = await currentUser.getIdToken();
-            const res = await fetch(`${API_BASE}/accounts/${record.id}/`, {
+            const res = await fetch(`${API_BASE}/accounts/${record.id}`, {
                 method: "DELETE",
                 headers: { Authorization: `Bearer ${idToken}` },
             });
@@ -145,6 +145,14 @@ export default function Accounts(){
             console.error("Delete error:", err);
             message.error("Could not delete account. Try again.");
         }
+    };
+
+// Auto-compute status from balance — Inactive is kept as manual override only
+    const computeStatus = (balance, currentStatus) => {
+        if (currentStatus === "inactive") return "inactive";
+        if (balance <= 0) return "depleted";
+        if (balance <= 500) return "low";
+        return "active";
     };
 
 // ---Open modal for create or edit---
@@ -161,12 +169,12 @@ export default function Accounts(){
             ownerID: record.ownerID,
             initialAmount: record.initialAmount,
             amountSpent: record.amountSpent,
-            status: record.status,
+            isInactive: record.status === "inactive",
         });
         setModalOpen(true);
     };
 
-    // ---CREATE or PATCH Sumbmit---
+    // ---CREATE or PATCH Submit---
     const handleSubmit = async () => {
         try{
             const values = await form.validateFields();
@@ -174,8 +182,9 @@ export default function Accounts(){
             const idToken = await currentUser.getIdToken();
 
             const currentBalance = (values.initialAmount ?? 0) - (values.amountSpent ?? 0);
-            const payload = { ...values, currentBalance };
-
+            const status = computeStatus(currentBalance, values.isInactive ? "inactive" : null);
+            const payload = { ...values, currentBalance, status };
+           
             if (editingAccount){
                 //PATCH
                 const res = await fetch(`${API_BASE}/accounts/${editingAccount.id}`, {
@@ -492,19 +501,11 @@ export default function Accounts(){
                     </Form.Item>
 
                     <Form.Item
-                        name="status"
-                        label="Status"
-                        rules={[{ required: true, message: "Status required"}]}
+                        name="isInactive"
+                        label="Freeze Account (Inactive)"
+                        valuePropName="checked"
                     >
-                        <Select 
-                            placeholder="Select status"
-                            options={[
-                                { value: "active", label: "Active"},
-                                { value: "inactive", label:"Inactive"},
-                                { value: "low", label:"Low"},
-                                { value: "depleted", label:"Depleted"}
-                            ]}
-                        />
+                        <Switch />
                     </Form.Item>
                 </Form>
             </Modal>

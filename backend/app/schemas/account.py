@@ -21,3 +21,4 @@ class AccountUpdate(BaseModel):
     currentBalance: Optional[float] = None
     amountSpent: Optional[float] = None
     status: Optional[str] = None
+    

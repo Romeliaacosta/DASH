@@ -71,3 +71,4 @@ async def delete_account(account_id: str, user=Depends(verify_token)):
         return {"message": f"Account {account_id} deleted successfully"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Delete failed: {str(e)}")
+    
