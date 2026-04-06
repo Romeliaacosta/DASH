@@ -37,9 +37,9 @@ async def create_account(account: AccountCreate, user=Depends(verify_token)):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error creating account: {str(e)}")
 
-# --- PUT Endpoint (Update account) ---
+# --- PATCH Endpoint (Update account) ---
 
-@router.put("/{account_id}")
+@router.patch("/{account_id}")
 async def update_account(account_id: str, update_data: AccountUpdate, user=Depends(verify_token)):
     try:
         account_ref = db.collection("accounts").document(account_id)
@@ -71,3 +71,4 @@ async def delete_account(account_id: str, user=Depends(verify_token)):
         return {"message": f"Account {account_id} deleted successfully"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Delete failed: {str(e)}")
+    
