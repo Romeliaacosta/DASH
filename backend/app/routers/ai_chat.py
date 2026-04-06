@@ -28,6 +28,11 @@ SYSTEM_PROMPT = f"""
     The following are the available form types and their required fields:
     {json.dumps(FORM_CONFIGS, indent=2)}
 
+    IMPORTANT: The conversation history contains previously extracted fields. 
+    When the user provides new information, merge it with what you already extracted — 
+    do NOT discard or change fields that were already correctly identified unless the 
+    user explicitly corrects them. Only update fields that the user is directly addressing.
+
     Always respond with valid JSON in this format:
     {{
         "reply_to_user": "Your conversational reply here",
@@ -115,10 +120,14 @@ async def chat(body: ChatRequest):
             data = json.loads(raw)
         except json.JSONDecodeError:
             logger.warning("JSON parse error. Raw response was: %s", raw)
-            raise HTTPException(
-                status_code=500,
-                detail="AI returned an unexpected JSON format."
-            )
+            #wrap the raw response in a JSON object to get valid response
+            data = {
+                "reply_to_user": raw,
+                "request_type": None,
+                "extracted_fields": {},
+                "missing_fields": [],
+            }
+
  
         return data
 
