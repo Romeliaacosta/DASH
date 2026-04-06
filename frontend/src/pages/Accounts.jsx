@@ -221,7 +221,7 @@ export default function Accounts(){
 
     const AccountCard = ({ account }) => {
         const balance = (account.initialAmount ?? 0) - (account.amountSpent ?? 0);
-        const balanceColor = balance < 0 ? "volcano" : balance < 500 ? "orange" : token.colorText;
+        const balanceColor = balance < 0 ? token.colorError : balance < 500 ? token.colorWarning : token.colorText;
         return (
             <Card size="small" styles={{ body: {padding: 16} }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center"}}>
