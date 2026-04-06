@@ -47,7 +47,7 @@ const lightTokens = {
             borderColor: '#e2e8f0',
         },
         Card: {
-            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
         },
     },
 };
