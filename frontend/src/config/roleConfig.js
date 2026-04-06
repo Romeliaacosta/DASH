@@ -6,10 +6,8 @@
 
 export const roleConfig = {
     // TODO (Sprint 5-6): Add superuser-only features:
-    //   - Admin management UI (create/edit/delete admin accounts)
     //   - System settings page (/settings route)
     //   - Audit log viewer (/audit-log route)
-    //   - Deployment controls
     superuser: {
         allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress'],
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress'],
