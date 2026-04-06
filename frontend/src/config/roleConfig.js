@@ -9,7 +9,7 @@ export const roleConfig = {
     //   - System settings page (/settings route)
     //   - Audit log viewer (/audit-log route)
     superuser: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/audit-log'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/audit-log'],
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log'],
         dashboardWidgets: ['systemOverview', 'auditLog', 'stats', 'recentRequests', 'myTasks'],
     },
