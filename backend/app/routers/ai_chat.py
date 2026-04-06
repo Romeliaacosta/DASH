@@ -19,8 +19,8 @@ if not GEMINI_API_KEY:
     raise RuntimeError("GEMINI_API_KEY environment variable is not set. See backend/.env.example")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-SYSTEM_PROMPT = f"""
-    You are an administrative request assistant for a University's CS department.
+BASE_PROMPT = f"""
+    You are an administrative request assistant called DOT for a University's CS department.
     Your job is to extract structured data from the user's messages and optionally uploaded documents,
     identify which request type matches the user's request and uploaded documents,
     and ask for any missing required information.
@@ -28,7 +28,15 @@ SYSTEM_PROMPT = f"""
     The following are the available form types and their required fields:
     {json.dumps(FORM_CONFIGS, indent=2)}
 
-    IMPORTANT: The conversation history contains previously extracted fields. 
+    IMPORTANT — FUNDING SOURCE:
+    The user's available funding accounts will be listed below. For the funding_source field,
+    you must ask the user to pick from their available accounts by name.
+    If the list is empty or only contains N/A, set funding_source to "N/A" automatically
+    and inform the user they have no funding accounts set up — they can still proceed.
+    Never ask the user to type a grant number — they must pick from the list.
+
+    IMPORTANT — FIELD MERGING: 
+    The conversation history contains previously extracted fields. 
     When the user provides new information, merge it with what you already extracted — 
     do NOT discard or change fields that were already correctly identified unless the 
     user explicitly corrects them. Only update fields that the user is directly addressing.
@@ -56,12 +64,24 @@ class Document(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     document: Optional[Document] = None #for uploading documents later    
+    user_accounts: list[str] = []
 
 #endpoint
 @router.post("/api/ai-chat")
 async def chat(body: ChatRequest):
     #prepare the messages list for gemini API
     try: 
+
+        #add user accounts to system prompt
+        if body.user_accounts:
+            accounts_str = ', '.join(body.user_accounts)
+            accounts_note = f"\n    The user's available funding accounts are: {accounts_str}"
+        else:
+            accounts_note = "\n    The user has no funding accounts (list is empty). Set funding_source to 'N/A' and let them know."
+ 
+        system_prompt = BASE_PROMPT + accounts_note
+
+
         history = []
         messages= body.messages
         for i, msg in enumerate(messages):
@@ -94,7 +114,7 @@ async def chat(body: ChatRequest):
 
         chat_session = client.chats.create(
             model="gemini-2.5-flash",
-            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+            config=types.GenerateContentConfig(system_instruction=system_prompt),
             history=past,
         )
 

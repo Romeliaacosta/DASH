@@ -1,9 +1,9 @@
-import { useState, useRef} from 'react';
+import { useState, useRef, useEffect} from 'react';
 import { Bubble, Sender} from '@ant-design/x';
 import { Tag, Typography, Avatar, theme, message} from 'antd';
-import { FormOutlined, PaperClipOutlined,UploadOutlined, CloseOutlined, RobotOutlined,
-} from '@ant-design/icons';
-
+import { FormOutlined, PaperClipOutlined, RobotOutlined} from '@ant-design/icons';
+import {db, auth} from '../config/firebaseConfig';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
 import { uploadSupportingDoc } from '../utils/UploadDoc';
@@ -13,6 +13,7 @@ const {useToken} = theme;
 
 const ALLOWED_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
 const ALLOWED_EXTENSIONS = '.pdf,.png,.jpg,.jpeg';
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB, change first number for num of MB
 
 const AIChat = () => {
     const { token } = useToken();
@@ -30,6 +31,27 @@ const AIChat = () => {
     //storage ref for files uploaded
     const [uploadedRefs, setUploadedRefs] = useState([]);
 
+    //user accounts
+    const [userAccounts, setUserAccounts] = useState([]);
+
+    useEffect(() => {
+        const fetchAccounts = async () => {
+            try {
+                const uid = auth.currentUser?.uid;
+                if (!uid) return;
+                const q = query(
+                    collection(db, 'accounts'),
+                    where('ownerID', '==', uid)
+                );
+                const snapshot = await getDocs(q);
+                setUserAccounts(snapshot.docs.map(d => d.data().accountName));
+            } catch (err) {
+                console.error('Failed to fetch accounts for AI chat:', err);
+            }
+        };
+        fetchAccounts();
+    }, []);
+
     //get user initials for bubble avatar
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
     const lastName  = userProfile?.lastName  || user?.displayName?.split(' ').slice(1).join(' ') || '';
@@ -37,7 +59,7 @@ const AIChat = () => {
         ? `${firstName[0]}${lastName[0]}`.toUpperCase()
         : (user?.email?.[0] || 'U').toUpperCase();
 
-    const helloMessage = `Hi${firstName ? ` ${firstName}` : ''}! I'm your Request Assistant. ` +
+    const helloMessage = `Hi${firstName ? ` ${firstName}` : ''}! I'm DOT, your Request Assistant. ` +
     `Describe what you need — like a travel authorization, reimbursement, or purchase order — ` +
     `or attach a receipt, invoice, or itinerary and I'll start filling out the right form for you.`;
 
@@ -51,6 +73,12 @@ const AIChat = () => {
  
         if (!ALLOWED_TYPES.includes(file.type)) {
             message.error('Only PDF, PNG, and JPG files are allowed.');
+            return;
+        }
+
+        //check for files over 10MB
+        if (file.size > MAX_FILE_SIZE) {
+            message.error('File must be under 10MB.');
             return;
         }
  
@@ -69,7 +97,6 @@ const AIChat = () => {
     };
  
     const removePendingFile = () => {
-        //not deleted from storage yet, may be passed to NewRequest if type identified
         setPendingFile(null);
         if (inputValue === 'Please analyze this document.') {
             setInputValue('');
@@ -108,6 +135,7 @@ const AIChat = () => {
 
             const body = {
                 messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
+                user_accounts: userAccounts, //pass user accountd to Gemini
             };
 
             //attach a doc if one was selected
@@ -129,11 +157,19 @@ const AIChat = () => {
             const data = await res.json();
 
             if (data.request_type) {
-                setFormData({
+                setFormData(prev => ({
                     request_type:     data.request_type,
-                    extracted_fields: data.extracted_fields ?? {},
+                    //prevents overwriting existing info with empty values
+                    extracted_fields: {
+                        ...(prev?.extracted_fields ?? {}),  //start with all prev info
+                        ...Object.fromEntries(              //overwrite with new non-empty values if gemini returns any
+                            Object.entries(data.extracted_fields ?? {}).filter( 
+                                ([_, v]) => v !== '' && v !== null && v !== undefined
+                            )
+                        ),
+                    },
                     missing_fields:   data.missing_fields   ?? [],
-                });
+                }));
             }
 
             setMessages(prev => [...prev, {

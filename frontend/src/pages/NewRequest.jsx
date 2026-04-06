@@ -38,6 +38,10 @@ const NewRequest = () => {
         setPreloadedDocs(location.state?.preloadedDocs ?? []);
     }, [location.state]);
 
+    const handleRemovePreloaded = (index) => {
+        setPreloadedDocs(prev => prev.filter((_, i) => i !== index));
+    };
+
     const handleFormTypeChange = (formTypeId) => {
         const formConfig = FORM_CONFIGS[formTypeId];
         setSelectedFormType(formConfig);
@@ -45,6 +49,7 @@ const NewRequest = () => {
     };
 
     const handleSubmit = async (values) => {
+        console.log('form values:', values); 
         setLoading(true);
         try {
 
@@ -165,6 +170,7 @@ const NewRequest = () => {
                             loading={loading}
                             initialValues={extractedFields}
                             preloadedDocs={preloadedDocs}
+                            onRemovePreloaded={handleRemovePreloaded}
                             />
                         </div>
                     </>

@@ -6,13 +6,18 @@ import { useEffect, useState, useRef } from 'react';
 import { Form, Input, Select, DatePicker, Radio, Button, InputNumber, Space, Tag, Typography, message} from 'antd';
 import { UploadOutlined, PaperClipOutlined, CloseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db, auth } from '../config/firebaseConfig';
+
 const {TextArea} = Input;
 const { Text }     = Typography;
-
 const ALLOWED_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+
 //File upload field component
 //uses ref tp keep the selected files
-const FileUploadField = ({ field, fileRef, preloadedDocs = [] }) => {
+const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded}) => {
     //preloadedDocs: [{ name, url, path }] from AI chat
     const [selectedFiles, setSelectedFiles]   = useState([]);
     const [preloaded,     setPreloaded]       = useState(preloadedDocs);
@@ -30,6 +35,15 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [] }) => {
             e.target.value = '';
             return;
         }
+
+        //check for files over 10MB
+        const tooBig = incoming.filter(f => f.size > MAX_FILE_SIZE);
+        if (tooBig.length > 0) {
+            message.error('Files must be under 10MB each');
+            e.target.value = '';
+            return;
+        }
+
         setSelectedFiles(prev =>
             field.multiple ? [...prev, ...incoming] : incoming
         );
@@ -43,8 +57,7 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [] }) => {
  
     const removePreloaded = (index) => {
         setPreloaded(prev => prev.filter((_, i) => i !== index));
-        //clear from parent ref so it isn't re-submitted
-        //preloaded docs are already in Firebase. Refs move by router state.
+        onRemovePreloaded?.(index);
     };
  
     const inputId = `file-input-${field.name}`;
@@ -113,10 +126,12 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [] }) => {
     );
 };
 
-const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= []}) => {
+const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= [], onRemovePreloaded}) => {
     const [form] = Form.useForm();
+    const [accounts, setAccounts] = useState([]);
+    const [fetchingAccounts, setFetchingAccounts] = useState(true);
 
-    //map of field.name to fileref holding sleected File list 
+    //map of field.name to fileref holding selected File list 
     const fileRefs = useRef({});
     formConfig.fields
         .filter(f => f.type === 'file-upload')
@@ -149,6 +164,28 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         }
     }, [initialValues]);
 
+    useEffect(() => {
+        const fetchAccounts = async () => {
+            try {
+                const uid = auth.currentUser?.uid;
+                if (!uid) return;
+                const q = query(collection(db, 'accounts'), where('ownerID', '==', uid));
+                const snapshot = await getDocs(q);
+                setAccounts(snapshot.docs.map(doc => ({
+                    id:      doc.id,
+                    name:    doc.data().accountName,
+                    balance: doc.data().currentBalance,
+                })));
+            } catch (err) {
+                console.error('Failed to fetch accounts:', err);
+                message.error('Could not load accounts.');
+            } finally {
+                setFetchingAccounts(false);
+            }
+        };
+        fetchAccounts();
+    }, []);
+
     const renderField = (field) => {
         switch (field.type) {
             case 'text':
@@ -179,6 +216,26 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         </Select.Option>))}
                 </Select>
                 );
+            case 'account-select':
+                const accountOptions = [
+                    ...accounts.map(a => ({
+                        value: a.name,
+                        label: a.balance !== undefined
+                            ? `${a.name} — Balance: $${a.balance.toLocaleString()}`
+                            : a.name,
+                    })),
+                    { value: 'N/A', label: 'N/A — No funding account available' },
+                ];
+                return (
+                    <Select
+                        placeholder="Select a funding account"
+                        loading={fetchingAccounts}
+                        showSearch
+                        optionFilterProp="label"
+                        options={accountOptions}
+                        style={{ width: '100%' }}
+                    />
+                );
             case 'file-upload':
                 //make sure a ref slot exists 
                 if (!fileRefs.current[field.name]) {
@@ -188,7 +245,9 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                     <FileUploadField
                         field={field}
                         fileRef={fileRefs.current[field.name]}
-                        preloadedDocs={preloadedDocs}
+                        //only pass preloaded docs
+                        preloadedDocs={field.name === 'supporting_documents' ? preloadedDocs : []}
+                        onRemovePreloaded={onRemovePreloaded}
                     />
                 );
             default:
@@ -205,16 +264,12 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             }
         });
 
-        //attacch raw file objects to each file-upload field
+        //attach raw file objects to each file-upload field
         formConfig.fields
             .filter(f => f.type === 'file-upload')
             .forEach(f => {
                 formattedValues[f.name] = fileRefs.current[f.name]?.current ?? [];
             });
-
-
-
-
 
         onSubmit(formattedValues);
     };
@@ -225,6 +280,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
+        onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         >
@@ -233,6 +289,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                 key={field.name}
                 label={field.label} 
                 name={field.type === 'file-upload' ? undefined : field.name} 
+                extra={field.type === 'account-select' && field.hint ? field.hint : undefined}
                 rules={ field.type === 'file-upload' ? []
                     : [{ required: field.required, message: `Please enter ${field.label}` }]}
                 >

@@ -30,9 +30,9 @@ export const FORM_CONFIGS = {
                 {
                     name: 'funding_source',
                     label: 'Funding Source',
-                    type: 'text',
+                    type: 'account-select',
                     required: true,
-                    placeholder: 'e.g. Grant #1234',
+                    hint: 'No accounts found? Contact your administrator or select N/A.',
                 },
                 {
                     name: 'flight_selection',
@@ -92,9 +92,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source (if different from Travel Authorization)',
-                type: 'text',
+                type: 'account-select',
                 required: false,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'supporting_documents',
@@ -121,9 +121,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -216,9 +216,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -266,9 +266,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -314,9 +314,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -372,9 +372,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
