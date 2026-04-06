@@ -84,6 +84,10 @@ const MenuList = () => {
         if (managementItems.includes('reconciliation')) {
             mgtChildren.push({ key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> });
         }
+        if (managementItems.includes('audit log')) {
+            mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
+        }
+
         if (mgtChildren.length > 0) {
             items.push({
                 key: 'management',

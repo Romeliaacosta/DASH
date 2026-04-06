@@ -4,13 +4,21 @@
 import { useState, useEffect } from 'react';
 import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip, List, Card, Grid } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, getIdToken } from 'firebase/auth';
 import { auth } from '../config/firebaseConfig';
+import { useAuth } from '../contexts/AuthContext';
+
+// get the current user's Bearer token for backend requests that need actor tracking
+const getAuthHeaders = async () => {
+    const token = await getIdToken(auth.currentUser);
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+};
 
 const { Title, Text } = Typography;
 
 // Keep these in sync with the backend UserCreate/UserUpdate schemas
 const ROLE_OPTIONS = [
+    { label: 'Super User', value: 'superuser' },
     { label: 'Administrator', value: 'admin' },
     { label: 'Front Desk', value: 'front_desk' },
     { label: 'Faculty', value: 'faculty' },
@@ -26,6 +34,7 @@ const PREFIX_OPTIONS = [
 ];
 
 const roleColors = {
+    superuser: 'magenta',
     admin: 'blue',
     front_desk: 'cyan',
     faculty: 'purple',
@@ -33,6 +42,7 @@ const roleColors = {
 };
 
 const roleLabelMap = {
+    superuser: 'Super User',
     admin: 'Administrator',
     front_desk: 'Front Desk',
     faculty: 'Faculty',
@@ -65,10 +75,20 @@ const getSearchFilterProps = (dataIndex) => ({
         record[dataIndex] ? record[dataIndex].toLowerCase().includes(value.toLowerCase()) : false,
 });
 
+// Elevated roles that only a superuser can assign or modify
+const ELEVATED_ROLES = ['superuser', 'admin'];
+
 const Users = () => {
     const { token } = theme.useToken();
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.md;
+    const { role: currentUserRole } = useAuth();
+    const isSuperuser = currentUserRole === 'superuser';
+
+    // admins can only assign non-elevated roles; superusers can assign any role
+    const availableRoleOptions = isSuperuser
+        ? ROLE_OPTIONS
+        : ROLE_OPTIONS.filter((opt) => !ELEVATED_ROLES.includes(opt.value));
 
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -116,9 +136,10 @@ const Users = () => {
 
     const handleCreateUser = async (values) => {
         try {
+            const headers = await getAuthHeaders();
             const res = await fetch('/api/users/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({
                     prefix: values.prefix || null,
                     firstName: values.firstName.trim(),
@@ -143,10 +164,23 @@ const Users = () => {
 
     const handleEditUser = async (values) => {
         try {
+            // only send fields that actually changed so the audit log is accurate
+            const changes = {};
+            if (values.role !== editingUser.role) changes.role = values.role;
+            if (values.isActive !== editingUser.isActive) changes.isActive = values.isActive;
+
+            if (Object.keys(changes).length === 0) {
+                setIsEditModalOpen(false);
+                setEditingUser(null);
+                editForm.resetFields();
+                return;
+            }
+
+            const headers = await getAuthHeaders();
             const res = await fetch(`/api/users/${editingUser.id}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ role: values.role, isActive: values.isActive }),
+                headers,
+                body: JSON.stringify(changes),
             });
             if (!res.ok) {
                 const err = await res.json();
@@ -171,7 +205,8 @@ const Users = () => {
     // Soft-delete — backend disables the Firebase Auth account and sets isActive to false
     const handleDeleteUser = async (id) => {
         try {
-            const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+            const headers = await getAuthHeaders();
+            const res = await fetch(`/api/users/${id}`, { method: 'DELETE', headers });
             if (!res.ok) {
                 const err = await res.json();
                 throw new Error(err.detail || 'Failed to disable user');
@@ -194,6 +229,10 @@ const Users = () => {
         }
     };
 
+    // only superusers can modify users with elevated roles (admin/superuser)
+    const canManageUser = (targetRole) =>
+        isSuperuser || !ELEVATED_ROLES.includes(targetRole);
+
     // Card layout for a single user — shown on mobile instead of a table row
     const UserCard = ({ user }) => (
         <Card size="small" styles={{ body: { padding: 16 } }}>
@@ -209,32 +248,34 @@ const Users = () => {
             <Tag color={user.isActive ? 'green' : 'volcano'} style={{ marginTop: 8 }}>
                 {user.isActive ? 'ACTIVE' : 'INACTIVE'}
             </Tag>
-            <Space style={{ marginTop: 12 }}>
-                <Tooltip title="Edit User">
-                    <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(user)} />
-                </Tooltip>
-                <Popconfirm
-                    title="Send password reset email?"
-                    description={`A reset link will be sent to ${user.email}`}
-                    onConfirm={() => handleResetPassword(user.email)}
-                    okText="Send"
-                >
-                    <Tooltip title="Reset Password">
-                        <Button type="text" icon={<LockOutlined />} />
+            {canManageUser(user.role) && (
+                <Space style={{ marginTop: 12 }}>
+                    <Tooltip title="Edit User">
+                        <Button type="text" icon={<EditOutlined />} onClick={() => openEditModal(user)} />
                     </Tooltip>
-                </Popconfirm>
-                <Popconfirm
-                    title="Disable this user?"
-                    description="The user account will be deactivated."
-                    onConfirm={() => handleDeleteUser(user.id)}
-                    okText="Disable"
-                    okButtonProps={{ danger: true }}
-                >
-                    <Tooltip title="Delete User">
-                        <Button type="text" danger icon={<DeleteOutlined />} />
-                    </Tooltip>
-                </Popconfirm>
-            </Space>
+                    <Popconfirm
+                        title="Send password reset email?"
+                        description={`A reset link will be sent to ${user.email}`}
+                        onConfirm={() => handleResetPassword(user.email)}
+                        okText="Send"
+                    >
+                        <Tooltip title="Reset Password">
+                            <Button type="text" icon={<LockOutlined />} />
+                        </Tooltip>
+                    </Popconfirm>
+                    <Popconfirm
+                        title="Disable this user?"
+                        description="The user account will be deactivated."
+                        onConfirm={() => handleDeleteUser(user.id)}
+                        okText="Disable"
+                        okButtonProps={{ danger: true }}
+                    >
+                        <Tooltip title="Delete User">
+                            <Button type="text" danger icon={<DeleteOutlined />} />
+                        </Tooltip>
+                    </Popconfirm>
+                </Space>
+            )}
         </Card>
     );
 
@@ -291,6 +332,7 @@ const Users = () => {
             title: 'Actions',
             key: 'actions',
             render: (_, record) => (
+                canManageUser(record.role) ? (
                 <Space>
                     <Tooltip title="Edit User">
                         <Button
@@ -321,6 +363,7 @@ const Users = () => {
                         </Tooltip>
                     </Popconfirm>
                 </Space>
+                ) : null
             ),
         },
     ];
@@ -457,7 +500,7 @@ const Users = () => {
                         label="Role"
                         rules={[{ required: true, message: 'Please select a role' }]}
                     >
-                        <Select placeholder="Select a role" options={ROLE_OPTIONS} />
+                        <Select placeholder="Select a role" options={availableRoleOptions} />
                     </Form.Item>
                     <Form.Item>
                         <Button type="primary" htmlType="submit" block>
@@ -484,7 +527,7 @@ const Users = () => {
                         label="Role"
                         rules={[{ required: true }]}
                     >
-                        <Select options={ROLE_OPTIONS} />
+                        <Select options={availableRoleOptions} />
                     </Form.Item>
                     <Form.Item
                         name="isActive"

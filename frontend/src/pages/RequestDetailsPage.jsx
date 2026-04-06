@@ -199,7 +199,7 @@ const RequestDetailsPage = () => {
                         {/* edit/save buttons should only be visible if 
                             1. you are admin
                             2. you are front desk & are labeled as assignee */}
-                        {(role === 'admin' || (role === 'front_desk' && request.assignee === user.uid)) && (
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid)) && (
                             isEditing ? (
                                 <>
                                     <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
@@ -278,7 +278,7 @@ const RequestDetailsPage = () => {
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
                             {/* admin only buttons */}
-                            { role === 'admin' && (
+                            { (role === 'superuser' || role === 'admin') && (
                                 <>
                                     <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
                                         Approve
@@ -289,7 +289,7 @@ const RequestDetailsPage = () => {
                                 </>
                             )}
                             {/* only admin & front desk */}
-                            { (role === 'admin' || role === 'front_desk') && (
+                            { (role === 'superuser' || role === 'admin' || role === 'front_desk') && (
                                 <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
                                     Request More Info
                                 </Button>

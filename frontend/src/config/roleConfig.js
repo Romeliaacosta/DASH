@@ -2,9 +2,17 @@
 // Drives route guards (RoleRoute in App.jsx), sidebar visibility (MenuList.jsx),
 // and dashboard widget loading (Dashboard.jsx — task 1.3).
 //
-// Roles: admin, front_desk, faculty, new_hire
+// Roles: superuser, admin, front_desk, faculty, new_hire
 
 export const roleConfig = {
+    // TODO (Sprint 5-6): Add superuser-only features:
+    //   - System settings page (/settings route)
+    //   - Audit log viewer (/audit-log route)
+    superuser: {
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/audit-log'],
+        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log'],
+        dashboardWidgets: ['systemOverview', 'auditLog', 'stats', 'recentRequests', 'myTasks'],
+    },
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
         allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/newhireprogress', '/reconciliation'],
@@ -39,5 +47,9 @@ export const canAccess = (role, route) =>
 // Used by RoleRoute so route definitions stay in sync with roleConfig.
 export const getAllowedRoles = (route) =>
     Object.entries(roleConfig)
-        .filter(([, config]) => config.allowedRoutes.includes(route))
+        .filter(([, config]) => 
+            //this checks if the route starts with an allowed path
+            //e.g. '/requests/detail/123' matches '/requests'
+            config.allowedRoutes.some(allowed => route.startsWith(allowed))
+        )
         .map(([role]) => role);
