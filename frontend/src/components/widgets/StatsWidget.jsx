@@ -146,7 +146,7 @@ export default function StatsWidget() {
     return [
       { label: "Open", value: open, color: "#22c55e", hoverBg: "#16a34a", filterKey: "open", icon: <ClockCircleOutlined /> },
       { label: "Needs Info", value: needsInfo, color: "#8b5cf6", hoverBg: "#7c3aed", filterKey: "needsInfo", icon: <ExclamationCircleOutlined /> },
-      { label: "Closed", value: closed, color: "#ef4444", hoverBg: "#dc2626", filterKey: "closed", icon: <CheckCircleOutlined /> },
+      { label: "Closed", value: closed, color: "#3b82f6", hoverBg: "#2563eb", filterKey: "closed", icon: <CheckCircleOutlined /> },
     ];
   }, [requests]);
 
