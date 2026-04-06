@@ -314,7 +314,7 @@ export default function Accounts(){
             (a.initialAmount - a.amountSpent) - (b.initialAmount - b.amountSpent),
         render: (_, record) => {
             const balance = (record.initialAmount ?? 0) - (record.amountSpent ?? 0);
-            const color = balance < 0 ? "volcano" : balance < 500 ? "orange" : token.colorText;
+            const color = balance < 0 ? token.colorError : balance < 500 ? token.colorWarning : token.colorText;
             return (
                 <Text style={{ color }}>
                     ${Number(balance).toLocaleString("en-US", { minimumFractionDigits: 2 })}
