@@ -4,9 +4,15 @@
 import { useState, useEffect } from 'react';
 import { Table, Tag, Input, Button, Typography, Modal, Form, Select, Space, Popconfirm, message, theme, Tooltip, List, Card, Grid } from 'antd';
 import { PlusOutlined, SearchOutlined, EditOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, getIdToken } from 'firebase/auth';
 import { auth } from '../config/firebaseConfig';
 import { useAuth } from '../contexts/AuthContext';
+
+// get the current user's Bearer token for backend requests that need actor tracking
+const getAuthHeaders = async () => {
+    const token = await getIdToken(auth.currentUser);
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+};
 
 const { Title, Text } = Typography;
 
@@ -130,9 +136,10 @@ const Users = () => {
 
     const handleCreateUser = async (values) => {
         try {
+            const headers = await getAuthHeaders();
             const res = await fetch('/api/users/', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({
                     prefix: values.prefix || null,
                     firstName: values.firstName.trim(),
@@ -157,9 +164,10 @@ const Users = () => {
 
     const handleEditUser = async (values) => {
         try {
+            const headers = await getAuthHeaders();
             const res = await fetch(`/api/users/${editingUser.id}`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify({ role: values.role, isActive: values.isActive }),
             });
             if (!res.ok) {
@@ -185,7 +193,8 @@ const Users = () => {
     // Soft-delete — backend disables the Firebase Auth account and sets isActive to false
     const handleDeleteUser = async (id) => {
         try {
-            const res = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+            const headers = await getAuthHeaders();
+            const res = await fetch(`/api/users/${id}`, { method: 'DELETE', headers });
             if (!res.ok) {
                 const err = await res.json();
                 throw new Error(err.detail || 'Failed to disable user');

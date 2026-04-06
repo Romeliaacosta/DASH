@@ -4,7 +4,7 @@
 // Sprint 5 TODO: activity_log will also include request actions
 // Sprint 6 TODO: full Activity Logs page with filtering (Romelia/Chelsea)
 import { useEffect, useState } from "react";
-import { Card, List, Spin, Tag, Typography, Empty, theme } from "antd";
+import { Card, List, Spin, Tag, Typography, Empty } from "antd";
 import { HistoryOutlined } from "@ant-design/icons";
 import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
@@ -18,7 +18,6 @@ const ACTION_CONFIG = {
 };
 
 export default function ActivityLogWidget() {
-    const { token } = theme.useToken();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -76,7 +75,7 @@ export default function ActivityLogWidget() {
             title={
                 <span>
                     <HistoryOutlined style={{ marginRight: 8 }} />
-                    Recent Activity
+                    Audit Log
                 </span>
             }
         >
