@@ -37,6 +37,10 @@ async def update_user(uid: str, update_data: UserUpdate):
             if "role" in data_to_update:
                 sync_admin_claim(uid, data_to_update["role"])
 
+            # keep Firebase Auth disabled state in sync with Firestore isActive
+            if "isActive" in data_to_update:
+                auth.update_user(uid, disabled=not data_to_update["isActive"])
+
             return {"message": f"User {uid} updated successfully", "updated_fields": data_to_update}
         else:
             return {"message": "No changes were provided"}
