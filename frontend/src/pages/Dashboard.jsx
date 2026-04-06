@@ -9,6 +9,8 @@ import RecentRequestsWidget from "../components/widgets/RecentRequestsWidget";
 import MyTasksWidget from "../components/widgets/MyTasksWidget";
 import AccountBalanceWidget from "../components/widgets/AccountBalanceWidget";
 import OnboardingChecklistWidget from "../components/widgets/OnboardingChecklistWidget";
+import SystemOverviewWidget from "../components/widgets/SystemOverviewWidget";
+import AuditLogWidget from "../components/widgets/AuditLogWidget";
 
 const { Title, Text } = Typography;
 
@@ -31,6 +33,8 @@ function getDateLabel() {
 // Maps widget key → component and how wide it should span on large screens.
 // Each widget is self-contained and handles its own data fetching.
 const WIDGET_MAP = {
+  systemOverview:     { Component: SystemOverviewWidget,     span: 24 },
+  auditLog:           { Component: AuditLogWidget,            span: 24 },
   stats:              { Component: StatsWidget,              span: 24 },
   recentRequests:     { Component: RecentRequestsWidget,     span: 24 },
   myTasks:            { Component: MyTasksWidget,            span: 24 },
