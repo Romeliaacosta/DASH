@@ -3,7 +3,7 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography, Alert } from "antd";
-import { SearchOutlined, PlusOutlined } from "@ant-design/icons";
+import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -94,7 +94,13 @@ const Requests = () => {
           q = query(requestsRef, where("requester", "==", user.uid));
       } else if (activeFilter === 'pending') {
             q = query(requestsRef, where("status", "in", ["submitted", "under_review", "pending_info", "updated_by_requester"]));
-      }else {
+      } else if (activeFilter === 'open') {
+          q = query(requestsRef, where("status", "in", ["submitted", "under_review", "submitted_for_processing"]));
+      } else if (activeFilter === 'needsInfo') {
+          q = query(requestsRef, where("status", "==", "pending_info"));
+      } else if (activeFilter === 'closed') {
+          q = query(requestsRef, where("status", "in", ["completed", "rejected", "approved"]));
+      } else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
 
@@ -324,6 +330,39 @@ const Requests = () => {
               onClose={() => navigate('/requests')}
               style={{ marginBottom: 20 }}
           />
+      )}
+      {activeFilter === 'open' && (
+        <Alert
+          message={<span style={{ color: "#22c55e", fontWeight: 600 }}>Open Requests</span>}
+          description="Showing requests that are actively moving through the pipeline."
+          showIcon
+          icon={<InfoCircleOutlined style={{ color: "#22c55e" }} />}
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20, backgroundColor: "rgba(34,197,94,0.12)", borderColor: "#22c55e" }}
+        />
+      )}
+      {activeFilter === 'needsInfo' && (
+        <Alert
+          message={<span style={{ color: "#8b5cf6", fontWeight: 600 }}>Needs Info</span>}
+          description="Showing requests waiting on additional information from the requester."
+          showIcon
+          icon={<InfoCircleOutlined style={{ color: "#8b5cf6" }} />}
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20, backgroundColor: "rgba(139,92,246,0.12)", borderColor: "#8b5cf6" }}
+        />
+      )}
+      {activeFilter === 'closed' && (
+        <Alert
+          message={<span style={{ color: "#3b82f6", fontWeight: 600 }}>Closed Requests</span>}
+          description="Showing requests that have been completed, approved, or rejected."
+          showIcon
+          icon={<InfoCircleOutlined style={{ color: "#3b82f6" }} />}
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20, backgroundColor: "rgba(59,130,246,0.12)", borderColor: "#3b82f6" }}
+        />
       )}
 
       <Table

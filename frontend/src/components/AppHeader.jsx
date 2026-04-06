@@ -10,6 +10,7 @@ import { db } from '../config/firebaseConfig';
 const { Header } = Layout;
 
 const roleLabelMap = {
+    superuser: 'Super User',
     admin: 'Administrator',
     front_desk: 'Front Desk',
     faculty: 'Faculty',
@@ -30,8 +31,8 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
 
         let q;
         
-        if(role === 'admin'){
-            //admins see everything
+        if(role === 'superuser' || role === 'admin'){
+            //superusers and admins see everything
             q = query(
                 collection(db, "requests"),
                 where("status", "in", ["submitted", "under_review", "pending_info"])
@@ -87,7 +88,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
 
     //notification dropdown logic
     const getNotificationMenu = () => {
-        if (role === 'admin') {
+        if (role === 'superuser' || role === 'admin') {
             return {
                 items: [
                     { 
