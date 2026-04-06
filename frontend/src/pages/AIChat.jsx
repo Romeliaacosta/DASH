@@ -62,19 +62,7 @@ const AIChat = () => {
             reader.readAsDataURL(file);
         });
  
-        // upload to Firebase Storage immediately so ref is ready when full form opened
-        let storageRef = null;
-        try {
-            // Use 'ai_chat' as the requestType placeholder (will be overwritten after gemini identifies request type
-            storageRef = await uploadSupportingDoc(file, 'ai_chat', user.uid);
-            setUploadedRefs(prev => [...prev, storageRef]);
-        } catch (err) {
-            console.error('Storage upload failed:', err);
-            message.warning('File attached but could not be saved to storage. It will still be sent to the AI.');
-        }
- 
-        setPendingFile({ file, base64, storageRef });
-
+        setPendingFile({ file, base64, storageRef: null });
         if (!inputValue.trim()) {
             setInputValue('Please analyze this document.');
         }
@@ -103,7 +91,20 @@ const AIChat = () => {
         const fileToSend = pendingFile;
         setPendingFile(null);
 
+
         try {
+            //upload the file to storage first
+            if (fileToSend) {
+                try {
+                    const storageRef = await uploadSupportingDoc(fileToSend.file, 'ai_chat', user.uid);
+                    fileToSend.storageRef = storageRef;
+                    setUploadedRefs(prev => [...prev, storageRef]);
+                } catch (err) {
+                    console.error('Storage upload failed:', err);
+                    message.warning('File could not be saved to storage.');
+                }
+            }
+    
 
             const body = {
                 messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
