@@ -94,7 +94,13 @@ const Requests = () => {
           q = query(requestsRef, where("requester", "==", user.uid));
       } else if (activeFilter === 'pending') {
             q = query(requestsRef, where("status", "in", ["submitted", "under_review", "pending_info", "updated_by_requester"]));
-      }else {
+      } else if (activeFilter === 'open') {
+          q = query(requestsRef, where("status", "in", ["submitted", "under_review", "submitted_for_processing"]));
+      } else if (activeFilter === 'needsInfo') {
+          q = query(requestsRef, where("status", "==", "pending_info"));
+      } else if (activeFilter === 'closed') {
+          q = query(requestsRef, where("status", "in", ["completed", "rejected", "approved"]));
+      } else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
 
