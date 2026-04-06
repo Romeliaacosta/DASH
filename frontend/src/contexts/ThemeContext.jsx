@@ -42,9 +42,12 @@ const lightTokens = {
     },
     components: {
         Table: {
-            headerBorderRadius: 0,
-            headerSplitColor: '#e5e7eb',
-            borderColor: '#e5e7eb',
+            colorBgContainer: '#ffffff',
+            headerBg: '#fafafa',
+            borderColor: '#e2e8f0',
+        },
+        Card: {
+            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
         },
     },
 };
