@@ -417,16 +417,17 @@ const Users = () => {
                     />
                 </>
             ) : (
-                <Table
-                    columns={columns}
-                    dataSource={users}
-                    rowKey={(record) => record.id}
-                    loading={loading}
-                    pagination={tableParams.pagination}
-                    onChange={(pagination) => setTableParams({ pagination })}
-                    scroll={{ x: 800 }}
-                    style={{ marginTop: 24 }}
-                />
+                <Card style={{ background: '#ffffff', borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
+                    <Table
+                        columns={columns}
+                        dataSource={users}
+                        rowKey={(record) => record.id}
+                        loading={loading}
+                        pagination={tableParams.pagination}
+                        onChange={(pagination) => setTableParams({ pagination })}
+                        scroll={{ x: 800 }}
+                    />
+                </Card>
             )}
 
             {/* Add User Modal */}
