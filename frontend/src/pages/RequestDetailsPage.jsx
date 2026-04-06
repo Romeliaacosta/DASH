@@ -129,7 +129,7 @@ const RequestDetailsPage = () => {
     }
 
     // requester and request_id are immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['request_id', 'requester']);
+    const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
     const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
@@ -240,8 +240,20 @@ const RequestDetailsPage = () => {
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
                                     readOnlyInEditMode.has(key) ? (
+                                        key === 'supporting_documents' ? (
+                                            value?.length > 0
+                                                ? <Space direction="vertical" size={2}>
+                                                    {value.map((doc, i) => (
+                                                        <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                            <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                            {doc.name}
+                                                        </a>
+                                                    ))}
+                                                  </Space>
+                                                : <Text type="secondary">—</Text>
+                                        ) : (
                                         <Text type="secondary">{userMap[value] || value || "—"}</Text>
-                                    ) : key === 'assignee' ? (
+                                    )) : key === 'assignee' ? (
                                         <Select
                                             value={value}
                                             style={{ width: '100%' }}
