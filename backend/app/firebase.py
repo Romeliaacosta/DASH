@@ -19,3 +19,7 @@ initialize_firebase()
 def get_firestore_client():
     """Returns a Firestore client. Import and call this wherever you need DB access."""
     return firestore.client()
+
+def get_storage_bucket():
+    """Returns the default Firebase Storage bucket."""
+    return storage.bucket()

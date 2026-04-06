@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
@@ -263,8 +263,19 @@ const RequestDetailsPage = () => {
                                     isTimestamp
                                         ? value.toDate().toLocaleDateString()
                                         : (key === 'requester' || key === 'assignee')
-                                            ? (userMap[value] || "—")
-                                            : String(value)
+                                            ? (userMap[value] || '—')
+                                            : key === 'supporting_documents'
+                                                ? (value?.length > 0
+                                                    ? <Space direction="vertical" size={2}>
+                                                        {value.map((doc, i) => (
+                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                                {doc.name}
+                                                            </a>
+                                                        ))}
+                                                    </Space>
+                                                    : '—')
+                                                : String(value ?? '—')
                                 )}
                             </Descriptions.Item>
                         );
