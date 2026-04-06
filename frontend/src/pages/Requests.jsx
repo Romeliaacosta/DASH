@@ -339,29 +339,29 @@ const Requests = () => {
           showIcon
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20 }}
+          style={{ marginBottom: 20, backgroundColor: "#dcfce7", borderColor: "#22c55e" }}
         />
       )}
       {activeFilter === 'needsInfo' && (
         <Alert
           message="Needs Info"
           description="Showing requests waiting on additional information from the requester."
-          type="warning"
+          type="info"
           showIcon
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20 }}
+          style={{ marginBottom: 20, backgroundColor: "#ede9fe", borderColor: "#8b5cf6" }}
         />
       )}
       {activeFilter === 'closed' && (
         <Alert
           message="Closed Requests"
           description="Showing requests that have been completed, approved, or rejected."
-          type="success"
+          type="info"
           showIcon
           closable
           onClose={() => navigate('/requests')}
-          style={{ marginBottom: 20 }}
+          style={{ marginBottom: 20, backgroundColor: "#fee2e2", borderColor: "#ef4444" }}
         />
       )}
 
