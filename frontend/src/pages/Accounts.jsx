@@ -430,15 +430,16 @@ export default function Accounts(){
                     </div>
                 </>
             ) : (
-                <Table
-                    columns={columns}
-                    dataSource={accounts}
-                    rowKey="id"
-                    loading={loading}
-                    pagination={{ pageSize: 10 }}
-                    scroll={{ x: 900 }}
-                    style={{ marginTop: 24 }}
-                />
+                <Card style={{ background: '#ffffff', borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
+                    <Table
+                        columns={columns}
+                        dataSource={accounts}
+                        rowKey="id"
+                        loading={loading}
+                        pagination={{ pageSize: 10 }}
+                        scroll={{ x: 900 }}
+                    />
+                </Card>
             )}
             {/* Create / Edit Modal */}
             <Modal
