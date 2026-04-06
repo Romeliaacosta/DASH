@@ -47,5 +47,9 @@ export const canAccess = (role, route) =>
 // Used by RoleRoute so route definitions stay in sync with roleConfig.
 export const getAllowedRoles = (route) =>
     Object.entries(roleConfig)
-        .filter(([, config]) => config.allowedRoutes.includes(route))
+        .filter(([, config]) => 
+            //this checks if the route starts with an allowed path
+            //e.g. '/requests/detail/123' matches '/requests'
+            config.allowedRoutes.some(allowed => route.startsWith(allowed))
+        )
         .map(([role]) => role);
