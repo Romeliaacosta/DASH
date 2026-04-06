@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
@@ -129,10 +129,10 @@ const RequestDetailsPage = () => {
     }
 
     // requester and request_id are immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['request_id', 'requester']);
+    const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
     const getOrderedEntries = () => {
@@ -240,8 +240,20 @@ const RequestDetailsPage = () => {
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
                                     readOnlyInEditMode.has(key) ? (
+                                        key === 'supporting_documents' ? (
+                                            value?.length > 0
+                                                ? <Space direction="vertical" size={2}>
+                                                    {value.map((doc, i) => (
+                                                        <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                            <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                            {doc.name}
+                                                        </a>
+                                                    ))}
+                                                  </Space>
+                                                : <Text type="secondary">—</Text>
+                                        ) : (
                                         <Text type="secondary">{userMap[value] || value || "—"}</Text>
-                                    ) : key === 'assignee' ? (
+                                    )) : key === 'assignee' ? (
                                         <Select
                                             value={value}
                                             style={{ width: '100%' }}
@@ -263,8 +275,19 @@ const RequestDetailsPage = () => {
                                     isTimestamp
                                         ? value.toDate().toLocaleDateString()
                                         : (key === 'requester' || key === 'assignee')
-                                            ? (userMap[value] || "—")
-                                            : String(value)
+                                            ? (userMap[value] || '—')
+                                            : key === 'supporting_documents'
+                                                ? (value?.length > 0
+                                                    ? <Space direction="vertical" size={2}>
+                                                        {value.map((doc, i) => (
+                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                                {doc.name}
+                                                            </a>
+                                                        ))}
+                                                    </Space>
+                                                    : '—')
+                                                : String(value ?? '—')
                                 )}
                             </Descriptions.Item>
                         );

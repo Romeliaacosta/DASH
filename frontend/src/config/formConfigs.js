@@ -1,6 +1,8 @@
 //This file contains the configuration of each form. Used by DynamicForm
 //to render the form fields and validate the data.
 
+
+
 export const FORM_CONFIGS = {
     travel_authorization: {
         id: 'travel_authorization',
@@ -28,9 +30,9 @@ export const FORM_CONFIGS = {
                 {
                     name: 'funding_source',
                     label: 'Funding Source',
-                    type: 'text',
+                    type: 'account-select',
                     required: true,
-                    placeholder: 'e.g. Grant #1234',
+                    hint: 'No accounts found? Contact your administrator or select N/A.',
                 },
                 {
                     name: 'flight_selection',
@@ -56,7 +58,17 @@ export const FORM_CONFIGS = {
                     required: true,
                     placeholder: 'Please provide a detailed explanation for your travel purpose',
                     rows: 5,
-                }
+                },
+                {
+                    name: 'supporting_documents',
+                    label: 'Supporting Documents',
+                    type: 'file-upload',
+                    required: false,
+                    hint: 'Upload IOC form or restricted regions list if applicable',
+                    accept: '.pdf,.jpg,.jpeg,.png',
+                    multiple: true,
+                },
+
             ]
     },
     reimbursement_travel: {
@@ -80,10 +92,19 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source (if different from Travel Authorization)',
-                type: 'text',
+                type: 'account-select',
                 required: false,
-                placeholder: 'e.g. Grant #1234',
-            }
+                hint: 'No accounts found? Contact your administrator or select N/A.',
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Receipts / Invoices',
+                type: 'file-upload',
+                required: true,
+                hint: 'Upload receipts or invoices for all expenses',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: true,
+            },
         ]
     },
     reimbursement_other: {
@@ -100,9 +121,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -111,7 +132,16 @@ export const FORM_CONFIGS = {
                 required: true,
                 placeholder: 'Please provide a detailed explanation for your expense',
                 rows: 5,
-            }
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Receipts / Supporting Documents',
+                type: 'file-upload',
+                required: true,
+                hint: 'Upload receipts and Entertainment Expense Form if applicable',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: true,
+            },
         ]
     },
     appointment: {
@@ -186,9 +216,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -208,6 +238,15 @@ export const FORM_CONFIGS = {
                 type: 'date',
                 required: true,
             },
+            {
+                name: 'supporting_documents',
+                label: 'Appointment Forms',
+                type: 'file-upload',
+                required: false,
+                hint: 'Upload appointment forms if required',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: true,
+            }
         ]
     }, 
     voucher: {
@@ -227,9 +266,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -238,7 +277,16 @@ export const FORM_CONFIGS = {
                 required: true,
                 placeholder: 'Please provide a detailed explanation for your voucher',
                 rows: 5,
-            }
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Invoice / Receipt',
+                type: 'file-upload',
+                required: true,
+                hint: 'Upload the vendor invoice or receipt',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: false,
+            },
         ]
     },
     purchase_order: {
@@ -266,9 +314,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -277,6 +325,15 @@ export const FORM_CONFIGS = {
                 required: true,
                 placeholder: 'Please provide a detailed explanation for your purchase order',
                 rows: 5,
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Quotes / Supporting Documents',
+                type: 'file-upload',
+                required: false,
+                hint: 'Upload vendor quotes and Entertainment Expense Form if applicable',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: true,
             },
         ]
     },
@@ -315,9 +372,9 @@ export const FORM_CONFIGS = {
             {
                 name: 'funding_source',
                 label: 'Funding Source',
-                type: 'text',
+                type: 'account-select',
                 required: true,
-                placeholder: 'e.g. Grant #1234',
+                hint: 'No accounts found? Contact your administrator or select N/A.',
             },
             {
                 name: 'justification',
@@ -326,6 +383,15 @@ export const FORM_CONFIGS = {
                 required: true,
                 placeholder: 'Please provide a detailed explanation for your student notice of award',
                 rows: 5,
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Tuition Statement',
+                type: 'file-upload',
+                required: false,
+                hint: 'Upload tuition statement if applicable',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: false,
             },
         ]
     },
@@ -369,6 +435,15 @@ export const FORM_CONFIGS = {
                 placeholder: 'Please provide a detailed explanation for your stipend',
                 rows: 5,
             },
+            {
+                name: 'supporting_documents',
+                label: 'Required Memo',
+                type: 'file-upload',
+                required: true,   //mandatory per workflow doc
+                hint: 'Upload the required stipend memo',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: false,
+            },
         ]
     },
     transfer: {
@@ -410,6 +485,15 @@ export const FORM_CONFIGS = {
                 required: true,
                 placeholder: 'Please provide a detailed explanation for your transfer',
                 rows: 5,
+            },
+            {
+                name: 'supporting_documents',
+                label: 'Transfer Documentation',
+                type: 'file-upload',
+                required: false,
+                hint: 'Upload transfer documentation if required',
+                accept: '.pdf,.jpg,.jpeg,.png',
+                multiple: true,
             },
         ]
     }

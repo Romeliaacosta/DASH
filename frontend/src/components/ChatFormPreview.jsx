@@ -1,5 +1,5 @@
 import {Button, Tag, Typography, theme} from 'antd';
-import { FormOutlined } from '@ant-design/icons';
+import { FormOutlined, PaperClipOutlined} from '@ant-design/icons';
 import {useNavigate} from 'react-router-dom';
 
 const {Text} = Typography;
@@ -15,7 +15,7 @@ formData: {
     missing_fields: string[]
 } | null
 */
-const ChatFormPreview = ({formData}) => {
+const ChatFormPreview = ({formData, uploadedRefs= []}) => {
     const {token} = useToken();
     const navigate = useNavigate();
 
@@ -68,6 +68,7 @@ const ChatFormPreview = ({formData}) => {
             state: {
                 requestType:     formData.request_type,
                 extractedFields: extractFields,
+                preloadedDocs: uploadedRefs,
             },
         });
     };
@@ -75,7 +76,34 @@ const ChatFormPreview = ({formData}) => {
 
     return (
         <div style={{ padding: '16px 20px', overflowY: 'auto', flex: 1 }}>
- 
+            {/* Attached files */}
+            {uploadedRefs.length > 0 && (
+                <div style={{ marginBottom: 16 }}>
+                    <Text style={{
+                        fontSize: 11,
+                        color: token.colorTextSecondary,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        display: 'block',
+                        marginBottom: 6,
+                    }}>
+                        Attached files
+                    </Text>
+                    {uploadedRefs.map((ref, i) => (
+                        <Tag
+                            key={i}
+                            icon={<PaperClipOutlined />}
+                            color="blue"
+                            style={{ marginBottom: 4, fontSize: 12 }}
+                        >
+                            <a href={ref.url} target="_blank" rel="noreferrer">
+                                {ref.name}
+                            </a>
+                        </Tag>
+                    ))}
+                </div>
+            )}
+
             {/* Field cards */}
             {Object.entries(extractFields).map(([key, val]) => {
                 const isEmpty = val === '' || val === null || val === undefined;
