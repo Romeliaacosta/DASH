@@ -154,7 +154,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     ];
 
     return (
-        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: token.colorBgContainer }}>
+        <Header style={{ padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: token.colorBgContainer, ...(isDark ? {} : { borderBottom: '1px solid #e5e7eb' }) }}>
             <Button
                 type='text'
                 onClick={() => setCollapsed(!collapsed)}

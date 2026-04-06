@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, Alert } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
@@ -388,19 +388,21 @@ const Requests = () => {
         />
       )}
 
-      <Table
-        columns={columns}
-        dataSource={data}
-        rowKey={(record) => `${record.originCollection}_${record.id}`}
-        loading={loading}
-        pagination={tableParams.pagination}
-        onChange={(pagination) => setTableParams({ pagination })}
-        onRow={(record) => ({
-          onClick: () => navigate(`/requests/detail/${record.id}`),
-          style: { cursor: "pointer" },
-        })}
-        scroll={{ x: 800 }}
-      />
+      <Card style={{ background: '#ffffff', borderRadius: '8px' }} styles={{ body: { padding: 0 } }}>
+        <Table
+          columns={columns}
+          dataSource={data}
+          rowKey={(record) => `${record.originCollection}_${record.id}`}
+          loading={loading}
+          pagination={tableParams.pagination}
+          onChange={(pagination) => setTableParams({ pagination })}
+          onRow={(record) => ({
+            onClick: () => navigate(`/requests/detail/${record.id}`),
+            style: { cursor: "pointer" },
+          })}
+          scroll={{ x: 800 }}
+        />
+      </Card>
     </div>
   );
 };
