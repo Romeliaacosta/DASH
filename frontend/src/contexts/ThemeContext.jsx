@@ -31,6 +31,7 @@ const lightTokens = {
         colorBgContainer: '#ffffff',
         colorBgLayout: '#f8fafc',
         colorBgElevated: '#ffffff',
+        colorFillAlter: '#f1f5f9',
         colorBorder: '#e5e7eb',
         colorBorderSecondary: '#e5e7eb',
         colorText: '#1e293b',
