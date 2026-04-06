@@ -11,6 +11,7 @@ const { Title, Text } = Typography;
 
 // Keep these in sync with the backend UserCreate/UserUpdate schemas
 const ROLE_OPTIONS = [
+    { label: 'Super User', value: 'superuser' },
     { label: 'Administrator', value: 'admin' },
     { label: 'Front Desk', value: 'front_desk' },
     { label: 'Faculty', value: 'faculty' },
@@ -26,6 +27,7 @@ const PREFIX_OPTIONS = [
 ];
 
 const roleColors = {
+    superuser: 'magenta',
     admin: 'blue',
     front_desk: 'cyan',
     faculty: 'purple',
@@ -33,6 +35,7 @@ const roleColors = {
 };
 
 const roleLabelMap = {
+    superuser: 'Super User',
     admin: 'Administrator',
     front_desk: 'Front Desk',
     faculty: 'Faculty',
