@@ -132,7 +132,7 @@ const RequestDetailsPage = () => {
     const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
     const getOrderedEntries = () => {

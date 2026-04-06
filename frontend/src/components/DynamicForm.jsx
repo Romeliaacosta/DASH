@@ -17,15 +17,14 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 //File upload field component
 //uses ref tp keep the selected files
-const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded}) => {
+const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) => {
     //preloadedDocs: [{ name, url, path }] from AI chat
     const [selectedFiles, setSelectedFiles]   = useState([]);
     const [preloaded,     setPreloaded]       = useState(preloadedDocs);
- 
-    // keep the parent's ref in sync so handleSubmit can read selected files
-    useEffect(() => {
-        fileRef.current = selectedFiles;
-    }, [selectedFiles]);
+
+    // keep the parent's refs in sync so handleSubmit can read current state
+    useEffect(() => { fileRef.current = selectedFiles; }, [selectedFiles]);
+    useEffect(() => { preloadedRef.current = preloaded; }, [preloaded]);
  
     const handleChange = (e) => {
         const incoming = Array.from(e.target.files || []);
@@ -57,7 +56,6 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded
  
     const removePreloaded = (index) => {
         setPreloaded(prev => prev.filter((_, i) => i !== index));
-        onRemovePreloaded?.(index);
     };
  
     const inputId = `file-input-${field.name}`;
@@ -126,19 +124,19 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded
     );
 };
 
-const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= [], onRemovePreloaded}) => {
+const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= []}) => {
     const [form] = Form.useForm();
     const [accounts, setAccounts] = useState([]);
     const [fetchingAccounts, setFetchingAccounts] = useState(true);
 
-    //map of field.name to fileref holding selected File list 
+    //map of field.name to fileref holding selected File list
     const fileRefs = useRef({});
+    const preloadedRefs = useRef({});
     formConfig.fields
         .filter(f => f.type === 'file-upload')
         .forEach(f => {
-            if (!fileRefs.current[f.name]) {
-                fileRefs.current[f.name] = { current: [] };
-            }
+            if (!fileRefs.current[f.name]) fileRefs.current[f.name] = { current: [] };
+            if (!preloadedRefs.current[f.name]) preloadedRefs.current[f.name] = { current: [] };
         });
 
     //convert strings to dayjs objects
@@ -245,9 +243,8 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                     <FileUploadField
                         field={field}
                         fileRef={fileRefs.current[field.name]}
-                        //only pass preloaded docs
+                        preloadedRef={preloadedRefs.current[field.name]}
                         preloadedDocs={field.name === 'supporting_documents' ? preloadedDocs : []}
-                        onRemovePreloaded={onRemovePreloaded}
                     />
                 );
             default:
@@ -264,11 +261,12 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             }
         });
 
-        //attach raw file objects to each file-upload field
+        //attach raw file objects and current preloaded docs to each file-upload field
         formConfig.fields
             .filter(f => f.type === 'file-upload')
             .forEach(f => {
                 formattedValues[f.name] = fileRefs.current[f.name]?.current ?? [];
+                formattedValues[`${f.name}_preloaded`] = preloadedRefs.current[f.name]?.current ?? [];
             });
 
         onSubmit(formattedValues);

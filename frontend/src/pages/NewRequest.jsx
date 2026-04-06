@@ -38,10 +38,6 @@ const NewRequest = () => {
         setPreloadedDocs(location.state?.preloadedDocs ?? []);
     }, [location.state]);
 
-    const handleRemovePreloaded = (index) => {
-        setPreloadedDocs(prev => prev.filter((_, i) => i !== index));
-    };
-
     const handleFormTypeChange = (formTypeId) => {
         const formConfig = FORM_CONFIGS[formTypeId];
         setSelectedFormType(formConfig);
@@ -71,7 +67,8 @@ const NewRequest = () => {
                 const files = values[field.name] ?? [];
  
                 //val required file fields before uploading
-                if (field.required && files.length === 0 && preloadedDocs.length === 0) {
+                const currentPreloaded = values[`${field.name}_preloaded`] ?? [];
+                if (field.required && files.length === 0 && currentPreloaded.length === 0) {
                     message.error(`Please upload ${field.label}`);
                     setLoading(false);
                     return;
@@ -95,8 +92,9 @@ const NewRequest = () => {
             //merge uploaded refs with preloaded refs
             for (const field of uploadFields) {
                 const newRefs      = uploadedRefs[field.name] ?? [];
-                const preloaded    = field.name === 'supporting_documents' ? preloadedDocs : [];
+                const preloaded    = values[`${field.name}_preloaded`] ?? [];
                 payload[field.name] = [...preloaded, ...newRefs];
+                delete payload[`${field.name}_preloaded`];
             }
 
             //post to backend
@@ -170,7 +168,6 @@ const NewRequest = () => {
                             loading={loading}
                             initialValues={extractedFields}
                             preloadedDocs={preloadedDocs}
-                            onRemovePreloaded={handleRemovePreloaded}
                             />
                         </div>
                     </>
