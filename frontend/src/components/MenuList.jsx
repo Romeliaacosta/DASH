@@ -96,12 +96,13 @@ const MenuList = () => {
     }
 
     return (
-        <Menu 
+        <Menu
             theme={isDark ? 'dark' : 'light'}
-            selectedKeys={selectedKeys} 
-            mode="inline" 
-            className="menu-bar" 
+            selectedKeys={selectedKeys}
+            mode="inline"
+            className="menu-bar"
             items={items} //this is what Ant Design v5 expects
+            style={isDark ? {} : { background: '#d5dde8' }}
         />
     );
 }
