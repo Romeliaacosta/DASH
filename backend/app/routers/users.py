@@ -8,6 +8,14 @@ from firebase_admin import auth, firestore
 router = APIRouter(prefix="/users", tags=["Users"])
 db = get_firestore_client()
 
+# roles that need the Firebase Auth 'admin' custom claim so the backend
+# travel auth router (and future role-gated endpoints) recognizes them as staff
+STAFF_ROLES = {"superuser", "admin"}
+
+def sync_admin_claim(uid: str, role: str):
+    """Set or remove the 'admin' custom claim based on the user's role."""
+    auth.set_custom_user_claims(uid, {"admin": role in STAFF_ROLES})
+
 # --- PATCH Endpoint (Updates user's profile) ---
 
 @router.patch("/{uid}")
@@ -24,6 +32,11 @@ async def update_user(uid: str, update_data: UserUpdate):
 
         if data_to_update:
             user_ref.update(data_to_update)
+
+            # keep the custom claim in sync when the role changes
+            if "role" in data_to_update:
+                sync_admin_claim(uid, data_to_update["role"])
+
             return {"message": f"User {uid} updated successfully", "updated_fields": data_to_update}
         else:
             return {"message": "No changes were provided"}
@@ -69,6 +82,9 @@ async def create_user(user: UserCreate):
         
         # Firestore Storage
         db.collection("users").document(auth_user.uid).set(user_data)
+
+        # set the admin custom claim so backend endpoints recognize staff roles
+        sync_admin_claim(auth_user.uid, user.role)
 
         return user_data
     except Exception as e:
