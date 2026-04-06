@@ -50,8 +50,9 @@ function StatCard({ label, value, icon, color, hoverBg, filterKey, loading }) {
         size={40}
         style={{
           borderRadius: 12,
-          backgroundColor: hovered ? "rgba(255,255,255,0.25)" : color,
-          transition: "background-color 0.25s ease",
+          backgroundColor: hovered ? "#fff" : color,
+          color: hovered ? color : "#fff",
+          transition: "background-color 0.25s ease, color 0.25s ease",
         }}
         icon={icon}
       />
