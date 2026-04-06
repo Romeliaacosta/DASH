@@ -1,0 +1,140 @@
+diff --git a/frontend/src/components/DynamicForm.jsx b/frontend/src/components/DynamicForm.jsx
+index 0c40b05..d9a03a3 100644
+--- a/frontend/src/components/DynamicForm.jsx
++++ b/frontend/src/components/DynamicForm.jsx
+@@ -17,15 +17,14 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+ 
+ //File upload field component
+ //uses ref tp keep the selected files
+-const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded}) => {
++const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) => {
+     //preloadedDocs: [{ name, url, path }] from AI chat
+     const [selectedFiles, setSelectedFiles]   = useState([]);
+     const [preloaded,     setPreloaded]       = useState(preloadedDocs);
+- 
+-    // keep the parent's ref in sync so handleSubmit can read selected files
+-    useEffect(() => {
+-        fileRef.current = selectedFiles;
+-    }, [selectedFiles]);
++
++    // keep the parent's refs in sync so handleSubmit can read current state
++    useEffect(() => { fileRef.current = selectedFiles; }, [selectedFiles]);
++    useEffect(() => { preloadedRef.current = preloaded; }, [preloaded]);
+  
+     const handleChange = (e) => {
+         const incoming = Array.from(e.target.files || []);
+@@ -57,7 +56,6 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded
+  
+     const removePreloaded = (index) => {
+         setPreloaded(prev => prev.filter((_, i) => i !== index));
+-        onRemovePreloaded?.(index);
+     };
+  
+     const inputId = `file-input-${field.name}`;
+@@ -126,19 +124,19 @@ const FileUploadField = ({ field, fileRef, preloadedDocs = [], onRemovePreloaded
+     );
+ };
+ 
+-const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= [], onRemovePreloaded}) => {
++const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloadedDocs= []}) => {
+     const [form] = Form.useForm();
+     const [accounts, setAccounts] = useState([]);
+     const [fetchingAccounts, setFetchingAccounts] = useState(true);
+ 
+-    //map of field.name to fileref holding selected File list 
++    //map of field.name to fileref holding selected File list
+     const fileRefs = useRef({});
++    const preloadedRefs = useRef({});
+     formConfig.fields
+         .filter(f => f.type === 'file-upload')
+         .forEach(f => {
+-            if (!fileRefs.current[f.name]) {
+-                fileRefs.current[f.name] = { current: [] };
+-            }
++            if (!fileRefs.current[f.name]) fileRefs.current[f.name] = { current: [] };
++            if (!preloadedRefs.current[f.name]) preloadedRefs.current[f.name] = { current: [] };
+         });
+ 
+     //convert strings to dayjs objects
+@@ -245,9 +243,8 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
+                     <FileUploadField
+                         field={field}
+                         fileRef={fileRefs.current[field.name]}
+-                        //only pass preloaded docs
++                        preloadedRef={preloadedRefs.current[field.name]}
+                         preloadedDocs={field.name === 'supporting_documents' ? preloadedDocs : []}
+-                        onRemovePreloaded={onRemovePreloaded}
+                     />
+                 );
+             default:
+@@ -264,11 +261,12 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
+             }
+         });
+ 
+-        //attach raw file objects to each file-upload field
++        //attach raw file objects and current preloaded docs to each file-upload field
+         formConfig.fields
+             .filter(f => f.type === 'file-upload')
+             .forEach(f => {
+                 formattedValues[f.name] = fileRefs.current[f.name]?.current ?? [];
++                formattedValues[`${f.name}_preloaded`] = preloadedRefs.current[f.name]?.current ?? [];
+             });
+ 
+         onSubmit(formattedValues);
+diff --git a/frontend/src/pages/NewRequest.jsx b/frontend/src/pages/NewRequest.jsx
+index 8171d13..a1b6ab6 100644
+--- a/frontend/src/pages/NewRequest.jsx
++++ b/frontend/src/pages/NewRequest.jsx
+@@ -38,10 +38,6 @@ const NewRequest = () => {
+         setPreloadedDocs(location.state?.preloadedDocs ?? []);
+     }, [location.state]);
+ 
+-    const handleRemovePreloaded = (index) => {
+-        setPreloadedDocs(prev => prev.filter((_, i) => i !== index));
+-    };
+-
+     const handleFormTypeChange = (formTypeId) => {
+         const formConfig = FORM_CONFIGS[formTypeId];
+         setSelectedFormType(formConfig);
+@@ -71,7 +67,8 @@ const NewRequest = () => {
+                 const files = values[field.name] ?? [];
+  
+                 //val required file fields before uploading
+-                if (field.required && files.length === 0 && preloadedDocs.length === 0) {
++                const currentPreloaded = values[`${field.name}_preloaded`] ?? [];
++                if (field.required && files.length === 0 && currentPreloaded.length === 0) {
+                     message.error(`Please upload ${field.label}`);
+                     setLoading(false);
+                     return;
+@@ -95,8 +92,9 @@ const NewRequest = () => {
+             //merge uploaded refs with preloaded refs
+             for (const field of uploadFields) {
+                 const newRefs      = uploadedRefs[field.name] ?? [];
+-                const preloaded    = field.name === 'supporting_documents' ? preloadedDocs : [];
++                const preloaded    = values[`${field.name}_preloaded`] ?? [];
+                 payload[field.name] = [...preloaded, ...newRefs];
++                delete payload[`${field.name}_preloaded`];
+             }
+ 
+             //post to backend
+@@ -170,7 +168,6 @@ const NewRequest = () => {
+                             loading={loading}
+                             initialValues={extractedFields}
+                             preloadedDocs={preloadedDocs}
+-                            onRemovePreloaded={handleRemovePreloaded}
+                             />
+                         </div>
+                     </>
+diff --git a/frontend/src/pages/RequestDetailsPage.jsx b/frontend/src/pages/RequestDetailsPage.jsx
+index 56665af..66fa660 100644
+--- a/frontend/src/pages/RequestDetailsPage.jsx
++++ b/frontend/src/pages/RequestDetailsPage.jsx
+@@ -132,7 +132,7 @@ const RequestDetailsPage = () => {
+     const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
+ 
+     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
+-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
++    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
+ 
+     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+     const getOrderedEntries = () => {

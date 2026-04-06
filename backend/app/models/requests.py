@@ -92,6 +92,15 @@ def add_business_hours(start: datetime, hours: int) -> datetime:
     return current
 
 
+class SupportingDoc(BaseModel):
+    """
+    Reference to a file already uploaded to Firebase Storage.
+    The frontend uploads the file and sends only this metadata.
+    """
+    name: str   # og filename, e.g. "receipt.pdf"
+    path: str   #firebase storage path, e.g. ""
+    url:  str 
+
 #pydanitic schena
 class BaseRequest(BaseModel):
     """
@@ -99,6 +108,11 @@ class BaseRequest(BaseModel):
     All request types should inherit from this model and share the fields
     """
     model_config = {"extra": "allow"}
+    supporting_documents: Optional[list[SupportingDoc]] = Field(
+        default=None,
+        description="Files uploaded to Firebase Storage as supporting evidence.",
+    )
+ 
 
 
 def generate_request_id( db: google_firestore.Client, request_type: str) -> str:
@@ -136,8 +150,15 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
     submitted_at = datetime.now(timezone.utc)
     due_date = add_business_hours(submitted_at, DUE_BUSINESS_HOURS)
 
+
+    payload = data.model_dump()
+
+    #store empty list if no supporting docs
+    if payload.get("supporting_documents") is None:
+        payload["supporting_documents"] = []
+
     db.collection("requests").document(request_id).set({
-        **data.model_dump(),
+        **payload,
         "request_id": request_id,
         "request_type": request_type,
         "requester": submitted_by_uid,
