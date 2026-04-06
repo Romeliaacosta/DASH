@@ -28,9 +28,9 @@ const lightTokens = {
     algorithm: theme.defaultAlgorithm,
     token: {
         colorPrimary: '#3b82f6',
-        colorBgContainer: '#ffffff',
-        colorBgLayout: '#e2e8f0',
-        colorBgElevated: '#ffffff',
+        colorBgContainer: '#e2e8f0',
+        colorBgLayout: '#ffffff',
+        colorBgElevated: '#e2e8f0',
         colorBorder: '#cbd5e1',
         colorBorderSecondary: '#cbd5e1',
         colorText: '#1e293b',
