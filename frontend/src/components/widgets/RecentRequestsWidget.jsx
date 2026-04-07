@@ -26,16 +26,16 @@ function RequestRow({ r, userMap }) {
 
   return (
     <div
-      style={{ display: "flex", justifyContent: "space-between", padding: "12px 0" }}
+      style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0" }}
     >
       <Space size={12}>
         <div>
           {/* Look up the human-readable label from formConfigs, fall back to "Request" */}
-          <Text strong style={{ fontSize: 13 }}>
+          <Text strong style={{ fontSize: 16 }}>
             {FORM_CONFIGS[r.request_type]?.label || "Request"}
           </Text>
           <br />
-          <Text type="secondary" style={{ fontSize: 12 }}>
+          <Text type="secondary" style={{ fontSize: 13 }}>
             {userMap[r.requester] || "Unknown"}
             {r.dueDate ? ` • Due ${r.dueDate}` : ""}
           </Text>
