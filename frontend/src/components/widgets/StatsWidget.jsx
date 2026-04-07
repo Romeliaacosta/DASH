@@ -60,6 +60,7 @@ function StatCard({ label, value, icon, color, hoverBg, filterKey, loading }) {
         style={{
           display: "block",
           marginTop: 16,
+          fontSize: 16,
           color: hovered ? "rgba(255,255,255,0.85)" : token.colorTextSecondary,
           transition: "color 0.25s ease",
         }}

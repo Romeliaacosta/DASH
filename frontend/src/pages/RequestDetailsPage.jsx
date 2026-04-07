@@ -6,7 +6,8 @@ import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-
+import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { formatStatus } from '../utils/statusHelpers';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -21,17 +22,8 @@ const COMMON_FIELDS_ORDER = [
     'updated_at',
 ];
 
-function getStatusColor(status) {
-  const s = (status || "").toLowerCase().trim();
-  if (s === "approved" || s === "completed") return "green";
-  if (s === "rejected") return "volcano";
-  if (s === "under_review") return "orange";
-  if (s === "pending_info") return "purple";
-  if (s === "submitted_for_processing") return "cyan";
-  return "blue";
-}
-
 const RequestDetailsPage = () => {
+  const { isDark } = useThemeMode();
     const { requestId } = useParams();
     const navigate = useNavigate();
     const { role, user } = useAuth();
@@ -191,7 +183,13 @@ const RequestDetailsPage = () => {
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        <Tag color={getStatusColor(request.status)}>{request.status?.toUpperCase()}</Tag>
+                        {(() => {
+                            const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+                            const color = palette[request.status] || palette._default;
+                            return isDark && color
+                                ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
+                                : <Tag color={color}>{formatStatus(request.status)}</Tag>;
+                        })()}
                     </Space>
                 }
                 extra={
