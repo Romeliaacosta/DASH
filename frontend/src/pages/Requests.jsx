@@ -101,11 +101,40 @@ const Requests = () => {
       } else if (activeFilter === 'pending') {
             q = query(requestsRef, where("status", "in", ["submitted", "under_review", "pending_info", "updated_by_requester"]));
       } else if (activeFilter === 'open') {
-          q = query(requestsRef, where("status", "in", ["submitted", "under_review", "submitted_for_processing"]));
+          const openStatuses = ["submitted", "under_review", "submitted_for_processing"];
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => openStatuses.includes(r.status));
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
+          q = query(requestsRef, where("status", "in", openStatuses));
       } else if (activeFilter === 'needsInfo') {
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => r.status === "pending_info");
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
           q = query(requestsRef, where("status", "==", "pending_info"));
       } else if (activeFilter === 'closed') {
-          q = query(requestsRef, where("status", "in", ["completed", "rejected", "approved"]));
+          const closedStatuses = ["completed", "rejected", "approved"];
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => closedStatuses.includes(r.status));
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
+          q = query(requestsRef, where("status", "in", closedStatuses));
       } else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;

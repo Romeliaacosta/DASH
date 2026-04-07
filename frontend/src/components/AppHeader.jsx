@@ -1,5 +1,6 @@
 import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch, notification } from 'antd';
-import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, RobotOutlined, ClockCircleOutlined, RightOutlined } from '@ant-design/icons';
+import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, ClockCircleOutlined, RightOutlined } from '@ant-design/icons';
+import AskDotButton from './AskDotButton';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useThemeMode } from '../contexts/ThemeContext';
@@ -169,7 +170,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                         checkedChildren={<MoonOutlined />}
                         unCheckedChildren={<SunOutlined />}
                     />
-                    <Button type="text" icon={<RobotOutlined />} onClick={() => navigate('/ai-chat')} />
+                    <AskDotButton isDark={isDark} onClick={() => navigate('/ai-chat')} />
                     
                     {/* BELL DROPDOWN */}
                     <Dropdown menu={getNotificationMenu()} trigger={['click']} placement="bottomRight">
