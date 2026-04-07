@@ -117,10 +117,10 @@ export default function Reconciliation() {
                 const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
                 const terminalStatuses = new Set(["approved", "completed", "rejected"]);
                 if (terminalStatuses.has(record.status)) {
-                    return <Tag color="default">{date.toLocaleDateString()}</Tag>;
+                    return <Tag color="94a3b8">{date.toLocaleDateString()}</Tag>;
                 }
                 const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-                const color = diffInDays < 0 ? "volcano" : diffInDays <= 3 ? "orange" : "green";
+                const color = diffInDays < 0 ? "volcano" : diffInDays <= 2 ? "orange" : "green";
                 return <Tag color={color}>{date.toLocaleDateString()}</Tag>;
             },
         },
