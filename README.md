@@ -100,6 +100,16 @@ PW: 123LetMeIn!
 - npm
 
 ### Backend Setup
+
+**1. Environment files (required before running):**
+
+Download these two files from the team's shared SharePoint Site Environment Files folder and place them in the `backend/` directory:
+- `.env` — contains the Gemini API key
+- `serviceAccountKey.json` — Firebase service account credentials
+
+If you already have a `.env` file, just make sure it includes the `GEMINI_API_KEY` variable (see `backend/.env.example` for reference).
+
+**2. Install and run:**
 ```bash
 cd backend
 python -m venv venv
@@ -120,6 +130,53 @@ npm run dev
 | Frontend | http://localhost:5173 |
 | Backend API | http://localhost:8000 |
 | API Docs | http://localhost:8000/docs |
+
+## Deployment
+
+### Architecture
+- **Frontend**: Firebase Hosting (serves the Vite/React SPA)
+- **Backend**: Google Cloud Run (FastAPI container)
+- **Routing**: Firebase Hosting rewrites `/api/**` requests to Cloud Run
+
+### Required Environment Variables (Cloud Run)
+| Variable | Description |
+|----------|-------------|
+| `GEMINI_API_KEY` | Google Gemini API key for AI chat |
+| `CORS_ORIGINS` | Comma-separated allowed origins, e.g. `https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com` |
+
+### Build the Frontend
+```bash
+cd frontend
+npm install
+npm run build
+```
+This produces `frontend/dist/` which Firebase Hosting serves.
+
+### Deploy Frontend (Firebase Hosting)
+```bash
+# Preview channel (temporary staging URL)
+firebase hosting:channel:deploy staging
+
+# Production
+firebase deploy --only hosting
+```
+
+### Deploy Backend (Cloud Run)
+```bash
+cd backend
+gcloud run deploy dash-backend \
+  --source . \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars "GEMINI_API_KEY=<your-key>" \
+  --set-env-vars "CORS_ORIGINS=https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com"
+```
+The `--source .` flag builds the Dockerfile remotely via Cloud Build (no local Docker required).
+
+### Health Check
+The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying the backend is running.
+
+> **Warning:** Do not deploy Firestore security rules yet (`firebase deploy --only firestore`). The frontend still reads/writes Firestore directly with permissive test-mode rules. Deploying restrictive rules without updating the frontend will break the app.
 
 ## Team
 

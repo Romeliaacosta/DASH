@@ -12,6 +12,9 @@ import Dashboard from "./pages/Dashboard";
 import NewRequest from "./pages/NewRequest";
 import Login from './pages/Login';
 import Users from './pages/Users';
+import NewHireProgress from './pages/NewHireProgress';
+import Accounts from './pages/Accounts';
+import AuditLog from './pages/AuditLog';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
 import { getAllowedRoles } from './config/roleConfig';
@@ -34,8 +37,8 @@ const MainLayout = () => {
 
     return (
         <Layout style={{ minHeight: '100vh' }}>
-            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'}>
-                <Logo collapsed={collapsed} />
+            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'} style={isDark ? {} : { background: '#ffffff', borderRight: '1px solid #e5e7eb' }}>
+                <Logo collapsed={collapsed} isDark={isDark} />
                 <MenuList />
             </Sider>
             <Layout>
@@ -43,13 +46,16 @@ const MainLayout = () => {
                 <Content style={{ padding: '24px', minHeight: '280px' }}>
                     <Routes>
                         <Route path="/dashboard" element={<Dashboard />} />
-                        <Route path="/new-request" element={<NewRequest />} />
-                        <Route path="/requests/detail/:requestId" element={<RequestDetailsPage />} />
-                        <Route path="/requests/:type" element={<Requests />} />
-                        <Route path="/requests" element={<Requests />} />
+                        <Route path="/new-request" element={<RoleRoute roles={getAllowedRoles('/new-request')}><NewRequest /></RoleRoute>}/>
+                        <Route path="/requests/detail/:requestId" element={<RoleRoute roles={getAllowedRoles('/requests')}><RequestDetailsPage /></RoleRoute>}/>
+                        <Route path="/requests/:type" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
+                        <Route path="/requests" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
                         <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
+                        <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
+                        <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
-                        {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
+                        <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
+                        <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Content>
             </Layout>

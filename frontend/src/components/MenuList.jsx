@@ -78,6 +78,15 @@ const MenuList = () => {
         if (managementItems.includes('inventory')) {
             mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
         }
+        if (managementItems.includes('new hire progress')) {
+            mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
+        }
+        if (managementItems.includes('accounts')) {
+        mgtChildren.push({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
+        }
+        if (managementItems.includes('audit log')) {
+            mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
+        }
 
         if (mgtChildren.length > 0) {
             items.push({
@@ -90,12 +99,13 @@ const MenuList = () => {
     }
 
     return (
-        <Menu 
+        <Menu
             theme={isDark ? 'dark' : 'light'}
-            selectedKeys={selectedKeys} 
-            mode="inline" 
-            className="menu-bar" 
+            selectedKeys={selectedKeys}
+            mode="inline"
+            className="menu-bar"
             items={items} //this is what Ant Design v5 expects
+            style={isDark ? {} : { background: '#ffffff' }}
         />
     );
 }

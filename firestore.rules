@@ -1,0 +1,14 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Block all direct client access to Firestore.
+    // All reads and writes go through the FastAPI backend,
+    // which uses the Firebase Admin SDK (bypasses these rules).
+    // Role-based access control is enforced at the API layer.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

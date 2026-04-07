@@ -31,13 +31,24 @@ const lightTokens = {
         colorBgContainer: '#ffffff',
         colorBgLayout: '#f1f5f9',
         colorBgElevated: '#ffffff',
-        colorBorder: '#e2e8f0',
-        colorBorderSecondary: '#e2e8f0',
+        colorFillAlter: '#edf0f5',
+        colorBorder: '#e5e7eb',
+        colorBorderSecondary: '#e5e7eb',
         colorText: '#1e293b',
         colorTextSecondary: '#475569',
         colorTextTertiary: '#94a3b8',
         fontFamily: "'DM Sans', sans-serif",
         borderRadius: 8,
+    },
+    components: {
+        Table: {
+            colorBgContainer: '#ffffff',
+            headerBg: '#fafafa',
+            borderColor: '#e2e8f0',
+        },
+        Card: {
+            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        },
     },
 };
 

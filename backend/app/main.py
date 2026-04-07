@@ -1,18 +1,27 @@
 # backend/main.py
+import os
+from dotenv import load_dotenv
+load_dotenv()  # load .env before any routers/configs import
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import requests as requests_router
 from app.routers import ai_chat as ai_chat_router
-from app.routers import users 
+from app.routers import users
 from app.firebase import get_firestore_client
 from app.routers import accounts
 
 app = FastAPI()
 
-origins = [
+# Default localhost origins for local development
+# In production (Cloud Run), set CORS_ORIGINS env var as a comma-separated list
+# e.g. CORS_ORIGINS=https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com
+default_origins = [
     "http://localhost:5174",
     "http://localhost:5173",
 ]
+extra_origins = os.getenv("CORS_ORIGINS", "")
+origins = default_origins + [o.strip() for o in extra_origins.split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,6 +37,10 @@ app.include_router(ai_chat_router.router)
 
 app.include_router(accounts.router, prefix="/api")
 
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/api/home")
 def read_root():

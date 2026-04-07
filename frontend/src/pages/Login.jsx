@@ -1,10 +1,25 @@
 // Login page — handles email/password auth via Firebase and a "forgot password" flow.
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { Form, Input, Button, Alert, Modal } from 'antd';
+import { Form, Input, Button, Alert, Modal, ConfigProvider, theme } from 'antd';
 import { MailOutlined, LockOutlined } from '@ant-design/icons';
 import { useAuth } from '../contexts/AuthContext';
 import './Login.css';
+
+// Force dark theme on the login page so the light/dark toggle doesn't break its styling
+const loginTheme = {
+    algorithm: theme.darkAlgorithm,
+    token: {
+        colorPrimary: '#3b82f6',
+        colorBgContainer: '#232a3b',
+        colorBgElevated: '#1a1f2e',
+        colorBorder: '#334155',
+        colorText: '#f1f5f9',
+        colorTextSecondary: '#94a3b8',
+        fontFamily: "'DM Sans', sans-serif",
+        borderRadius: 8,
+    },
+};
 
 const Login = () => {
     // All hooks must be declared before any early return (React rules of hooks)
@@ -75,6 +90,7 @@ const Login = () => {
     };
 
     return (
+        <ConfigProvider theme={loginTheme}>
         <div className="login-page">
             <div className="login-card">
                 <h1 className="login-title">DASH</h1>
@@ -208,6 +224,7 @@ const Login = () => {
                 </Form>
             </Modal>
         </div>
+        </ConfigProvider>
     );
 };
 

@@ -1,11 +1,12 @@
 //new request page with dropdown to select form type
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {Card, Select, Typography, message, Space, Divider} from 'antd';
 import DynamicForm from '../components/DynamicForm';
 import { FORM_CONFIGS } from '../config/formConfigs';
 import { auth } from '../config/firebaseConfig';
+import { uploadSupportingDocs } from '../utils/UploadDoc';
 
 const { Title, Text} = Typography;
 
@@ -17,19 +18,34 @@ const NewRequest = () => {
     // the button passes the type via router state so we can pre-select the form
     //can also navigate from AIChat, and info is passed in 
     const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
-    const extractedFields = location.state?.extractedFields?? {};
     const [selectedFormType, setSelectedFormType] = useState(
         defaultType ? FORM_CONFIGS[defaultType] ?? null : null
     );
+    // keep extractedFields in state so it isn't lost if location.state changes before DynamicForm mounts
+    const [extractedFields, setExtractedFields] = useState(location.state?.extractedFields ?? {});
 
+    //preloaded docs from AI chat
+    const [preloadedDocs, setPreloadedDocs] = useState(location.state?.preloadedDocs ?? []);
+ 
     const [loading, setLoading] = useState(false);
+
+    // re-read location.state when navigating to the same route (e.g. from AI chat "Open Full Form")
+    useEffect(() => {
+        const type = location.state?.defaultType ?? location.state?.requestType ?? null;
+        const config = type ? FORM_CONFIGS[type] ?? null : null;
+        setSelectedFormType(config);
+        setExtractedFields(location.state?.extractedFields ?? {});
+        setPreloadedDocs(location.state?.preloadedDocs ?? []);
+    }, [location.state]);
 
     const handleFormTypeChange = (formTypeId) => {
         const formConfig = FORM_CONFIGS[formTypeId];
         setSelectedFormType(formConfig);
+        setPreloadedDocs([]); //reset preloaded docs if form type changes
     };
 
     const handleSubmit = async (values) => {
+        console.log('form values:', values); 
         setLoading(true);
         try {
 
@@ -41,15 +57,55 @@ const NewRequest = () => {
             }
             const token = await currentUser.getIdToken();
 
+            const uploadFields = (selectedFormType.fields ?? []).filter(
+                f => f.type === 'file-upload'
+            );
 
-            const response = await fetch( `http://localhost:8000/api/requests/${selectedFormType.id}`,
+            const uploadedRefs = {};
+
+            for (const field of uploadFields) {
+                const files = values[field.name] ?? [];
+ 
+                //val required file fields before uploading
+                const currentPreloaded = values[`${field.name}_preloaded`] ?? [];
+                if (field.required && files.length === 0 && currentPreloaded.length === 0) {
+                    message.error(`Please upload ${field.label}`);
+                    setLoading(false);
+                    return;
+                }
+ 
+                if (files.length > 0) {
+                    const refs = await uploadSupportingDocs(
+                        files,
+                        selectedFormType.id,
+                        currentUser.uid
+                    );
+                    uploadedRefs[field.name] = refs;
+                } else {
+                    uploadedRefs[field.name] = [];
+                }
+            }
+
+            // make final payload
+            const payload = { ...values };
+
+            //merge uploaded refs with preloaded refs
+            for (const field of uploadFields) {
+                const newRefs      = uploadedRefs[field.name] ?? [];
+                const preloaded    = values[`${field.name}_preloaded`] ?? [];
+                payload[field.name] = [...preloaded, ...newRefs];
+                delete payload[`${field.name}_preloaded`];
+            }
+
+            //post to backend
+            const response = await fetch( `/api/requests/${selectedFormType.id}`,
                 {
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                   },
-                  body: JSON.stringify(values)
+                  body: JSON.stringify(payload)
                 }
               );
 
@@ -57,6 +113,7 @@ const NewRequest = () => {
               if(response.ok) {
                 message.success('Request submitted successfully');
                 setSelectedFormType(null); //reset the form type
+                setPreloadedDocs([]); //reset preloaded docs
               } else {
                 const errorData = await response.json();
                 message.error('Failed to submit request:' + JSON.stringify(errorData));
@@ -110,6 +167,7 @@ const NewRequest = () => {
                             onSubmit={handleSubmit}
                             loading={loading}
                             initialValues={extractedFields}
+                            preloadedDocs={preloadedDocs}
                             />
                         </div>
                     </>

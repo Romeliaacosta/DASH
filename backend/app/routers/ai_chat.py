@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from fastapi import APIRouter, HTTPException
 from google import genai
 from google.genai import types
@@ -9,11 +10,17 @@ from typing import Optional
 import base64
 
 
-router = APIRouter()
-client = genai.Client(api_key="AIzaSyDJE41WvNf4eUix9jmfmAcNr3TxQ75xBEw")
+logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = f"""
-    You are an administrative request assistant for a University's CS department.
+router = APIRouter()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+if not GEMINI_API_KEY:
+    raise RuntimeError("GEMINI_API_KEY environment variable is not set. See backend/.env.example")
+client = genai.Client(api_key=GEMINI_API_KEY)
+
+BASE_PROMPT = f"""
+    You are an administrative request assistant called DOT for a University's CS department.
     Your job is to extract structured data from the user's messages and optionally uploaded documents,
     identify which request type matches the user's request and uploaded documents,
     and ask for any missing required information.
@@ -21,11 +28,24 @@ SYSTEM_PROMPT = f"""
     The following are the available form types and their required fields:
     {json.dumps(FORM_CONFIGS, indent=2)}
 
+    IMPORTANT — FUNDING SOURCE:
+    The user's available funding accounts will be listed below. For the funding_source field,
+    you must ask the user to pick from their available accounts by name.
+    If the list is empty or only contains N/A, set funding_source to "N/A" automatically
+    and inform the user they have no funding accounts set up — they can still proceed.
+    Never ask the user to type a grant number — they must pick from the list.
+
+    IMPORTANT — FIELD MERGING: 
+    The conversation history contains previously extracted fields. 
+    When the user provides new information, merge it with what you already extracted — 
+    do NOT discard or change fields that were already correctly identified unless the 
+    user explicitly corrects them. Only update fields that the user is directly addressing.
+
     Always respond with valid JSON in this format:
     {{
         "reply_to_user": "Your conversational reply here",
-        "request_type": "Travel Authorization" or "Purchase Order" or Null,
-        "extracted_fields": {{"field_name": "value or empty string}},
+        "request_type": "the exact FORM_CONFIGS key (e.g. snoa, travel_authorization) or null",
+        "extracted_fields": {{"field_name": "value or empty string"}},
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
 
@@ -44,12 +64,24 @@ class Document(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     document: Optional[Document] = None #for uploading documents later    
+    user_accounts: list[str] = []
 
 #endpoint
 @router.post("/api/ai-chat")
 async def chat(body: ChatRequest):
     #prepare the messages list for gemini API
     try: 
+
+        #add user accounts to system prompt
+        if body.user_accounts:
+            accounts_str = ', '.join(body.user_accounts)
+            accounts_note = f"\n    The user's available funding accounts are: {accounts_str}"
+        else:
+            accounts_note = "\n    The user has no funding accounts (list is empty). Set funding_source to 'N/A' and let them know."
+ 
+        system_prompt = BASE_PROMPT + accounts_note
+
+
         history = []
         messages= body.messages
         for i, msg in enumerate(messages):
@@ -82,7 +114,7 @@ async def chat(body: ChatRequest):
 
         chat_session = client.chats.create(
             model="gemini-2.5-flash",
-            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+            config=types.GenerateContentConfig(system_instruction=system_prompt),
             history=past,
         )
 
@@ -107,16 +139,20 @@ async def chat(body: ChatRequest):
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
-            print(f"JSON parse error. Raw response was: {raw}")
-            raise HTTPException(
-                status_code=500,
-                detail="AI returned an unexpected JSON format."
-            )
+            logger.warning("JSON parse error. Raw response was: %s", raw)
+            #wrap the raw response in a JSON object to get valid response
+            data = {
+                "reply_to_user": raw,
+                "request_type": None,
+                "extracted_fields": {},
+                "missing_fields": [],
+            }
+
  
         return data
 
     except HTTPException:
         raise
     except Exception as e:
-        print(f"ERROR in ai_chat: {e}")
+        logger.error("ERROR in ai_chat: %s", e)
         raise HTTPException(status_code=500, detail=str(e))

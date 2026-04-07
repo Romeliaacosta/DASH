@@ -2,6 +2,7 @@
 // Admin and front_desk see numbers for ALL requests in the system.
 // Faculty and new_hire see counts scoped to only their own submissions.
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Avatar, Card, Col, Row, Spin, Typography, theme } from "antd";
 import {
   CheckCircleOutlined,
@@ -24,21 +25,55 @@ const NEEDS_INFO_STATUSES = ["pending_info"];
 // We pull from both collections since travel authorizations live separately
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
-// Single stat card — icon, label, and a big number
-function StatCard({ label, value, icon, color, loading }) {
+// Single stat card — icon, label, and a big number.
+// Clicking navigates to /requests filtered by the matching status group.
+function StatCard({ label, value, icon, color, hoverBg, filterKey, loading }) {
   const { token } = theme.useToken();
+  const navigate = useNavigate();
+  const [hovered, setHovered] = useState(false);
+
   return (
-    <Card size="small" bodyStyle={{ padding: 24 }}>
+    <Card
+      size="small"
+      style={{
+        cursor: "pointer",
+        backgroundColor: hovered ? hoverBg : undefined,
+        transition: "background-color 0.25s ease",
+      }}
+      styles={{ body: { padding: 24 } }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => navigate(`/requests?filter=${filterKey}`)}
+    >
       <Avatar
         shape="square"
         size={40}
-        style={{ borderRadius: 12, backgroundColor: color }}
+        style={{
+          borderRadius: 12,
+          backgroundColor: hovered ? "#fff" : color,
+          color: hovered ? color : "#fff",
+          transition: "background-color 0.25s ease, color 0.25s ease",
+        }}
         icon={icon}
       />
-      <Text type="secondary" style={{ display: "block", marginTop: 16 }}>
+      <Text
+        style={{
+          display: "block",
+          marginTop: 16,
+          color: hovered ? "rgba(255,255,255,0.85)" : token.colorTextSecondary,
+          transition: "color 0.25s ease",
+        }}
+      >
         {label}
       </Text>
-      <Title level={2} style={{ margin: "8px 0 0", color: token.colorText }}>
+      <Title
+        level={2}
+        style={{
+          margin: "8px 0 0",
+          color: hovered ? "#fff" : token.colorText,
+          transition: "color 0.25s ease",
+        }}
+      >
         {loading ? <Spin size="small" /> : value}
       </Title>
     </Card>
@@ -109,9 +144,9 @@ export default function StatsWidget() {
     }
 
     return [
-      { label: "Open", value: open, color: "#22c55e", icon: <ClockCircleOutlined /> },
-      { label: "Needs Info", value: needsInfo, color: "#8b5cf6", icon: <ExclamationCircleOutlined /> },
-      { label: "Closed", value: closed, color: "#ef4444", icon: <CheckCircleOutlined /> },
+      { label: "Open", value: open, color: "#22c55e", hoverBg: "#16a34a", filterKey: "open", icon: <ClockCircleOutlined /> },
+      { label: "Needs Info", value: needsInfo, color: "#8b5cf6", hoverBg: "#7c3aed", filterKey: "needsInfo", icon: <ExclamationCircleOutlined /> },
+      { label: "Closed", value: closed, color: "#3b82f6", hoverBg: "#2563eb", filterKey: "closed", icon: <CheckCircleOutlined /> },
     ];
   }, [requests]);
 

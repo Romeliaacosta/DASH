@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
+import { useAuth } from '../contexts/AuthContext.jsx';
 
 
 const { Title, Text } = Typography;
@@ -33,6 +34,7 @@ function getStatusColor(status) {
 const RequestDetailsPage = () => {
     const { requestId } = useParams();
     const navigate = useNavigate();
+    const { role, user } = useAuth();
 
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -112,7 +114,7 @@ const RequestDetailsPage = () => {
     const handleAction = async (action, message = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`http://localhost:8000/api/requests/${requestId}/${action}`, {
+            await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -126,11 +128,11 @@ const RequestDetailsPage = () => {
         }
     }
 
-    // requester is immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['requester']);
+    // requester and request_id are immutable — never allow editing who submitted
+    const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
     const getOrderedEntries = () => {
@@ -170,7 +172,7 @@ const RequestDetailsPage = () => {
     if (!request) return <Empty description="Request not found" />;
 
     return (
-        <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+        <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
             
             {/* back button */}
             <Button
@@ -194,19 +196,24 @@ const RequestDetailsPage = () => {
                 }
                 extra={
                     <Space>
-                        {isEditing ? (
-                            <>
-                                <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
-                                    Cancel
+                        {/* edit/save buttons should only be visible if 
+                            1. you are admin
+                            2. you are front desk & are labeled as assignee */}
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid)) && (
+                            isEditing ? (
+                                <>
+                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                        Cancel
+                                    </Button>
+                                    <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
+                                        Save
+                                    </Button>
+                                </>
+                            ) : (
+                                <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
+                                    Edit
                                 </Button>
-                                <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
-                                    Save
-                                </Button>
-                            </>
-                        ) : (
-                            <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                Edit
-                            </Button>
+                            )
                         )}
                         <Text type="secondary" style={{ fontSize: '12px' }}>ID: {request.id}</Text>
                     </Space>
@@ -216,14 +223,15 @@ const RequestDetailsPage = () => {
                 {request.status_message && (
                     <Alert
                         title={<Text strong>Status Message</Text>}
-                        description={request.status_message}
+                        description={<Text style={{ fontSize: '16px' }}>{request.status_message}</Text>}
                         type="info"
                         showIcon
                         style={{ marginBottom: '20px', borderLeft: '5px solid #1890ff' }}
                     />
                 )}
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="middle" labelStyle={{ width: '220px' }}>
+                <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
+                contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
                     {getOrderedEntries().map(([key, value]) => {
                         //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
@@ -232,8 +240,20 @@ const RequestDetailsPage = () => {
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
                                     readOnlyInEditMode.has(key) ? (
+                                        key === 'supporting_documents' ? (
+                                            value?.length > 0
+                                                ? <Space direction="vertical" size={2}>
+                                                    {value.map((doc, i) => (
+                                                        <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                            <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                            {doc.name}
+                                                        </a>
+                                                    ))}
+                                                  </Space>
+                                                : <Text type="secondary">—</Text>
+                                        ) : (
                                         <Text type="secondary">{userMap[value] || value || "—"}</Text>
-                                    ) : key === 'assignee' ? (
+                                    )) : key === 'assignee' ? (
                                         <Select
                                             value={value}
                                             style={{ width: '100%' }}
@@ -255,8 +275,19 @@ const RequestDetailsPage = () => {
                                     isTimestamp
                                         ? value.toDate().toLocaleDateString()
                                         : (key === 'requester' || key === 'assignee')
-                                            ? (userMap[value] || "—")
-                                            : String(value)
+                                            ? (userMap[value] || '—')
+                                            : key === 'supporting_documents'
+                                                ? (value?.length > 0
+                                                    ? <Space direction="vertical" size={2}>
+                                                        {value.map((doc, i) => (
+                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                                {doc.name}
+                                                            </a>
+                                                        ))}
+                                                    </Space>
+                                                    : '—')
+                                                : String(value ?? '—')
                                 )}
                             </Descriptions.Item>
                         );
@@ -269,15 +300,23 @@ const RequestDetailsPage = () => {
                 {!isEditing && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
-                            <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
-                                Approve
-                            </Button>
-                            <Button danger icon={<CloseCircleOutlined />} onClick={() => setActiveAction('rejected')}>
-                                Reject
-                            </Button>
-                            <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
-                                Request More Info
-                            </Button>
+                            {/* admin only buttons */}
+                            { (role === 'superuser' || role === 'admin') && (
+                                <>
+                                    <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
+                                        Approve
+                                    </Button>
+                                    <Button danger icon={<CloseCircleOutlined />} onClick={() => setActiveAction('rejected')}>
+                                        Reject
+                                    </Button>
+                                </>
+                            )}
+                            {/* only admin & front desk */}
+                            { (role === 'superuser' || role === 'admin' || role === 'front_desk') && (
+                                <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
+                                    Request More Info
+                                </Button>
+                            )}
                         </Space>
 
                         {activeAction && (
