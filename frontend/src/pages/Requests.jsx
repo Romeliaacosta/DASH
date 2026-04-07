@@ -6,8 +6,8 @@ import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
-import { useThemeMode } from '../contexts/ThemeContext';
-
+import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from '../contexts/ThemeContext';
+import { formatStatus } from '../utils/statusHelpers';
 
 const { Title } = Typography;
 
@@ -41,9 +41,6 @@ const DEFAULT_FORM_TYPE = {
 const TYPE_QUERY_MAP = {
   reimbursement: ["reimbursement_travel", "reimbursement_other"],
 };
-
-const formatStatus = (status) =>
-    (status || "unknown").replace(/_/g, " ").toUpperCase();
 
 const Requests = () => {
   //get request type from url to filter for each sidebar page
@@ -264,31 +261,14 @@ const Requests = () => {
       ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
-        const lightColor =
-          status === "submitted"                  ? "blue"
-          : status === "under_review"             ? "orange"
-          : status === "pending_info"             ? "purple"
-          : status === "approved"                 ? "green"
-          : status === "submitted_for_processing" ? "cyan"
-          : status === "completed"                ? "green"
-          : status === "rejected"                 ? "volcano"
-          : "default";
+        const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+        const color = palette[status] || palette._default;
 
-        const darkColor =
-          status === "submitted"                  ? "#38BDF8"
-          : status === "under_review"             ? "#F59E0B"
-          : status === "pending_info"             ? "#C084FC"
-          : status === "approved"                 ? "#4ADE80"
-          : status === "submitted_for_processing" ? "#22D3EE"
-          : status === "completed"                ? "#34D399"
-          : status === "rejected"                 ? "#FF7A45"
-          : undefined;
-
-        return isDark && darkColor
-          ? <Tag style={{ color: darkColor, borderColor: darkColor, background: "transparent" }}>
+        return isDark && color
+          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
             {formatStatus(status)}
           </Tag>
-        : <Tag color={lightColor}>{formatStatus(status)}</Tag>;
+        : <Tag color={color}>{formatStatus(status)}</Tag>;
       },
     },
     {
@@ -298,25 +278,23 @@ const Requests = () => {
       render: (dueDate, record) => {
           if (!dueDate) return "No Date";
           const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
+          const palette = isDark ? DUE_DATE_COLORS.dark : DUE_DATE_COLORS.light;
           const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
-          
+
           if (terminalStatuses.has(record.status)) {
-              const resolvedColor = isDark ? "#9CA3AF" : "default";
+              const color = palette.resolved;
               return isDark
-                  ? <Tag style={{ color: resolvedColor, borderColor: resolvedColor, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-                  : <Tag color="default">{date.toLocaleDateString()}</Tag>;
+                  ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+                  : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
           }
 
           const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-
-          let lightColor = "green";
-          let darkColor = "#4ADE80";
-          if (diffInDays < 0) { lightColor = "volcano"; darkColor = "#F87171"; }
-          else if (diffInDays <= 3) { lightColor = "orange"; darkColor = "#FBBF24"; }
+          const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
+          const color = palette[urgency];
 
           return isDark
-              ? <Tag style={{ color: darkColor, borderColor: darkColor, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-              : <Tag color={lightColor}>{date.toLocaleDateString()}</Tag>;
+              ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+              : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
       },
     },
   ];
@@ -417,7 +395,7 @@ const Requests = () => {
         />
       )}
 
-      <Card style={{ background: '#ffffff', borderRadius: '8px' }} styles={{ body: { padding: 0 } }}>
+      <Card style={{ borderRadius: '8px' }} styles={{ body: { padding: 0 } }}>
         <Table
           columns={columns}
           dataSource={data}

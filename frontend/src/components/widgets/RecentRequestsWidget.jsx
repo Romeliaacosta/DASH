@@ -8,29 +8,22 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../contexts/AuthContext";
+import { useThemeMode, STATUS_COLORS } from "../../contexts/ThemeContext";
 import { db } from "../../config/firebaseConfig";
 import { FORM_CONFIGS } from "../../config/formConfigs";
+import { formatStatus } from "../../utils/statusHelpers";
 
 const { Text } = Typography;
 
 // We pull from both collections since travel authorizations live in their own collection
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
-// Map each status to a color — keeping this consistent with the Requests page
-function getStatusColor(status) {
-  const s = (status || "").toLowerCase().trim();
-  if (s === "approved" || s === "completed") return "green";
-  if (s === "rejected") return "volcano";
-  if (s === "under_review") return "orange";
-  if (s === "pending_info") return "purple";
-  if (s === "submitted_for_processing") return "cyan";
-  return "blue"; // default covers "submitted" and anything unexpected
-}
-const formatStatus = (status) =>
-    (status || "unknown").replace(/_/g, " ").toUpperCase();
-
 // A single row showing the type, requester, due date, and status
-function RequestRow({ r }) {
+function RequestRow({ r, userMap }) {
+  const { isDark } = useThemeMode();
+  const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+  const color = palette[r.status] || palette._default;
+
   return (
     <div
       style={{ display: "flex", justifyContent: "space-between", padding: "12px 0" }}
@@ -43,14 +36,17 @@ function RequestRow({ r }) {
           </Text>
           <br />
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {r.requester || "Unknown"}
+            {userMap[r.requester] || "Unknown"}
             {r.dueDate ? ` • Due ${r.dueDate}` : ""}
           </Text>
         </div>
       </Space>
-      <Tag color={getStatusColor(r.status)}>
-        {formatStatus(r.status)}
-      </Tag>
+      {isDark && color
+        ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+            {formatStatus(r.status)}
+          </Tag>
+        : <Tag color={color}>{formatStatus(r.status)}</Tag>
+      }
     </div>
   );
 }
@@ -60,6 +56,27 @@ export default function RecentRequestsWidget() {
   const { role, user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [userMap, setUserMap] = useState({});
+
+  // uid → "First Last" lookup so the widget shows names instead of raw UIDs
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, "users"));
+        const map = {};
+        snapshot.docs.forEach((d) => {
+          const { firstName, lastName } = d.data();
+          if (firstName || lastName) {
+            map[d.id] = [firstName, lastName].filter(Boolean).join(" ");
+          }
+        });
+        setUserMap(map);
+      } catch (err) {
+        console.error("RecentRequestsWidget user fetch error:", err);
+      }
+    };
+    fetchUsers();
+  }, []);
 
   useEffect(() => {
     const fetchRequests = async () => {
@@ -130,7 +147,7 @@ export default function RecentRequestsWidget() {
       ) : recent.length > 0 ? (
         recent.map((r, i) => (
           <div key={r.id}>
-            <RequestRow r={r} />
+            <RequestRow r={r} userMap={userMap} />
             {/* Divider between rows but not after the last one */}
             {i < recent.length - 1 && <Divider style={{ margin: 0 }} />}
           </div>
