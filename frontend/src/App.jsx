@@ -56,7 +56,6 @@ const MainLayout = () => {
                         <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
                         <Route path="/reconciliation" element={<RoleRoute roles={getAllowedRoles('/reconciliation')}><Reconciliation /></RoleRoute>} />
-                        {/*<Route path="*" element={<Navigate to="/dashboard" replace />} />*/}
                         <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>

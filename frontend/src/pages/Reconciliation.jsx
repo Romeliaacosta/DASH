@@ -1,25 +1,14 @@
 import { useState, useEffect } from "react";
-import { Table, Tag, Typography, theme } from "antd";
+import { Table, Tag, Typography } from "antd";
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
+import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from "../contexts/ThemeContext";
+import { formatStatus } from "../utils/statusHelpers";
 
 const { Title, Text } = Typography;
 
-const STATUS_COLORS = {
-    submitted: "blue",
-    under_review: "orange",
-    pending_info: "purple",
-    approved: "green",
-    submitted_for_processing: "cyan",
-    completed: "green",
-    rejected: "volcano",
-};
-
-const formatStatus = (status) =>
-    (status || "unknown").replace(/_/g, " ").toUpperCase();
-
 export default function Reconciliation() {
-    const { token } = theme.useToken();
+    const { isDark } = useThemeMode();
 
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -98,15 +87,20 @@ export default function Reconciliation() {
                 { text: "Under Review", value: "under_review" },
                 { text: "Pending Info", value: "pending_info" },
                 { text: "Approved", value: "approved" },
+                { text: "Submitted for Processing", value: "submitted_for_processing" },
                 { text: "Completed", value: "completed" },
                 { text: "Rejected", value: "rejected" },
             ],
             onFilter: (value, record) => record.status === value,
-            render: (status) => (
-                <Tag color={STATUS_COLORS[status] || "default"}>
-                    {formatStatus(status)}
-                </Tag>
-            ),
+            render: (status) => {
+                const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+                const color = palette[status] || palette._default;
+                return isDark && color
+                    ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+                        {formatStatus(status)}
+                      </Tag>
+                    : <Tag color={color}>{formatStatus(status)}</Tag>;
+            },
         },
         {
             title: "Due By",
@@ -115,13 +109,23 @@ export default function Reconciliation() {
             render: (dueDate, record) => {
                 if (!dueDate) return "—";
                 const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
-                const terminalStatuses = new Set(["approved", "completed", "rejected"]);
+                const palette = isDark ? DUE_DATE_COLORS.dark : DUE_DATE_COLORS.light;
+                const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
+
                 if (terminalStatuses.has(record.status)) {
-                    return <Tag color="94a3b8">{date.toLocaleDateString()}</Tag>;
+                    const color = palette.resolved;
+                    return isDark
+                        ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+                        : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
                 }
+
                 const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-                const color = diffInDays < 0 ? "volcano" : diffInDays <= 2 ? "orange" : "green";
-                return <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+                const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
+                const color = palette[urgency];
+
+                return isDark
+                    ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+                    : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
             },
         },
     ];
@@ -129,11 +133,9 @@ export default function Reconciliation() {
     return (
         <div style={{ padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-                <div>
-                    <Title level={3} style={{ margin: 0, color: token.colorText }}>
-                        Reconciliation
-                    </Title>
-                </div>
+                <Title level={3} style={{ margin: 0 }}>
+                    Reconciliation
+                </Title>
             </div>
 
             <Table
