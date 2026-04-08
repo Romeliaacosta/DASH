@@ -2,10 +2,12 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, Alert } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { FORM_CONFIGS } from "../config/formConfigs";
 import { useAuth } from "../contexts/AuthContext";
+import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from '../contexts/ThemeContext';
+import { formatStatus } from '../utils/statusHelpers';
 
 const { Title } = Typography;
 
@@ -46,6 +48,7 @@ const Requests = () => {
   const {search } = useLocation();
   const navigate = useNavigate();
   const { role, user } = useAuth();
+  const { isDark } = useThemeMode();
 
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -95,11 +98,40 @@ const Requests = () => {
       } else if (activeFilter === 'pending') {
             q = query(requestsRef, where("status", "in", ["submitted", "under_review", "pending_info", "updated_by_requester"]));
       } else if (activeFilter === 'open') {
-          q = query(requestsRef, where("status", "in", ["submitted", "under_review", "submitted_for_processing"]));
+          const openStatuses = ["submitted", "under_review", "submitted_for_processing"];
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => openStatuses.includes(r.status));
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
+          q = query(requestsRef, where("status", "in", openStatuses));
       } else if (activeFilter === 'needsInfo') {
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => r.status === "pending_info");
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
           q = query(requestsRef, where("status", "==", "pending_info"));
       } else if (activeFilter === 'closed') {
-          q = query(requestsRef, where("status", "in", ["completed", "rejected", "approved"]));
+          const closedStatuses = ["completed", "rejected", "approved"];
+          if (role === "faculty" && user?.uid) {
+              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
+              const filtered = uidSnap.docs
+                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
+                  .filter((r) => closedStatuses.includes(r.status));
+              setData(filtered);
+              setLoading(false);
+              return;
+          }
+          q = query(requestsRef, where("status", "in", closedStatuses));
       } else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
@@ -229,17 +261,14 @@ const Requests = () => {
       ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
-        const color =
-          status === "submitted"                  ? "blue"
-          : status === "under_review"             ? "orange"
-          : status === "pending_info"             ? "purple"
-          : status === "approved"                 ? "green"
-          : status === "submitted_for_processing" ? "cyan"
-          : status === "completed"                ? "green"
-          : status === "rejected"                 ? "volcano"
-          : "default";
+        const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+        const color = palette[status] || palette._default;
 
-        return <Tag color={color}>{(status || "unknown").toUpperCase()}</Tag>;
+        return isDark && color
+          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+            {formatStatus(status)}
+          </Tag>
+        : <Tag color={color}>{formatStatus(status)}</Tag>;
       },
     },
     {
@@ -247,24 +276,25 @@ const Requests = () => {
       dataIndex: "dueDate",
       key: "dueDate",
       render: (dueDate, record) => {
-        if (!dueDate) return "No Date";
+          if (!dueDate) return "No Date";
+          const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
+          const palette = isDark ? DUE_DATE_COLORS.dark : DUE_DATE_COLORS.light;
+          const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
 
-        // Convert Firebase Timestamp -> JS Date
-        const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
+          if (terminalStatuses.has(record.status)) {
+              const color = palette.resolved;
+              return isDark
+                  ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+                  : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+          }
 
-        // Terminal statuses — request is resolved so urgency no longer applies
-        const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
-        if (terminalStatuses.has(record.status)) {
-          return <Tag color="default">{date.toLocaleDateString()}</Tag>;
-        }
+          const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
+          const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
+          const color = palette[urgency];
 
-        const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-
-        let color = "green";
-        if (diffInDays < 0) color = "volcano";
-        else if (diffInDays <= 3) color = "orange";
-
-        return <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+          return isDark
+              ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
+              : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
       },
     },
   ];
@@ -365,19 +395,21 @@ const Requests = () => {
         />
       )}
 
-      <Table
-        columns={columns}
-        dataSource={data}
-        rowKey={(record) => `${record.originCollection}_${record.id}`}
-        loading={loading}
-        pagination={tableParams.pagination}
-        onChange={(pagination) => setTableParams({ pagination })}
-        onRow={(record) => ({
-          onClick: () => navigate(`/requests/detail/${record.id}`),
-          style: { cursor: "pointer" },
-        })}
-        scroll={{ x: 800 }}
-      />
+      <Card style={{ borderRadius: '8px' }} styles={{ body: { padding: 0 } }}>
+        <Table
+          columns={columns}
+          dataSource={data}
+          rowKey={(record) => `${record.originCollection}_${record.id}`}
+          loading={loading}
+          pagination={tableParams.pagination}
+          onChange={(pagination) => setTableParams({ pagination })}
+          onRow={(record) => ({
+            onClick: () => navigate(`/requests/detail/${record.id}`),
+            style: { cursor: "pointer" },
+          })}
+          scroll={{ x: 800 }}
+        />
+      </Card>
     </div>
   );
 };

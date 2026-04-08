@@ -1,15 +1,19 @@
-import { useState, useRef} from 'react';
+import { useState, useRef, useEffect} from 'react';
 import { Bubble, Sender} from '@ant-design/x';
-import { Tag, Typography, Avatar, theme } from 'antd';
-import { FormOutlined, PaperClipOutlined, FileImageOutlined,
-    FilePdfOutlined, FileTextOutlined, CloseOutlined, RobotOutlined,
-} from '@ant-design/icons';
-
+import { Tag, Typography, Avatar, theme, message} from 'antd';
+import { FormOutlined, PaperClipOutlined, RobotOutlined} from '@ant-design/icons';
+import {db, auth} from '../config/firebaseConfig';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
+import { uploadSupportingDoc } from '../utils/UploadDoc';
 
 const { Text} = Typography;
 const {useToken} = theme;
+
+const ALLOWED_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
+const ALLOWED_EXTENSIONS = '.pdf,.png,.jpg,.jpeg';
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB, change first number for num of MB
 
 const AIChat = () => {
     const { token } = useToken();
@@ -19,8 +23,34 @@ const AIChat = () => {
     const [loading, setLoading] = useState(false);
     const [inputValue, setInputValue] = useState('');
     const listRef = useRef(null);
-    //const [pendingFile, setPendingFile] = useState(null);
-    //const pendingFileRef = useRef(null);
+    const fileInputRef = useRef(null);
+    
+    //pending file selected, not yet sent in message
+    const [pendingFile, setPendingFile] = useState(null);
+
+    //storage ref for files uploaded
+    const [uploadedRefs, setUploadedRefs] = useState([]);
+
+    //user accounts
+    const [userAccounts, setUserAccounts] = useState([]);
+
+    useEffect(() => {
+        const fetchAccounts = async () => {
+            try {
+                const uid = auth.currentUser?.uid;
+                if (!uid) return;
+                const q = query(
+                    collection(db, 'accounts'),
+                    where('ownerID', '==', uid)
+                );
+                const snapshot = await getDocs(q);
+                setUserAccounts(snapshot.docs.map(d => d.data().accountName));
+            } catch (err) {
+                console.error('Failed to fetch accounts for AI chat:', err);
+            }
+        };
+        fetchAccounts();
+    }, []);
 
     //get user initials for bubble avatar
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
@@ -29,40 +59,117 @@ const AIChat = () => {
         ? `${firstName[0]}${lastName[0]}`.toUpperCase()
         : (user?.email?.[0] || 'U').toUpperCase();
 
-    const helloMessage = `Hi${firstName ? ` ${firstName}` : ''}! I'm your Request Assistant. ` +
+    const helloMessage = `Hi${firstName ? ` ${firstName}` : ''}! I'm DOT, your Request Assistant. ` +
     `Describe what you need — like a travel authorization, reimbursement, or purchase order — ` +
     `or attach a receipt, invoice, or itinerary and I'll start filling out the right form for you.`;
 
-    const handleSubmit = async (val) => {
-        if (!val.trim()) return;
 
-        const userMsg = { key: Date.now(), role: 'user', content: val };
+
+    //file selection handler
+    const handleFileSelect = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+ 
+        if (!ALLOWED_TYPES.includes(file.type)) {
+            message.error('Only PDF, PNG, and JPG files are allowed.');
+            return;
+        }
+
+        //check for files over 10MB
+        if (file.size > MAX_FILE_SIZE) {
+            message.error('File must be under 10MB.');
+            return;
+        }
+ 
+        //convert to base64 for Gemini
+        const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload  = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+ 
+        setPendingFile({ file, base64, storageRef: null });
+        if (!inputValue.trim()) {
+            setInputValue('Please analyze this document.');
+        }
+    };
+ 
+    const removePendingFile = () => {
+        setPendingFile(null);
+        if (inputValue === 'Please analyze this document.') {
+            setInputValue('');
+        }
+    };
+
+
+    const handleSubmit = async (val) => {
+        if (!val.trim() && !pendingFile) return;
+
+        const content = val.trim() || 'Please analyze this document.';
+        const userMsg = { key: Date.now(), role: 'user', content};
         const updatedMessages = [...messages, userMsg];
         setMessages(updatedMessages);
         setInputValue('');
         setLoading(true);
 
+        //clear the pending file before the async call
+        const fileToSend = pendingFile;
+        setPendingFile(null);
+
+
         try {
+            //upload the file to storage first
+            if (fileToSend) {
+                try {
+                    const storageRef = await uploadSupportingDoc(fileToSend.file, 'ai_chat', user.uid);
+                    fileToSend.storageRef = storageRef;
+                    setUploadedRefs(prev => [...prev, storageRef]);
+                } catch (err) {
+                    console.error('Storage upload failed:', err);
+                    message.warning('File could not be saved to storage.');
+                }
+            }
+    
+
+            const body = {
+                messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
+                user_accounts: userAccounts, //pass user accountd to Gemini
+            };
+
+            //attach a doc if one was selected
+            if (fileToSend) {
+                body.document = {
+                    mime_type: fileToSend.file.type,
+                    base64:    fileToSend.base64,
+                    name:      fileToSend.file.name,
+                };
+            }
+
             const res = await fetch('/api/ai-chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    messages: updatedMessages.map(m => ({
-                        role: m.role,
-                        content: m.content,
-                    })),
-                }),
+                body: JSON.stringify(body),
             });
 
             if (!res.ok) throw new Error('Backend returned an error');
             const data = await res.json();
 
             if (data.request_type) {
-                setFormData({
+                setFormData(prev => ({
                     request_type:     data.request_type,
-                    extracted_fields: data.extracted_fields ?? {},
+                    //prevents overwriting existing info with empty values
+                    extracted_fields: {
+                        ...(prev?.extracted_fields ?? {}),  //start with all prev info
+                        ...Object.fromEntries(              //overwrite with new non-empty values if gemini returns any
+                            Object.entries(data.extracted_fields ?? {}).filter( 
+                                ([_, v]) => v !== '' && v !== null && v !== undefined
+                            )
+                        ),
+                    },
                     missing_fields:   data.missing_fields   ?? [],
-                });
+                }));
             }
 
             setMessages(prev => [...prev, {
@@ -157,13 +264,57 @@ const AIChat = () => {
                     />
                 </div>
 
-                {/* Input */}
+                {/* File attachment */}
+                {pendingFile && (
+                    <div style={{
+                        padding: '6px 16px 0',
+                        background: token.colorBgElevated,
+                    }}>
+                        <Tag
+                            icon={<PaperClipOutlined />}
+                            closable
+                            onClose={removePendingFile}
+                            color="blue"
+                            style={{ fontSize: 12 }}
+                        >
+                            {pendingFile.file.name}
+                        </Tag>
+                    </div>
+                )}
+
+
+                {/*Input */}
                 <div style={{
                     padding: '12px 16px',
                     borderTop: `1px solid ${token.colorBorderSecondary}`,
                     background: token.colorBgElevated,
                     flexShrink: 0,
                 }}>
+                    {/*hidden file input */}
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={ALLOWED_EXTENSIONS}
+                        style={{ display: 'none' }}
+                        onChange={handleFileSelect}
+                    />
+ 
+                    {/* Attach button */}
+                    <div
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Attach a receipt, invoice, or itinerary"
+                        style={{
+                            cursor: 'pointer',
+                            color: pendingFile ? token.colorPrimary : token.colorTextSecondary,
+                            fontSize: 18,
+                            padding: '6px 4px',
+                            marginBottom: 2,
+                            transition: 'color 0.2s',
+                        }}
+                    >
+                        <PaperClipOutlined />
+                    </div>
+
                     <Sender
                         value={inputValue}
                         onChange={setInputValue}
@@ -173,6 +324,8 @@ const AIChat = () => {
                     />
                 </div>
             </div>
+
+
 
             {/* Form preview panel */}
             <div style={{
@@ -204,7 +357,7 @@ const AIChat = () => {
                     )}
                 </div>
 
-                <ChatFormPreview formData={formData} />
+                <ChatFormPreview formData={formData} uploadedRefs={uploadedRefs}/>
             </div>
         </div>
     );

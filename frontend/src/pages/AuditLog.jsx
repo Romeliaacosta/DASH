@@ -1,7 +1,7 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
 // Sprint 6 TODO: add date range filter, action type filter, and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, theme } from 'antd';
+import { Table, Tag, Typography, Card, theme } from 'antd';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
 
@@ -118,16 +118,17 @@ const AuditLog = () => {
                 <Text type="secondary">System activity history — user management actions</Text>
             </div>
 
-            <Table
-                columns={columns}
-                dataSource={logs}
-                rowKey={(record) => record.id}
-                loading={loading}
-                pagination={tableParams.pagination}
-                onChange={(pagination) => setTableParams({ pagination })}
-                scroll={{ x: 800 }}
-                style={{ marginTop: 24 }}
-            />
+            <Card style={{ background: '#ffffff', borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
+                <Table
+                    columns={columns}
+                    dataSource={logs}
+                    rowKey={(record) => record.id}
+                    loading={loading}
+                    pagination={tableParams.pagination}
+                    onChange={(pagination) => setTableParams({ pagination })}
+                    scroll={{ x: 800 }}
+                />
+            </Card>
         </div>
     );
 };

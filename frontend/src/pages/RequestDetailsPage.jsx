@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined } from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-
+import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { formatStatus } from '../utils/statusHelpers';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -21,17 +22,8 @@ const COMMON_FIELDS_ORDER = [
     'updated_at',
 ];
 
-function getStatusColor(status) {
-  const s = (status || "").toLowerCase().trim();
-  if (s === "approved" || s === "completed") return "green";
-  if (s === "rejected") return "volcano";
-  if (s === "under_review") return "orange";
-  if (s === "pending_info") return "purple";
-  if (s === "submitted_for_processing") return "cyan";
-  return "blue";
-}
-
 const RequestDetailsPage = () => {
+  const { isDark } = useThemeMode();
     const { requestId } = useParams();
     const navigate = useNavigate();
     const { role, user } = useAuth();
@@ -129,10 +121,10 @@ const RequestDetailsPage = () => {
     }
 
     // requester and request_id are immutable — never allow editing who submitted
-    const readOnlyInEditMode = new Set(['request_id', 'requester']);
+    const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
     const getOrderedEntries = () => {
@@ -191,7 +183,13 @@ const RequestDetailsPage = () => {
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
-                        <Tag color={getStatusColor(request.status)}>{request.status?.toUpperCase()}</Tag>
+                        {(() => {
+                            const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+                            const color = palette[request.status] || palette._default;
+                            return isDark && color
+                                ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
+                                : <Tag color={color}>{formatStatus(request.status)}</Tag>;
+                        })()}
                     </Space>
                 }
                 extra={
@@ -240,8 +238,20 @@ const RequestDetailsPage = () => {
                             <Descriptions.Item key={key} label={formatLabel(key)}>
                                 {isEditing && !isTimestamp ? (
                                     readOnlyInEditMode.has(key) ? (
+                                        key === 'supporting_documents' ? (
+                                            value?.length > 0
+                                                ? <Space direction="vertical" size={2}>
+                                                    {value.map((doc, i) => (
+                                                        <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                            <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                            {doc.name}
+                                                        </a>
+                                                    ))}
+                                                  </Space>
+                                                : <Text type="secondary">—</Text>
+                                        ) : (
                                         <Text type="secondary">{userMap[value] || value || "—"}</Text>
-                                    ) : key === 'assignee' ? (
+                                    )) : key === 'assignee' ? (
                                         <Select
                                             value={value}
                                             style={{ width: '100%' }}
@@ -263,8 +273,19 @@ const RequestDetailsPage = () => {
                                     isTimestamp
                                         ? value.toDate().toLocaleDateString()
                                         : (key === 'requester' || key === 'assignee')
-                                            ? (userMap[value] || "—")
-                                            : String(value)
+                                            ? (userMap[value] || '—')
+                                            : key === 'supporting_documents'
+                                                ? (value?.length > 0
+                                                    ? <Space direction="vertical" size={2}>
+                                                        {value.map((doc, i) => (
+                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                <PaperClipOutlined style={{ marginRight: 6 }} />
+                                                                {doc.name}
+                                                            </a>
+                                                        ))}
+                                                    </Space>
+                                                    : '—')
+                                                : String(value ?? '—')
                                 )}
                             </Descriptions.Item>
                         );

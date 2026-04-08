@@ -31,14 +31,58 @@ const lightTokens = {
         colorBgContainer: '#ffffff',
         colorBgLayout: '#f1f5f9',
         colorBgElevated: '#ffffff',
-        colorBorder: '#e2e8f0',
-        colorBorderSecondary: '#e2e8f0',
+        colorFillAlter: '#edf0f5',
+        colorBorder: '#e5e7eb',
+        colorBorderSecondary: '#e5e7eb',
         colorText: '#1e293b',
         colorTextSecondary: '#475569',
         colorTextTertiary: '#94a3b8',
         fontFamily: "'DM Sans', sans-serif",
         borderRadius: 8,
     },
+    components: {
+        Table: {
+            colorBgContainer: '#ffffff',
+            headerBg: '#fafafa',
+            borderColor: '#e2e8f0',
+        },
+        Card: {
+            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        },
+    },
+};
+
+// Status tag colors — centralized so components use the theme context
+// instead of scattering hex values through JSX.
+export const STATUS_COLORS = {
+    light: {
+        submitted: "blue",
+        under_review: "orange",
+        pending_info: "purple",
+        approved: "#52c41a",
+        submitted_for_processing: "cyan",
+        completed: "#52c41a",
+        rejected: "volcano",
+        updated_by_requester: "magenta",
+        _default: "default",
+    },
+    dark: {
+        submitted: "#38BDF8",
+        under_review: "#F59E0B",
+        pending_info: "#C084FC",
+        approved: "#4ADE80",
+        submitted_for_processing: "#22D3EE",
+        completed: "#34D399",
+        rejected: "#FF7A45",
+        updated_by_requester: "#F472B6",
+        _default: undefined,
+    },
+};
+
+// Due-date urgency colors — keyed by urgency level
+export const DUE_DATE_COLORS = {
+    light: { safe: "#52c41a", soon: "gold", overdue: "red", resolved: "default" },
+    dark:  { safe: "#4ADE80", soon: "#FBBF24", overdue: "#F87171", resolved: "#9CA3AF" },
 };
 
 const STORAGE_KEY = 'dash-theme-dark';

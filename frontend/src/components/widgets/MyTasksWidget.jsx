@@ -15,6 +15,8 @@ import { useNavigate } from "react-router-dom";
 
 import { db } from "../../config/firebaseConfig";
 import { FORM_CONFIGS } from "../../config/formConfigs";
+import { useThemeMode, STATUS_COLORS } from "../../contexts/ThemeContext";
+import { formatStatus } from "../../utils/statusHelpers";
 
 const { Text } = Typography;
 
@@ -25,8 +27,11 @@ const ACTION_STATUSES = ["submitted", "pending_info"];
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
 // A single task row with a direct link to review the request
-function TaskRow({ r }) {
+function TaskRow({ r, userMap }) {
   const navigate = useNavigate();
+  const { isDark } = useThemeMode();
+  const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
+  const color = palette[r.status] || palette._default;
 
   return (
     <div
@@ -40,21 +45,23 @@ function TaskRow({ r }) {
       <Space size={12}>
         <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
-          <Text strong style={{ fontSize: 13 }}>
+          <Text strong style={{ fontSize: 16 }}>
             {FORM_CONFIGS[r.request_type]?.label || "Request"}
           </Text>
           <br />
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {r.requester || "Unknown"}
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {userMap[r.requester] || "Unknown"}
           </Text>
         </div>
       </Space>
 
       <Space>
-        {/* Purple for pending_info (waiting on requester), blue for newly submitted */}
-        <Tag color={r.status === "pending_info" ? "purple" : "blue"}>
-          {(r.status || "").toUpperCase()}
-        </Tag>
+        {isDark && color
+          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+              {formatStatus(r.status)}
+            </Tag>
+          : <Tag color={color}>{formatStatus(r.status)}</Tag>
+        }
         <Button
           size="small"
           type="link"
@@ -70,6 +77,27 @@ function TaskRow({ r }) {
 export default function MyTasksWidget() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [userMap, setUserMap] = useState({});
+
+  // uid → "First Last" lookup so the widget shows names instead of raw UIDs
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, "users"));
+        const map = {};
+        snapshot.docs.forEach((d) => {
+          const { firstName, lastName } = d.data();
+          if (firstName || lastName) {
+            map[d.id] = [firstName, lastName].filter(Boolean).join(" ");
+          }
+        });
+        setUserMap(map);
+      } catch (err) {
+        console.error("MyTasksWidget user fetch error:", err);
+      }
+    };
+    fetchUsers();
+  }, []);
 
   useEffect(() => {
     const fetchTasks = async () => {
@@ -117,7 +145,7 @@ export default function MyTasksWidget() {
         // Show up to 5 — if there are more they'll still be visible on /requests
         tasks.slice(0, 5).map((r, i) => (
           <div key={r.id}>
-            <TaskRow r={r} />
+            <TaskRow r={r} userMap={userMap} />
             {i < Math.min(4, tasks.length - 1) && (
               <Divider style={{ margin: 0 }} />
             )}
