@@ -117,7 +117,7 @@ export default function SystemOverviewWidget() {
                 <Row gutter={[12, 8]} style={{ marginTop: 8 }}>
                     {Object.entries(stats.roleCounts).map(([role, count]) => (
                         <Col xs={12} sm={8} key={role}>
-                            <Text style={{ fontSize: 13 }}>
+                            <Text style={{ fontSize: 16 }}>
                                 {roleLabelMap[role] || role}: <Text strong>{count}</Text>
                             </Text>
                         </Col>
