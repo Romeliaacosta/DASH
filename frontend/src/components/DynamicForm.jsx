@@ -23,7 +23,9 @@ const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) =
     const [preloaded,     setPreloaded]       = useState(preloadedDocs);
 
     // keep the parent's refs in sync so handleSubmit can read current state
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fileRef is a stable ref prop
     useEffect(() => { fileRef.current = selectedFiles; }, [selectedFiles]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preloadedRef is a stable ref prop
     useEffect(() => { preloadedRef.current = preloaded; }, [preloaded]);
  
     const handleChange = (e) => {
@@ -156,6 +158,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
 
 
     // apply pre-filled values from AI chat when initialValues prop changes (Ant Design ignores initialValues after mount)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
     useEffect(() => {
         if (Object.keys(parsedInitialValues).length > 0) {
             form.setFieldsValue(parsedInitialValues);
