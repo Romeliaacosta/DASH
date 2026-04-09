@@ -214,7 +214,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         </Select.Option>))}
                 </Select>
                 );
-            case 'account-select':
+            case 'account-select': {
                 const accountOptions = [
                     ...accounts.map(a => ({
                         value: a.name,
@@ -234,6 +234,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         style={{ width: '100%' }}
                     />
                 );
+            }
             case 'file-upload':
                 //make sure a ref slot exists 
                 if (!fileRefs.current[field.name]) {
