@@ -118,7 +118,7 @@ const AuditLog = () => {
                 <Text type="secondary">System activity history — user management actions</Text>
             </div>
 
-            <Card style={{ background: '#ffffff', borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
+            <Card style={{ borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
                 <Table
                     columns={columns}
                     dataSource={logs}
