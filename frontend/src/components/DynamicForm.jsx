@@ -158,11 +158,11 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
 
 
     // apply pre-filled values from AI chat when initialValues prop changes (Ant Design ignores initialValues after mount)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
     useEffect(() => {
         if (Object.keys(parsedInitialValues).length > 0) {
             form.setFieldsValue(parsedInitialValues);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
     }, [initialValues]);
 
     useEffect(() => {

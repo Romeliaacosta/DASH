@@ -18,6 +18,8 @@ const roleLabelMap = {
     new_hire: 'New Hire',
 };
 
+const TRACKED_ROLES = ['superuser', 'admin', 'front_desk', 'faculty'];
+
 const AppHeader = ({ collapsed, setCollapsed }) => {
     const { user, logout, role, userProfile } = useAuth();
     const navigate = useNavigate();
@@ -28,8 +30,6 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     const [notificationCount, setNotificationCount] = useState(0);
     const [hasOverdue, setHasOverdue] = useState(false);
 
-    const TRACKED_ROLES = ['superuser', 'admin', 'front_desk', 'faculty'];
-
     // reset notification state when role is not tracked
     useEffect(() => {
         if (!TRACKED_ROLES.includes(role)) {
@@ -38,7 +38,6 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
         }
     }, [role]);
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- notificationCount is read inside snapshot callback; adding it would cause infinite re-subscriptions
     useEffect(() => {
         if(!user?.uid || !role || !TRACKED_ROLES.includes(role)) return;
 
@@ -94,6 +93,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     });
 
         return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notificationCount is read inside snapshot callback; adding it would cause infinite re-subscriptions
     }, [user?.uid, role]);
 
     //notification dropdown logic

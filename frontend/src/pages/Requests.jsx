@@ -179,9 +179,9 @@ const Requests = () => {
     }
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData's deps are listed directly to avoid infinite re-renders
   useEffect(() => {
     fetchData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData's deps are listed directly to avoid infinite re-renders
   }, [type, role, user?.uid, activeFilter]);
 
   const makeSearchFilter = (dataIndex, customMap= null, isType = false) => ({
