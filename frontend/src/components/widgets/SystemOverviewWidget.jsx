@@ -79,14 +79,14 @@ export default function SystemOverviewWidget() {
     return (
         <Card title="System Overview">
             <Row gutter={[16, 16]}>
-                <Col xs={12} sm={6}>
+                <Col xs={12} sm={6} style={{ textAlign: 'center' }}>
                     <Statistic
                         title="Total Users"
                         value={stats.totalUsers}
                         prefix={<TeamOutlined />}
                     />
                 </Col>
-                <Col xs={12} sm={6}>
+                <Col xs={12} sm={6} style={{ textAlign: 'center' }}>
                     <Statistic
                         title="Active"
                         value={stats.activeUsers}
@@ -94,7 +94,7 @@ export default function SystemOverviewWidget() {
                         valueStyle={{ color: token.colorSuccess }}
                     />
                 </Col>
-                <Col xs={12} sm={6}>
+                <Col xs={12} sm={6} style={{ textAlign: 'center' }}>
                     <Statistic
                         title="Inactive"
                         value={stats.inactiveUsers}
@@ -102,7 +102,7 @@ export default function SystemOverviewWidget() {
                         valueStyle={{ color: stats.inactiveUsers > 0 ? token.colorError : undefined }}
                     />
                 </Col>
-                <Col xs={12} sm={6}>
+                <Col xs={12} sm={6} style={{ textAlign: 'center' }}>
                     <Statistic
                         title="Total Requests"
                         value={stats.totalRequests}
