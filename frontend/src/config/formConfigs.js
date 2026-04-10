@@ -42,20 +42,6 @@ export const FORM_CONFIGS = {
                     placeholder: 'American Airlines Flight 1234 ',
                 },
                 {
-                    name: 'flight_departure_time',
-                    label: 'Flight Departure Time',
-                    type: 'text',
-                    required: true,
-                    placeholder: 'e.g. 10:30 AM',
-                },
-                {
-                    name: 'flight_arrival_time',
-                    label: 'Flight Arrival Time',
-                    type: 'text',
-                    required: true,
-                    placeholder: 'e.g. 2:45 PM',
-                },
-                {
                     name: 'reimbursement_needed',
                     label: 'Reimbursement Needed?',
                     type: 'radio',
