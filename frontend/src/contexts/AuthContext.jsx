@@ -5,6 +5,7 @@ import { auth, db } from '../config/firebaseConfig';
 
 const AuthContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components -- co-located hook is standard for context files
 export const useAuth = () => {
     return useContext(AuthContext);
 };

@@ -18,6 +18,8 @@ const roleLabelMap = {
     new_hire: 'New Hire',
 };
 
+const TRACKED_ROLES = ['superuser', 'admin', 'front_desk', 'faculty'];
+
 const AppHeader = ({ collapsed, setCollapsed }) => {
     const { user, logout, role, userProfile } = useAuth();
     const navigate = useNavigate();
@@ -27,11 +29,20 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     //notification counting
     const [notificationCount, setNotificationCount] = useState(0);
     const [hasOverdue, setHasOverdue] = useState(false);
+
+    // reset notification state when role is not tracked
     useEffect(() => {
-        if(!user?.uid|| !role) return;
+        if (!TRACKED_ROLES.includes(role)) {
+            setNotificationCount(0);
+            setHasOverdue(false);
+        }
+    }, [role]);
+
+    useEffect(() => {
+        if(!user?.uid || !role || !TRACKED_ROLES.includes(role)) return;
 
         let q;
-        
+
         if(role === 'superuser' || role === 'admin'){
             //superusers and admins see everything
             q = query(
@@ -52,21 +63,18 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                 where("requester", "==", user.uid),
                 where("status", "in", ["approved", "rejected", "pending_info" ])
             )
-        } else{
-           setNotificationCount(0);
-            setHasOverdue(false);
-            return;
         }
+
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const now = new Date();
-        
+
         //check for overdue tasks
         const overdue = snapshot.docs.some(d => {
             const data = d.data();
             //ensure dueDate exists and is a Firestore Timestamp before calling .toDate()
             return data.dueDate && typeof data.dueDate.toDate === 'function' && data.dueDate.toDate() < now;
         });
-        
+
         setHasOverdue(overdue);
 
         //show notification popup if count increased
@@ -85,7 +93,8 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     });
 
         return () => unsubscribe();
-    }, [user?.uid,role]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- notificationCount is read inside snapshot callback; adding it would cause infinite re-subscriptions
+    }, [user?.uid, role]);
 
     //notification dropdown logic
     const getNotificationMenu = () => {

@@ -23,7 +23,9 @@ const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) =
     const [preloaded,     setPreloaded]       = useState(preloadedDocs);
 
     // keep the parent's refs in sync so handleSubmit can read current state
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fileRef is a stable ref prop
     useEffect(() => { fileRef.current = selectedFiles; }, [selectedFiles]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preloadedRef is a stable ref prop
     useEffect(() => { preloadedRef.current = preloaded; }, [preloaded]);
  
     const handleChange = (e) => {
@@ -160,6 +162,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         if (Object.keys(parsedInitialValues).length > 0) {
             form.setFieldsValue(parsedInitialValues);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
     }, [initialValues]);
 
     useEffect(() => {
@@ -214,7 +217,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         </Select.Option>))}
                 </Select>
                 );
-            case 'account-select':
+            case 'account-select': {
                 const accountOptions = [
                     ...accounts.map(a => ({
                         value: a.name,
@@ -234,6 +237,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         style={{ width: '100%' }}
                     />
                 );
+            }
             case 'file-upload':
                 //make sure a ref slot exists 
                 if (!fileRefs.current[field.name]) {
