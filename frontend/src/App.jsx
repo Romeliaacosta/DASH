@@ -13,6 +13,7 @@ import NewRequest from "./pages/NewRequest";
 import Login from './pages/Login';
 import Users from './pages/Users';
 import NewHireProgress from './pages/NewHireProgress';
+import Inventory from './pages/Inventory';
 import Accounts from './pages/Accounts';
 import AuditLog from './pages/AuditLog';
 import useSessionTimeout from './hooks/useSessionTimeout';
@@ -55,6 +56,7 @@ const MainLayout = () => {
                         <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
                         <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
+                        <Route path="/inventory" element={<RoleRoute roles={getAllowedRoles('/inventory')}><Inventory /></RoleRoute>} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Content>

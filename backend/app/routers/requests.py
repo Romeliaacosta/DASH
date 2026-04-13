@@ -14,7 +14,7 @@ from app.models.requests import (
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
 
 
-def get_current_user(authorization:Optional[str] = None):
+def get_current_user(authorization: Optional[str] = Header(default=None)):
     """
     Expects an Authorization header from the React frontend:
     Returns the decoded Firebase tocken

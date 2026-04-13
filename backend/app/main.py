@@ -10,6 +10,7 @@ from app.routers import ai_chat as ai_chat_router
 from app.routers import users
 from app.firebase import get_firestore_client
 from app.routers import accounts
+from app.routers.inventory import router as inventory_router
 
 app = FastAPI()
 
@@ -34,7 +35,7 @@ app.add_middleware(
 app.include_router(users.router, prefix="/api")
 app.include_router(requests_router.router)
 app.include_router(ai_chat_router.router)
-
+app.include_router(inventory_router)
 app.include_router(accounts.router, prefix="/api")
 
 
