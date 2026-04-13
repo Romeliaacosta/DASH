@@ -103,14 +103,14 @@ export default function AuditLogWidget() {
                                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                         <span>
                                             <Tag color={config.color} style={{ marginRight: 8 }}>{config.label}</Tag>
-                                            <Text strong>{entry.targetName || "Unknown"}</Text>
+                                            <Text strong style={{ fontSize: 16 }}>{entry.targetName || "Unknown"}</Text>
                                         </span>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>
+                                        <Text type="secondary" style={{ fontSize: 13 }}>
                                             {formatTimestamp(entry.timestamp)}
                                         </Text>
                                     </div>
                                     <div style={{ marginTop: 4 }}>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>
+                                        <Text type="secondary" style={{ fontSize: 13 }}>
                                             by {actorName}
                                             {entry.details ? ` — ${entry.details}` : ""}
                                         </Text>

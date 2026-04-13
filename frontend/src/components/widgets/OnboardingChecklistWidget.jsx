@@ -100,9 +100,9 @@ export default function OnboardingChecklistWidget() {
                 onChange={() => toggle(item.key)}
               >
                 <div>
-                  <Text strong delete={!!checked[item.key]}>{item.label}</Text>
+                  <Text strong delete={!!checked[item.key]} style={{ fontSize: 16 }}>{item.label}</Text>
                   <br />
-                  <Text type="secondary" style={{ fontSize: 12 }}>{item.desc}</Text>
+                  <Text type="secondary" style={{ fontSize: 13 }}>{item.desc}</Text>
                 </div>
               </Checkbox>
             ))}

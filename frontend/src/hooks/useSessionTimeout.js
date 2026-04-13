@@ -28,6 +28,7 @@ export default function useSessionTimeout() {
     const timeoutRef = useRef(null);
     const warningRef = useRef(null);
     const countdownRef = useRef(null);
+    // eslint-disable-next-line react-hooks/purity -- Date.now() is intentional for session tracking
     const lastActivityRef = useRef(Date.now());
     // Ref mirrors showWarning state so the activity handler can read it
     // without stale closure issues (useCallback captures state at creation time)

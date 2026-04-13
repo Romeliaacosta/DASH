@@ -90,7 +90,7 @@ const RequestDetailsPage = () => {
             setLoading(true);
             const docRef = doc(db, "requests", requestId);
             //remove 'id' from the object before saving to Firestore
-            const { id, ...dataToSave } = editedRequest;
+            const { id: _id, ...dataToSave } = editedRequest;
             await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);

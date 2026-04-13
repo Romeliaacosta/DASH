@@ -163,8 +163,8 @@ const AIChat = () => {
                     extracted_fields: {
                         ...(prev?.extracted_fields ?? {}),  //start with all prev info
                         ...Object.fromEntries(              //overwrite with new non-empty values if gemini returns any
-                            Object.entries(data.extracted_fields ?? {}).filter( 
-                                ([_, v]) => v !== '' && v !== null && v !== undefined
+                            Object.entries(data.extracted_fields ?? {}).filter(
+                                ([, v]) => v !== '' && v !== null && v !== undefined
                             )
                         ),
                     },
@@ -177,7 +177,7 @@ const AIChat = () => {
                 role: 'assistant',
                 content: data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.',
             }]);
-        } catch (err) {
+        } catch {
             setMessages(prev => [...prev, {
                 key: Date.now() + 1,
                 role: 'assistant',
