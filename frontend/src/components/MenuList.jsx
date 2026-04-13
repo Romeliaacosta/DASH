@@ -41,7 +41,7 @@ const MenuList = () => {
             icon: <DollarOutlined />,
             label: 'Financial',
             children: [
-                { key: '/requests/reconcilliation', label: <Link to="/requests/reconcilliation">Reconciliation</Link> },
+                { key: '/requests/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> },
                 { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
                 { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
                 { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
@@ -81,8 +81,11 @@ const MenuList = () => {
         if (managementItems.includes('new hire progress')) {
             mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
         }
+        if (managementItems.includes('reconciliation')) {
+            mgtChildren.push({ key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> });
+        }
         if (managementItems.includes('accounts')) {
-        mgtChildren.push({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
+            mgtChildren.push({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
         }
         if (managementItems.includes('audit log')) {
             mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
