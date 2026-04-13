@@ -100,4 +100,20 @@ describe('App auth routing', () => {
 
     expect(await screen.findByText('Dashboard Page')).toBeInTheDocument();
   });
+
+  it('redirects logged out user from dashboard to login', async () => {
+    mockUseAuth.mockReturnValue({
+      user: null,
+      role: null,
+      loading: false,
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Login Page')).toBeInTheDocument();
+  });
 });

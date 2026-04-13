@@ -1,3 +1,6 @@
+# To run tests:
+# pip install -r requirements.txt
+# PYTHONPATH=. python3 -m pytest tests/test_users.py -v
 from fastapi.testclient import TestClient
 from unittest.mock import MagicMock, patch
 from app.main import app
@@ -68,5 +71,5 @@ def test_patch_user_firestore_failure(mock_db):
     response = client.patch("/api/users/test123", json={"firstName": "Melina"})
 
     assert response.status_code == 400
-    assert "Updat failed" in response.json()["detail"]
+    assert "Update failed" in response.json()["detail"]
     assert "Firestore crashed" in response.json()["detail"]

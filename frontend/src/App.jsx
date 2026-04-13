@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { Layout, Spin, Modal } from 'antd';
-import { useAuth } from './contexts/AuthContext';
-import './App.css';
-import AIChat from './pages/AIChat';
-import Logo from './components/Logo';
-import MenuList from './components/MenuList';
-import AppHeader from './components/AppHeader';
-import Requests from './pages/Requests';
+import { useState } from "react";
+import { Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { Layout, Spin, Modal } from "antd";
+import { useAuth } from "./contexts/AuthContext";
+import "./App.css";
+import AIChat from "./pages/AIChat";
+import Logo from "./components/Logo";
+import MenuList from "./components/MenuList";
+import AppHeader from "./components/AppHeader";
+import Requests from "./pages/Requests";
 import Dashboard from "./pages/Dashboard";
 import NewRequest from "./pages/NewRequest";
 import Login from './pages/Login';
@@ -22,81 +22,165 @@ import { useThemeMode } from './contexts/ThemeContext';
 
 const { Sider, Content } = Layout;
 
-// Generic route guard — redirects to /dashboard if the user's role isn't in the allowed list.
-// Derive the roles array from roleConfig via getAllowedRoles() so guards stay in sync with the config.
-const RoleRoute = ({ children, roles }) => {
-    const { role } = useAuth();
-    if (!roles.includes(role)) return <Navigate to="/dashboard" replace />;
-    return children;
+const FullPageSpinner = () => (
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      minHeight: "100vh",
+    }}
+  >
+    <Spin size="large" />
+  </div>
+);
+
+const ProtectedRoute = () => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <FullPageSpinner />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+};
+
+const PublicRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <FullPageSpinner />;
+  }
+
+  if (user) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+};
+
+const RoleRoute = ({ children, roles = [] }) => {
+  const { user, role, loading } = useAuth();
+
+  if (loading) {
+    return <FullPageSpinner />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!Array.isArray(roles) || roles.length === 0) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (!role || !roles.includes(role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
 };
 
 const MainLayout = () => {
-    const [collapsed, setCollapsed] = useState(false);
-    const { showWarning, secondsLeft, dismissWarning, handleLogout } = useSessionTimeout();
-    const { isDark } = useThemeMode();
+  const [collapsed, setCollapsed] = useState(false);
+  const { showWarning, secondsLeft, dismissWarning, handleLogout } =
+    useSessionTimeout();
+  const { isDark } = useThemeMode();
+  const { user } = useAuth();
 
-    return (
-        <Layout style={{ minHeight: '100vh' }}>
-            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'} style={isDark ? {} : { background: '#ffffff', borderRight: '1px solid #e5e7eb' }}>
-                <Logo collapsed={collapsed} isDark={isDark} />
-                <MenuList />
-            </Sider>
-            <Layout>
-                <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
-                <Content style={{ padding: '24px', minHeight: '280px' }}>
-                    <Routes>
-                        <Route path="/dashboard" element={<Dashboard />} />
-                        <Route path="/new-request" element={<RoleRoute roles={getAllowedRoles('/new-request')}><NewRequest /></RoleRoute>}/>
-                        <Route path="/requests/detail/:requestId" element={<RoleRoute roles={getAllowedRoles('/requests')}><RequestDetailsPage /></RoleRoute>}/>
-                        <Route path="/requests/:type" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
-                        <Route path="/requests" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
-                        <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
-                        <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
-                        <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
-                        <Route path="/ai-chat" element={<AIChat />} />
-                        <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
-                        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-                    </Routes>
-                </Content>
-            </Layout>
+  return (
+    <Layout style={{ minHeight: "100vh" }}>
+      <Sider
+        collapsed={collapsed}
+        collapsible
+        trigger={null}
+        className="sidebar"
+        width={220}
+        theme={isDark ? "dark" : "light"}
+      >
+        <Logo collapsed={collapsed} isDark={isDark} />
+        <MenuList />
+      </Sider>
 
-            {/* Session timeout warning — shown 1 minute before auto-logout */}
-            <Modal
-                title="Session Expiring"
-                open={showWarning}
-                onOk={dismissWarning}
-                onCancel={handleLogout}
-                okText="Stay Logged In"
-                cancelText="Log Out"
-                closable={false}
-                mask={{ closable: false }}
-            >
-                <p>Your session will expire in <strong>{secondsLeft}</strong> seconds due to inactivity.</p>
-                <p>Click "Stay Logged In" to continue, or you will be logged out automatically.</p>
-            </Modal>
-        </Layout>
-    );
+      <Layout>
+        <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
+
+        <Content style={{ padding: "24px", minHeight: "280px" }}>
+          <Routes>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/new-request" element={<NewRequest />} />
+            <Route
+              path="/requests/detail/:requestId"
+              element={<RequestDetailsPage />}
+            />
+            <Route path="/requests/:type" element={<Requests />} />
+            <Route path="/requests" element={<Requests />} />
+            <Route
+              path="/users"
+              element={
+                <RoleRoute roles={getAllowedRoles("/users")}>
+                  <Users />
+                </RoleRoute>
+              }
+            />
+            <Route path="/ai-chat" element={<AIChat />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </Content>
+      </Layout>
+
+      <Modal
+        title="Session Expiring"
+        open={showWarning}
+        onOk={dismissWarning}
+        onCancel={handleLogout}
+        okText="Stay Logged In"
+        cancelText="Log Out"
+        closable={false}
+        maskClosable={false}
+      >
+        <p>
+          Your session will expire in <strong>{secondsLeft}</strong> seconds due
+          to inactivity.
+        </p>
+        <p>
+          Click "Stay Logged In" to continue, or you will be logged out
+          automatically.
+        </p>
+      </Modal>
+    </Layout>
+  );
 };
 
 function App() {
-    const { loading } = useAuth();
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        }
+      />
 
-    // Wait for Firebase auth + Firestore role check before rendering routes
-    if (loading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-                <Spin size="large" />
-            </div>
-        );
-    }
-
-    return (
-        <Routes>
-            <Route path="/" element={<Login />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/*" element={<MainLayout />} />
-        </Routes>
-    );
+      <Route element={<ProtectedRoute />}>
+        <Route path="/*" element={<MainLayout />} />
+      </Route>
+    </Routes>
+  );
 }
 
 export default App;
