@@ -4,12 +4,13 @@ import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from "../contexts/ThemeContext";
 import { formatStatus } from "../utils/statusHelpers";
+import { useNavigate } from "react-router-dom";
 
 const { Title, Text } = Typography;
 
 export default function Reconciliation() {
     const { isDark } = useThemeMode();
-
+    const navigate = useNavigate();
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -41,7 +42,7 @@ export default function Reconciliation() {
             try {
                 const q = query(
                     collection(db, "requests"),
-                    where("request_type", "==", "reconcilliation")
+                    where("request_type", "==", "reconciliation")
                 );
                 const snapshot = await getDocs(q);
                 const results = snapshot.docs.map((doc) => ({
@@ -90,6 +91,7 @@ export default function Reconciliation() {
                 { text: "Submitted for Processing", value: "submitted_for_processing" },
                 { text: "Completed", value: "completed" },
                 { text: "Rejected", value: "rejected" },
+                { text: "Updated by Requester", value: "updated_by_requester"},
             ],
             onFilter: (value, record) => record.status === value,
             render: (status) => {
@@ -146,6 +148,10 @@ export default function Reconciliation() {
                 pagination={{ pageSize: 10 }}
                 scroll={{ x: 800 }}
                 style={{ marginTop: 24 }}
+                onRow={(record) =>({
+                    onClick:() => navigate(`/requests/detail/${record.id}`),
+                    style: { cursor: "pointer"},
+                })}
             />
         </div>
     );

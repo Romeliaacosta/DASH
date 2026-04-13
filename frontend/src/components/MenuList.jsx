@@ -41,7 +41,7 @@ const MenuList = () => {
             icon: <DollarOutlined />,
             label: 'Financial',
             children: [
-                { key: '/requests/reconcilliation', label: <Link to="/requests/reconcilliation">Reconciliation</Link> },
+                { key: '/requests/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> },
                 { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
                 { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
                 { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
