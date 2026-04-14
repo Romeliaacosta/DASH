@@ -302,7 +302,6 @@ const RequestDetailsPage = () => {
                                     </Button>
                                 </>
                             ) : (
-                                // Change the button text logic to this:
                                 <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
                                     {role !== 'admin' && role !== 'superuser' && request.requester === user.uid 
                                         ? "Fix & Reply" 
