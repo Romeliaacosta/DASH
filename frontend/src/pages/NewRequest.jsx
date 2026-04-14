@@ -18,7 +18,6 @@ const NewRequest = () => {
     // When navigating from a type-specific requests page (e.g. /requests/voucher),
     // the button passes the type via router state so we can pre-select the form
     //can also navigate from AIChat, and info is passed in 
-    const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
     const [selectedFormType, setSelectedFormType] = useState(null);
 
     // keep extractedFields in state so it isn't lost if location.state changes before DynamicForm mounts
@@ -37,7 +36,7 @@ const NewRequest = () => {
         setSelectedFormType(config);
         setExtractedFields(location.state?.extractedFields ?? {});
         setPreloadedDocs(location.state?.preloadedDocs ?? []);
-    }, [location.state, configsLoading]);
+    }, [location.state, configsLoading, FORM_CONFIGS]);
 
     //show loading spinner while configs are loading
     if (configsLoading) return <div style={{ padding: 20 }}><Spin /></div>;
