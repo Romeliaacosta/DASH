@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover } from 'antd';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
@@ -60,10 +60,6 @@ const RequestDetailsPage = () => {
     //for editing
     const [isEditing, setIsEditing] = useState(false);
     const [editedRequest, setEditedRequest] = useState(null);
-    //update editedRequest whenever the main request is loaded
-    useEffect(() => {
-        if (request) setEditedRequest(request);
-    }, [request]);
 
     //get the request's document from Firestore when page loads
     useEffect(() => {
@@ -118,6 +114,7 @@ const RequestDetailsPage = () => {
             const docRef = doc(db, "requests", requestId);
             //remove 'id' from the object before saving to Firestore
             const { id: _id, ...dataToSave } = editedRequest;
+            dataToSave.updated_at = new Date();
             await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);
@@ -219,53 +216,45 @@ const RequestDetailsPage = () => {
     if (!request) return <Empty description="Request not found" />;
 
     //allows the user to commit a comment without having to click the global Save button at the top of the page
-    const saveIndividualComment = async (fieldKey, passedThread = null) => {
+    const saveIndividualComment = async (fieldKey, updatedThread) => {
         try {
             setLoading(true);
             const docRef = doc(db, "requests", requestId);
-            
-            const thread = passedThread || editedRequest.field_comments?.[fieldKey] || [];
-            const updatedComments = { ...editedRequest.field_comments, [fieldKey]: thread };
-
-            if (thread.length === 0) {
-                delete updatedComments[fieldKey];
-            }
-
-            const { id: _id, ...fieldsToSave } = editedRequest; 
+            const newCommentsDict = { ...(request.field_comments || {}), [fieldKey]: updatedThread };
             
             let newStatus = request.status;
-            const lastMessage = thread[thread.length - 1];
+            const currentUserRole = role; 
+            const currentUserId = user.uid;
 
-            if (lastMessage) {
-                if (lastMessage.role === 'admin' || lastMessage.role === 'superuser') {
-                    newStatus = 'pending_info';
-                } else if (lastMessage.uid === request.requester) {
-                    newStatus = 'updated_by_requester';
-                }
+            //determine status based on who is sending the message
+            if (currentUserRole === 'admin' || currentUserRole === 'superuser') {
+                newStatus = 'pending_info';
+            } else if (currentUserId === request.requester) {
+                //if the person who created the request sends a comment, it signals they've provided an update
+                newStatus = 'updated_by_requester';
             }
 
-            const finalData = {
-                ...fieldsToSave,     //saves the edits
-                field_comments: updatedComments,
+            const updatePayload = {
+                field_comments: newCommentsDict,
                 status: newStatus,
                 updated_at: new Date() 
             };
 
-            //update Firestore with everything
-            await updateDoc(docRef, finalData);
+            await updateDoc(docRef, updatePayload);
 
-            //sync local state
-            setRequest(finalData);
-            setEditedRequest(finalData);
+            setRequest(prev => ({ ...prev, ...updatePayload }));
+            setEditedRequest(prev => ({ ...prev, ...updatePayload }));
             
-            message.success("Changes and reply saved!");
+            message.success("Reply saved! (Other field changes are still pending)");
         } catch (error) {
-            console.error("Save error:", error);
-            message.error("Failed to save changes.");
+            console.error("Comment Save error:", error);
+            message.error("Failed to save reply.");
         } finally {
             setLoading(false);
         }
     };
+
+    const hasAnyComments = request?.field_comments && Object.keys(request.field_comments).length > 0;
 
     return (
         <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
@@ -302,7 +291,7 @@ const RequestDetailsPage = () => {
                             1. you are admin
                             2. you are front desk & are labeled as assignee
                             3. allow faculty if they own the request and its pending info */}
-                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.status === 'pending_info' && request.requester === user.uid)) && (
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || ((request.status === 'pending_info' || request.status === 'updated_by_requester') && request.requester === user.uid)) && (
                             isEditing ? (
                                 <>
                                     <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
@@ -313,8 +302,11 @@ const RequestDetailsPage = () => {
                                     </Button>
                                 </>
                             ) : (
+                                // Change the button text logic to this:
                                 <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                    {request.status === 'pending_info' && request.requester === user.uid ? "Fix & Reply" : "Edit & Comment"}
+                                    {role !== 'admin' && role !== 'superuser' && request.requester === user.uid 
+                                        ? "Fix & Reply" 
+                                        : "Edit & Comment"}
                                 </Button>
                             )
                         )}
@@ -322,6 +314,17 @@ const RequestDetailsPage = () => {
                     </Space>
                 }
             >
+            {/* banner alert if there is comments */}
+            {hasAnyComments && (
+                <Alert
+                    message="Action Required"
+                    description="This request has comments or flags on specific fields. Please review the highlighted rows below."
+                    type="warning"
+                    showIcon
+                    closable
+                    style={{ marginBottom: '24px' }}
+                />
+            )}
                
                 {/* displaying request fields */}
                 <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
@@ -331,8 +334,14 @@ const RequestDetailsPage = () => {
                         const thread = editedRequest.field_comments?.[key] || [];
                         const hasComment = Array.isArray(thread) ? thread.length > 0 : !!thread; 
                         const isFieldActive = activeCommentField === key;
+                        //highlight logic
+                        const highlightStyle = hasComment ? {
+                            backgroundColor: isDark ? 'rgba(255, 169, 64, 0.15)' : 'rgba(255, 251, 230, 1)',
+                            borderLeft: '4px solid #faad14'
+                        } : {};
                         //logic for who can edit what
-                        const canUserEditField = isEditing && !isTimestamp && (
+                        const isStrictlyReadOnly = readOnlyInEditMode.has(key) || isTimestamp;
+                        const canUserEditField = isEditing && !isStrictlyReadOnly && (
                             (role === 'superuser' || role === 'admin') || //admins can edit everything
                             (!readOnlyInEditMode.has(key) && (
                                 //if user is the requester they can only edit if the field has a comment/flag
@@ -341,15 +350,7 @@ const RequestDetailsPage = () => {
                         );
 
                         return (
-                            <Descriptions.Item 
-                                key={key} 
-                                label={formatLabel(key)}
-                                contentStyle={{ 
-                                    position: 'relative',
-                                    backgroundColor: hasComment ? (isDark ? '#332b00' : '#fffbe6') : 'transparent',
-                                    transition: 'background-color 0.3s ease'
-                                }}
-                            >
+                            <Descriptions.Item key={key} label={formatLabel(key)} contentStyle={highlightStyle}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                     {/* field content */}
                                     <div style={{ flex: 1 }}>
@@ -407,7 +408,6 @@ const RequestDetailsPage = () => {
                                                                 <div key={i} style={{ 
                                                                     padding: '8px', 
                                                                     borderRadius: '8px',
-                                                                    background: isDark ? '#1f1f1f' : '#f9f9f9',
                                                                     borderLeft: msg.role === 'admin' || msg.role === 'superuser' ? '3px solid #1890ff' : '3px solid #52c41a'
                                                                 }}>
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
