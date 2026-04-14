@@ -6,7 +6,7 @@ from app.firebase import get_firestore_client
 
 router = APIRouter(prefix="/api", tags=["inventory"])
 
-ALLOWED_ROLES = ["admin", "front_desk"]
+ALLOWED_ROLES = ["superuser", "admin", "front_desk"]
 
 
 def get_current_user(authorization: Optional[str] = Header(default=None)):

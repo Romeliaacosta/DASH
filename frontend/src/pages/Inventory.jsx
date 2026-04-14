@@ -126,7 +126,6 @@ export default function Inventory() {
     }
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchInventory depends on user which is already in deps
   useEffect(() => {
     if (authLoading) return;
 
@@ -137,6 +136,7 @@ export default function Inventory() {
     }
 
     fetchInventory();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchInventory depends on user which is already in deps
   }, [authLoading, user]);
 
   const lowStockItems = useMemo(() => {
@@ -396,7 +396,7 @@ export default function Inventory() {
 
       {(lowStockItems.length > 0 || outOfStockItems.length > 0) && (
         <Alert
-          message={`Low stock: ${lowStockItems.length} • Out of stock: ${outOfStockItems.length}`}
+          title={`Low stock: ${lowStockItems.length} • Out of stock: ${outOfStockItems.length}`}
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
@@ -423,7 +423,7 @@ export default function Inventory() {
         }}
         footer={null}
         title="Add Item"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={addForm} layout="vertical" onFinish={handleAddItem}>
           <Form.Item
@@ -482,7 +482,7 @@ export default function Inventory() {
         }}
         footer={null}
         title="Edit Item"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={editForm} layout="vertical" onFinish={handleEditItem}>
           <Form.Item
