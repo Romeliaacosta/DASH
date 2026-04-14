@@ -16,6 +16,14 @@ ALLOWED_CATEGORIES = [
     "Miscellaneous",
 ]
 
+ALLOWED_LOCATIONS = [
+    "Front Desk",
+    "Storage Room",
+    "Office",
+    "Lab",
+    "Back Room",
+]
+
 
 def require_roles(allowed_roles: list[str]):
     def checker(user=Depends(get_current_user)):
@@ -105,12 +113,7 @@ def get_inventory(user=Depends(require_roles(["admin", "front_desk"]))):
 def get_checkout_history(user=Depends(require_roles(["admin", "front_desk"]))):
     try:
         db = get_firestore_client()
-        docs = (
-            db.collection("inventory_checkout_history")
-            .order_by("timestamp", direction="DESCENDING")
-            .limit(25)
-            .stream()
-        )
+        docs = db.collection("inventory_checkout_history").stream()
 
         history = []
         for doc in docs:
@@ -118,7 +121,12 @@ def get_checkout_history(user=Depends(require_roles(["admin", "front_desk"]))):
             entry["id"] = doc.id
             history.append(entry)
 
-        return {"status": "success", "data": history}
+        history.sort(
+            key=lambda x: x.get("timestamp", ""),
+            reverse=True,
+        )
+
+        return {"status": "success", "data": history[:25]}
     except HTTPException:
         raise
     except Exception as e:
@@ -137,11 +145,17 @@ def add_inventory_item(
         db = get_firestore_client()
 
         clean_category = item.category.strip()
-
         if clean_category not in ALLOWED_CATEGORIES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid category selected",
+            )
+
+        clean_location = item.location.strip()
+        if clean_location not in ALLOWED_LOCATIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid location selected",
             )
 
         new_item = {
@@ -149,7 +163,7 @@ def add_inventory_item(
             "category": clean_category,
             "quantity": item.quantity,
             "status": compute_status(item.quantity),
-            "location": item.location.strip(),
+            "location": clean_location,
         }
 
         _, doc_ref = db.collection("inventory").add(new_item)
@@ -201,7 +215,6 @@ def update_inventory_item(
 
         if "category" in update_data and update_data["category"] is not None:
             update_data["category"] = update_data["category"].strip()
-
             if update_data["category"] not in ALLOWED_CATEGORIES:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -210,6 +223,11 @@ def update_inventory_item(
 
         if "location" in update_data and update_data["location"] is not None:
             update_data["location"] = update_data["location"].strip()
+            if update_data["location"] not in ALLOWED_LOCATIONS:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid location selected",
+                )
 
         if "quantity" in update_data:
             update_data["status"] = compute_status(update_data["quantity"])

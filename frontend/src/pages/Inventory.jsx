@@ -41,6 +41,13 @@ const CATEGORY_OPTIONS = [
   "Miscellaneous",
 ];
 
+const LOCATION_OPTIONS = [
+  "Front Desk",
+  "Storage Room",
+  "Office",
+  "Lab",
+  "Back Room",
+];
 export default function Inventory() {
   const { token } = theme.useToken();
   const { user, loading: authLoading } = useAuth();
@@ -86,7 +93,7 @@ export default function Inventory() {
     itemName: values.itemName?.trim(),
     category: values.category,
     quantity: Number(values.quantity),
-    location: values.location?.trim(),
+    location: values.location,
   });
 
   const getItemStatus = (item) => {
@@ -787,15 +794,18 @@ export default function Inventory() {
           </Form.Item>
 
           <Form.Item
-            name="location"
-            label="Location"
-            rules={[
-              { required: true, message: "Please enter the location" },
-              { whitespace: true, message: "Location cannot be empty" },
-            ]}
-          >
-            <Input />
-          </Form.Item>
+        name="location"
+        label="Location"
+        rules={[{ required: true, message: "Please select a location" }]}
+>
+       <Select placeholder="Select location">
+        {LOCATION_OPTIONS.map((loc) => (
+       <Select.Option key={loc} value={loc}>
+        {loc}
+      </Select.Option>
+        ))}
+        </Select>
+        </Form.Item>
 
           <Button type="primary" htmlType="submit" loading={submitting} block>
             Save
