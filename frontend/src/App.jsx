@@ -17,8 +17,10 @@ import Accounts from './pages/Accounts';
 import AuditLog from './pages/AuditLog';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
+import Inventory from './pages/Inventory';
 import { getAllowedRoles } from './config/roleConfig';
 import { useThemeMode } from './contexts/ThemeContext';
+import Reconciliation from './pages/Reconciliation';
 
 const { Sider, Content } = Layout;
 
@@ -92,6 +94,7 @@ const MainLayout = () => {
   const { isDark } = useThemeMode();
   const { user } = useAuth();
 
+<<<<<<< HEAD
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Sider
@@ -105,6 +108,34 @@ const MainLayout = () => {
         <Logo collapsed={collapsed} isDark={isDark} />
         <MenuList />
       </Sider>
+=======
+    return (
+        <Layout style={{ minHeight: '100vh' }}>
+            <Sider collapsed={collapsed} collapsible trigger={null} className="sidebar" width={220} theme={isDark ? 'dark' : 'light'} style={isDark ? {} : { background: '#ffffff', borderRight: '1px solid #e5e7eb' }}>
+                <Logo collapsed={collapsed} isDark={isDark} />
+                <MenuList />
+            </Sider>
+            <Layout>
+                <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
+                <Content style={{ padding: '24px', minHeight: '280px' }}>
+                    <Routes>
+                        <Route path="/dashboard" element={<Dashboard />} />
+                        <Route path="/new-request" element={<RoleRoute roles={getAllowedRoles('/new-request')}><NewRequest /></RoleRoute>}/>
+                        <Route path="/requests/detail/:requestId" element={<RoleRoute roles={getAllowedRoles('/requests')}><RequestDetailsPage /></RoleRoute>}/>
+                        <Route path="/requests/:type" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
+                        <Route path="/requests" element={<RoleRoute roles={getAllowedRoles('/requests')}><Requests /></RoleRoute>} />
+                        <Route path="/users" element={<RoleRoute roles={getAllowedRoles('/users')}><Users /></RoleRoute>} />
+                        <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
+                        <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
+                        <Route path="/ai-chat" element={<AIChat />} />
+                        <Route path="/reconciliation" element={<RoleRoute roles={getAllowedRoles('/reconciliation')}><Reconciliation /></RoleRoute>} />
+                        <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
+                        <Route path="/inventory" element={<RoleRoute roles={getAllowedRoles('/inventory')}><Inventory /></RoleRoute>} />
+                        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                    </Routes>
+                </Content>
+            </Layout>
+>>>>>>> ec5782a1889004ac7929b01b7107166797aabb32
 
       <Layout>
         <AppHeader collapsed={collapsed} setCollapsed={setCollapsed} />
