@@ -45,14 +45,17 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
 
 #update request status (admin only)
 @router.patch("/{request_id}/{new_status}")
-def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
-    """Update the status of a request."""
+def update_status(
+    request_id: str,
+    new_status: str,
+    body: dict = Body(default={}),
+    authorization: Optional[str] = Header(default=None)
+):
     user = get_current_user(authorization)
 
-    #TODO: uncomment this when we have a proper admin system and roles
-    #if not user.get("admin", False): 
-    #    raise HTTPException(status_code=403, detail="Forbidden.")
-    
+    if not user.get("admin", False):
+        raise HTTPException(status_code=403, detail="Forbidden.")
+
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
     
