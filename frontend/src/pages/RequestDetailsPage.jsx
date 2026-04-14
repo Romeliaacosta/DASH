@@ -174,7 +174,7 @@ const RequestDetailsPage = () => {
         
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
         
-        //define common order (ensure COMMON_FIELDS_ORDER is defined at the top of your file)
+        //define common order
         const commonOrder = [
             'request_id',
             'requester',
