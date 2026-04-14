@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover } from 'antd';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
 import { FORM_CONFIGS } from '../config/formConfigs';
@@ -30,10 +30,12 @@ const RequestDetailsPage = () => {
 
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [userMap, setUserMap] = useState({});
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
-    const [userMap, setUserMap] = useState({});
+    const [activeCommentField, setActiveCommentField] = useState(null);
     const config = FORM_CONFIGS[request?.request_type];
+    const [replyText, setReplyText] = useState('');
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -71,9 +73,34 @@ const RequestDetailsPage = () => {
                 const docSnap = await getDoc(docRef);
                 
                 if (docSnap.exists()) {
-                    const data = { id: docSnap.id, ...docSnap.data() };
+                    const rawData = docSnap.data();
+                    const rawComments = rawData.field_comments || {};
+                    const migratedComments = {};
+
+                    Object.keys(rawComments).forEach(key => {
+                        const val = rawComments[key];
+                        if (typeof val === 'string') {
+                            migratedComments[key] = [{
+                                text: val,
+                                userName: "System Update", 
+                                role: "admin",
+                                timestamp: rawData.updated_at?.toDate ? rawData.updated_at.toDate().toISOString() : new Date().toISOString()
+                            }];
+                        } else {
+                            migratedComments[key] = val;
+                        }
+                    });
+
+                    const data = { 
+                        id: docSnap.id, 
+                        ...rawData, 
+                        field_comments: migratedComments 
+                    };
+
                     setRequest(data);
                     setEditedRequest(data);
+                } else {
+                    message.error("Request not found");
                 }
             } catch (error) {
                 console.error("Error fetching request:", error);
@@ -94,6 +121,7 @@ const RequestDetailsPage = () => {
             await updateDoc(docRef, dataToSave);
             setRequest(editedRequest); //update
             setIsEditing(false);
+            setActiveCommentField(null); //close any open bubbles
         } catch (error) {
             console.error("Error updating document:", error);
             message.error("Failed to update request.");
@@ -126,18 +154,45 @@ const RequestDetailsPage = () => {
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
     const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
 
+    const updateFieldComment = (field, value) => {
+        setEditedRequest({
+            ...editedRequest,
+            field_comments: {
+                ...editedRequest.field_comments,
+                [field]: value
+            }
+        });
+    };
+
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
     const getOrderedEntries = () => {
         if (!editedRequest) return [];
-        const allKeys = Object.keys(editedRequest).filter(k => !hiddenFields.has(k));
+        
+        //filter out the internal fields and the comments object itself
+        const internalKeys = new Set([...hiddenFields, 'field_comments']);
+        const allKeys = Object.keys(editedRequest).filter(k => !internalKeys.has(k));
+        
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
-        const knownKeys = new Set([...COMMON_FIELDS_ORDER, ...typeSpecificKeys]);
+        
+        //define common order (ensure COMMON_FIELDS_ORDER is defined at the top of your file)
+        const commonOrder = [
+            'request_id',
+            'requester',
+            'assignee',
+            'submitted_at',
+            'dueDate',
+            'updated_at',
+        ];
+
+        const knownKeys = new Set([...commonOrder, ...typeSpecificKeys]);
         const extraKeys = allKeys.filter(k => !knownKeys.has(k));
+
         const ordered = [
-            ...COMMON_FIELDS_ORDER.filter(k => allKeys.includes(k)),
+            ...commonOrder.filter(k => allKeys.includes(k)),
             ...typeSpecificKeys.filter(k => allKeys.includes(k)),
             ...extraKeys,
         ];
+
         return ordered.map(k => [k, editedRequest[k]]);
     };
 
@@ -162,6 +217,55 @@ const RequestDetailsPage = () => {
     
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
+
+    //allows the user to commit a comment without having to click the global Save button at the top of the page
+    const saveIndividualComment = async (fieldKey, passedThread = null) => {
+        try {
+            setLoading(true);
+            const docRef = doc(db, "requests", requestId);
+            
+            const thread = passedThread || editedRequest.field_comments?.[fieldKey] || [];
+            const updatedComments = { ...editedRequest.field_comments, [fieldKey]: thread };
+
+            if (thread.length === 0) {
+                delete updatedComments[fieldKey];
+            }
+
+            const { id: _id, ...fieldsToSave } = editedRequest; 
+            
+            let newStatus = request.status;
+            const lastMessage = thread[thread.length - 1];
+
+            if (lastMessage) {
+                if (lastMessage.role === 'admin' || lastMessage.role === 'superuser') {
+                    newStatus = 'pending_info';
+                } else if (lastMessage.uid === request.requester) {
+                    newStatus = 'updated_by_requester';
+                }
+            }
+
+            const finalData = {
+                ...fieldsToSave,     //saves the edits
+                field_comments: updatedComments,
+                status: newStatus,
+                updated_at: new Date() 
+            };
+
+            //update Firestore with everything
+            await updateDoc(docRef, finalData);
+
+            //sync local state
+            setRequest(finalData);
+            setEditedRequest(finalData);
+            
+            message.success("Changes and reply saved!");
+        } catch (error) {
+            console.error("Save error:", error);
+            message.error("Failed to save changes.");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     return (
         <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
@@ -196,20 +300,21 @@ const RequestDetailsPage = () => {
                     <Space>
                         {/* edit/save buttons should only be visible if 
                             1. you are admin
-                            2. you are front desk & are labeled as assignee */}
-                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid)) && (
+                            2. you are front desk & are labeled as assignee
+                            3. allow faculty if they own the request and its pending info */}
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.status === 'pending_info' && request.requester === user.uid)) && (
                             isEditing ? (
                                 <>
                                     <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
                                         Cancel
                                     </Button>
                                     <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
-                                        Save
+                                        Save All Changes
                                     </Button>
                                 </>
                             ) : (
                                 <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                    Edit
+                                    {request.status === 'pending_info' && request.requester === user.uid ? "Fix & Reply" : "Edit & Comment"}
                                 </Button>
                             )
                         )}
@@ -217,80 +322,164 @@ const RequestDetailsPage = () => {
                     </Space>
                 }
             >
-                {/* display status message at the top */}
-                {request.status_message && (
-                    <Alert
-                        title={<Text strong>Status Message</Text>}
-                        description={<Text style={{ fontSize: '16px' }}>{request.status_message}</Text>}
-                        type="info"
-                        showIcon
-                        style={{ marginBottom: '20px', borderLeft: '5px solid #1890ff' }}
-                    />
-                )}
+               
                 {/* displaying request fields */}
                 <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
                 contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
                     {getOrderedEntries().map(([key, value]) => {
-                        //check if it's a Firebase timestamp
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
+                        const thread = editedRequest.field_comments?.[key] || [];
+                        const hasComment = Array.isArray(thread) ? thread.length > 0 : !!thread; 
+                        const isFieldActive = activeCommentField === key;
+                        //logic for who can edit what
+                        const canUserEditField = isEditing && !isTimestamp && (
+                            (role === 'superuser' || role === 'admin') || //admins can edit everything
+                            (!readOnlyInEditMode.has(key) && (
+                                //if user is the requester they can only edit if the field has a comment/flag
+                                (request.requester === user.uid && hasComment)
+                            ))
+                        );
 
                         return (
-                            <Descriptions.Item key={key} label={formatLabel(key)}>
-                                {isEditing && !isTimestamp ? (
-                                    readOnlyInEditMode.has(key) ? (
-                                        key === 'supporting_documents' ? (
-                                            value?.length > 0
-                                                ? <Space direction="vertical" size={2}>
-                                                    {value.map((doc, i) => (
-                                                        <a key={i} href={doc.url} target="_blank" rel="noreferrer">
-                                                            <PaperClipOutlined style={{ marginRight: 6 }} />
-                                                            {doc.name}
-                                                        </a>
-                                                    ))}
-                                                  </Space>
-                                                : <Text type="secondary">—</Text>
+                            <Descriptions.Item 
+                                key={key} 
+                                label={formatLabel(key)}
+                                contentStyle={{ 
+                                    position: 'relative',
+                                    backgroundColor: hasComment ? (isDark ? '#332b00' : '#fffbe6') : 'transparent',
+                                    transition: 'background-color 0.3s ease'
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                    {/* field content */}
+                                    <div style={{ flex: 1 }}>
+                                        {canUserEditField ? (
+                                            key === 'assignee' ? (
+                                                <Select
+                                                    value={value}
+                                                    style={{ width: '100%' }}
+                                                    onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
+                                                    options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
+                                                    showSearch
+                                                />
+                                            ) : (
+                                                <Input
+                                                    value={value}
+                                                    onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
+                                                />
+                                            )
                                         ) : (
-                                        <Text type="secondary">{userMap[value] || value || "—"}</Text>
-                                    )) : key === 'assignee' ? (
-                                        <Select
-                                            value={value}
-                                            style={{ width: '100%' }}
-                                            onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
-                                            options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
-                                            showSearch
-                                        />
-                                    ) : (
-                                        <Input
-                                            value={value}
-                                            onChange={(e) => setEditedRequest({
-                                                ...editedRequest,
-                                                [key]: e.target.value
-                                            })}
-                                        />
-                                    )
-                                ) : (
-                                    // Display Logic
-                                    isTimestamp
-                                        ? value.toDate().toLocaleDateString()
-                                        : (key === 'requester' || key === 'assignee')
-                                            ? (userMap[value] || '—')
-                                            : key === 'supporting_documents'
-                                                ? (value?.length > 0
-                                                    ? <Space direction="vertical" size={2}>
+                                            isTimestamp ? value.toDate().toLocaleDateString() :
+                                            (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
+                                            key === 'supporting_documents' ? (
+                                                value?.length > 0 ? (
+                                                    <Space direction="vertical" size={2}>
                                                         {value.map((doc, i) => (
                                                             <a key={i} href={doc.url} target="_blank" rel="noreferrer">
-                                                                <PaperClipOutlined style={{ marginRight: 6 }} />
-                                                                {doc.name}
+                                                                <PaperClipOutlined style={{ marginRight: 6 }} /> {doc.name}
                                                             </a>
                                                         ))}
                                                     </Space>
-                                                    : '—')
-                                                : String(value ?? '—')
-                                )}
+                                                ) : '—'
+                                            ) : String(value ?? '—')
+                                        )}
+                                    </div>
+
+                                    {/* chat bubble wrapped in popover */}
+                                    {(isEditing || hasComment) && (
+                                        <Popover
+                                            open={isFieldActive} 
+                                            onOpenChange={(visible) => setActiveCommentField(visible ? key : null)}
+                                            trigger="click"
+                                            placement="left" //placement left or right depending on screen space
+                                            content={
+                                                <div style={{ width: '300px', padding: '4px' }}>
+                                                    {/* header in thread */}
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                                        <Text strong style={{ fontSize: '12px', color: 'gray' }}>CONVERSATION</Text>
+                                                        <Button type="text" size="small" onClick={() => setActiveCommentField(null)} icon={<CloseCircleOutlined />} />
+                                                    </div>
+
+                                                    {/* message history */}
+                                                    <div style={{ maxHeight: '250px', overflowY: 'auto', marginBottom: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                        {Array.isArray(thread) && thread.length > 0 ? (
+                                                            thread.map((msg, i) => (
+                                                                <div key={i} style={{ 
+                                                                    padding: '8px', 
+                                                                    borderRadius: '8px',
+                                                                    background: isDark ? '#1f1f1f' : '#f9f9f9',
+                                                                    borderLeft: msg.role === 'admin' || msg.role === 'superuser' ? '3px solid #1890ff' : '3px solid #52c41a'
+                                                                }}>
+                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                                                        <Text strong style={{ fontSize: '11px' }}>{msg.userName || 'Unknown'}</Text>
+                                                                        <Text type="secondary" style={{ fontSize: '10px' }}>
+                                                                            {msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : ''}
+                                                                        </Text>
+                                                                    </div>
+                                                                    <Text style={{ fontSize: '13px' }}>{msg.text}</Text>
+                                                                </div>
+                                                            ))
+                                                        ) : (
+                                                            <Text type="secondary" italic style={{ fontSize: '12px', textAlign: 'center', display: 'block' }}>
+                                                                No messages yet.
+                                                            </Text>
+                                                        )}
+                                                    </div>
+
+                                                    {/* reply box */}
+                                                    {isEditing && (
+                                                        <Space direction="vertical" style={{ width: '100%' }}>
+                                                            <TextArea 
+                                                                rows={2} 
+                                                                placeholder="Type a reply..." 
+                                                                value={replyText}
+                                                                onChange={e => setReplyText(e.target.value)}
+                                                            />
+                                                            <Button 
+                                                                type="primary" 
+                                                                size="small" 
+                                                                block
+                                                                onClick={async () => {
+                                                                    if (!replyText.trim()) return;
+                                                                    
+                                                                    const newMessage = {
+                                                                        uid: user.uid,
+                                                                        userName: userMap[user.uid] || "User",
+                                                                        role: role,
+                                                                        text: replyText.trim(),
+                                                                        timestamp: new Date().toISOString()
+                                                                    };
+
+                                                                    const updatedThread = Array.isArray(thread) ? [...thread, newMessage] : [newMessage];
+                                                                    
+                                                                    //update local UI state
+                                                                    updateFieldComment(key, updatedThread);
+                                                                    setReplyText('');
+
+                                                                    //pass the new thread directly to the save function
+                                                                    await saveIndividualComment(key, updatedThread); 
+                                                                }}
+                                                            >
+                                                                Reply & Save
+                                                            </Button>
+                                                        </Space>
+                                                    )}
+                                                </div>
+                                            }
+                                        >
+                                            <Button 
+                                                type={hasComment ? "primary" : "default"}
+                                                shape="circle" 
+                                                size="small"
+                                                icon={<CommentOutlined />} 
+                                            />
+                                        </Popover>
+                                    )}
+                                </div>
                             </Descriptions.Item>
                         );
                     })}
-                </Descriptions>
+                        </Descriptions>
 
                 <Divider />
 
@@ -308,12 +497,6 @@ const RequestDetailsPage = () => {
                                         Reject
                                     </Button>
                                 </>
-                            )}
-                            {/* only admin & front desk */}
-                            { (role === 'superuser' || role === 'admin' || role === 'front_desk') && (
-                                <Button icon={<InfoCircleOutlined />} onClick={() => setActiveAction('pending_info')}>
-                                    Request More Info
-                                </Button>
                             )}
                         </Space>
 
