@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
-import { FORM_CONFIGS } from '../config/formConfigs';
+import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
@@ -48,7 +48,7 @@ const recordDetailedFrontendActivity = async (
 
             //only log if the value actually changed
             if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
-                const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                const label = `Change to ${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`;
 
                 //resolve UIDs to names if it's a user-related field
                 if (key === 'assignee' || key === 'requester') {
@@ -64,7 +64,7 @@ const recordDetailedFrontendActivity = async (
         });
 
         if (changes.length === 0 && action !== 'request_created') return;
-        finalDetails = changes.join(' | ');
+        finalDetails = changes.join('\n');
     }
 
     try {
@@ -92,7 +92,8 @@ const COMMON_FIELDS_ORDER = [
 ];
 
 const RequestDetailsPage = () => {
-  const { isDark } = useThemeMode();
+    const { isDark } = useThemeMode();
+    const { formConfigs: FORM_CONFIGS, loading: configsLoading } = useFormConfigs();
     const { requestId } = useParams();
     const navigate = useNavigate();
     const { role, user } = useAuth();
@@ -100,10 +101,10 @@ const RequestDetailsPage = () => {
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
+    const config = FORM_CONFIGS ? FORM_CONFIGS[request?.request_type] : null;
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
     const [activeCommentField, setActiveCommentField] = useState(null);
-    const config = FORM_CONFIGS[request?.request_type];
     const [replyText, setReplyText] = useState('');
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
@@ -234,6 +235,7 @@ const RequestDetailsPage = () => {
                 },
                 body: JSON.stringify({ message }),
             });
+            const displayAction = action.charAt(0).toUpperCase() + action.slice(1);
             await recordDetailedFrontendActivity(
                 `request_${action}`, 
                 requestId, 
@@ -241,7 +243,7 @@ const RequestDetailsPage = () => {
                 {}, 
                 user, 
                 userMap, 
-                `Status changed to ${action}${message ? `: ${message}` : ''}`
+                `Status changed to ${displayAction}${message ? `: ${message}` : ''}`
             );
             navigate('/requests'); 
         } catch (error) {
@@ -314,7 +316,7 @@ const RequestDetailsPage = () => {
     };
 
     //show a spinner while the data is loading
-    if (loading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
+    if (loading || configsLoading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
     
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
@@ -418,7 +420,19 @@ const RequestDetailsPage = () => {
                         open={isHistoryVisible}
                         onCancel={() => setIsHistoryVisible(false)}
                         footer={null}
-                        width={1500}
+                        width={1300}
+                        centered
+                        //this prop ensures the modal body scrolls instead of the whole page
+                        styles={{
+                            body: {
+                                maxHeight: '70vh', 
+                                overflowY: 'auto',
+                                paddingRight: '12px',
+                                // Custom Scrollbar Styling
+                                scrollbarWidth: 'thin',
+                                scrollbarColor: isDark ? '#444 #1d1d1d' : '#ccc #f5f5f5'
+                            }
+                        }}
                         >
                         <RequestAuditLog requestId={requestId} userMap={userMap} />
                         </Modal>
@@ -462,7 +476,7 @@ const RequestDetailsPage = () => {
             )}
                
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
+                <Descriptions bordered column={1} size="large" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
                 contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
                     {getOrderedEntries().map(([key, value]) => {
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
@@ -573,7 +587,7 @@ const RequestDetailsPage = () => {
 
                                                     {/* reply box */}
                                                     {isEditing && (
-                                                        <Space direction="vertical" style={{ width: '100%' }}>
+                                                        <Space orientation="vertical" style={{ width: '100%' }}>
                                                             <TextArea 
                                                                 rows={2} 
                                                                 placeholder="Type a reply..." 

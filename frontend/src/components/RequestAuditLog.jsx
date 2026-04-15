@@ -32,9 +32,6 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             } finally {
                 setLoading(false);
             }
-            //for error handeling
-            const querySnapshot = await getDocs(q);
-            console.log("Found logs:", querySnapshot.size); 
         };
 
         fetchHistory();
@@ -60,7 +57,15 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             title: 'Details',
             dataIndex: 'details',
             key: 'details',
-            render: (text) => <Text style={{ fontSize: '13px' }}>{text || '—'}</Text>,
+            render: (text) => (
+                <div style={{ 
+                    whiteSpace: 'pre-wrap', // This is the magic line for \n
+                    wordWrap: 'break-word',
+                    padding: '4px 0'
+                }}>
+                    {text}
+                </div>
+            ),
         },
         {
             title: 'Performed By',

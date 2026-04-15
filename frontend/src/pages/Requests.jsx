@@ -4,7 +4,7 @@ import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
-import { FORM_CONFIGS } from "../config/formConfigs";
+import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from "../contexts/AuthContext";
 import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
@@ -44,6 +44,7 @@ const TYPE_QUERY_MAP = {
 
 const Requests = () => {
   //get request type from url to filter for each sidebar page
+  const { formConfigs: FORM_CONFIGS} = useFormConfigs();
   const { type } = useParams();
   const {search } = useLocation();
   const navigate = useNavigate();
@@ -224,6 +225,7 @@ const Requests = () => {
       dataIndex: "id",
       key: "id",
       width: "15%",
+      ...makeSearchFilter("id"),
     },
     {
       title: "Type",
