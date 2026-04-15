@@ -1,7 +1,8 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
-// Sprint 6 TODO: add date range filter, action type filter, and export to CSV
+// Sprint 6 TODO: add date range filter and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Card, theme } from 'antd';
+import { Table, Tag, Typography, Card, Input, Button, theme } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
 import { useThemeMode, ACTION_COLORS } from '../contexts/ThemeContext';
@@ -15,6 +16,7 @@ const ACTION_CONFIG = {
     user_disabled:               { category: 'deleted', label: 'User Disabled' },
     // Requests
     request_created:             { category: 'created', label: 'Request Created' },
+    request_updated:             { category: 'updated', label: 'Request Updated' },
     request_status_changed:      { category: 'updated', label: 'Request Status Changed' },
     // Travel authorization
     travel_auth_created:         { category: 'created', label: 'Travel Auth Created' },
@@ -72,11 +74,41 @@ const AuditLog = () => {
         fetchData();
     }, []);
 
+    // reusable column search filter — same pattern as Requests.jsx
+    const makeSearchFilter = (dataIndex, customMap = null) => ({
+        filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
+            <div style={{ padding: 8 }}>
+                <Input
+                    autoFocus
+                    placeholder="Search..."
+                    value={selectedKeys[0]}
+                    onChange={(e) => {
+                        setSelectedKeys(e.target.value ? [e.target.value] : []);
+                        confirm({ closeDropdown: false });
+                    }}
+                    onPressEnter={() => confirm()}
+                    onBlur={() => confirm()}
+                />
+                <Button onClick={() => confirm()} type="primary" size="small" style={{ marginTop: 8, width: '100%' }}>
+                    Search
+                </Button>
+            </div>
+        ),
+        filterIcon: () => <SearchOutlined />,
+        onFilter: (value, record) => {
+            const text = customMap
+                ? (customMap[record[dataIndex]] || '')
+                : (record[dataIndex] || '');
+            return text.toString().toLowerCase().includes(value.toLowerCase());
+        },
+    });
+
     const columns = [
         {
             title: 'Action',
             dataIndex: 'action',
             key: 'action',
+            width: 200,
             filters: Object.entries(ACTION_CONFIG).map(([value, { label }]) => ({ text: label, value })),
             onFilter: (value, record) => record.action === value,
             render: (action) => {
@@ -93,24 +125,36 @@ const AuditLog = () => {
             title: 'Target',
             dataIndex: 'targetName',
             key: 'targetName',
+            width: 180,
+            ...makeSearchFilter('targetName'),
+            sorter: (a, b) => (a.targetName || '').localeCompare(b.targetName || ''),
             render: (name) => <Text strong>{name || '—'}</Text>,
         },
         {
             title: 'Details',
             dataIndex: 'details',
             key: 'details',
+            ...makeSearchFilter('details'),
             render: (details) => details || '—',
         },
         {
             title: 'Performed By',
             dataIndex: 'actorUid',
             key: 'actorUid',
+            width: 150,
+            ...makeSearchFilter('actorUid', userMap),
+            sorter: (a, b) => {
+                const aName = userMap[a.actorUid] || '';
+                const bName = userMap[b.actorUid] || '';
+                return aName.localeCompare(bName);
+            },
             render: (uid) => userMap[uid] || (uid ? '—' : 'System'),
         },
         {
             title: 'Timestamp',
             dataIndex: 'timestamp',
             key: 'timestamp',
+            width: 180,
             sorter: (a, b) => {
                 const aTime = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp);
                 const bTime = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp);
@@ -148,7 +192,7 @@ const AuditLog = () => {
                     loading={loading}
                     pagination={tableParams.pagination}
                     onChange={(pagination) => setTableParams({ pagination })}
-                    scroll={{ x: 800 }}
+                    scroll={{ x: 900 }}
                 />
             </Card>
         </div>
