@@ -11,6 +11,8 @@ from app.routers import users
 from app.firebase import get_firestore_client
 from app.routers import accounts
 from app.routers import inventory
+from app.routers import form_configs_router as form_configs_router
+
 
 app = FastAPI()
 
@@ -38,6 +40,7 @@ app.include_router(ai_chat_router.router)
 
 app.include_router(accounts.router, prefix="/api")
 app.include_router(inventory.router)
+app.include_router(form_configs_router.router)
 
 
 @app.get("/api/health")
