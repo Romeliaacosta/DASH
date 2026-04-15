@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from firebase_admin import auth as firebase_auth
 from app.firebase import get_firestore_client
+from app.activity import log_activity
 
 router = APIRouter(prefix="/api", tags=["inventory"])
 
@@ -124,6 +125,14 @@ def add_inventory_item(
 
         _, doc_ref = db.collection("inventory").add(new_item)
 
+        log_activity(
+            "inventory_item_added",
+            target_uid=doc_ref.id,
+            target_name=new_item["itemName"],
+            details=f"category: {new_item['category']}, qty: {new_item['quantity']}",
+            actor_uid=user.get("uid"),
+        )
+
         return {
             "status": "success",
             "message": "Inventory item added successfully",
@@ -179,7 +188,18 @@ def update_inventory_item(
         if "quantity" in update_data:
             update_data["status"] = compute_status(update_data["quantity"])
 
+        item_name = (doc.to_dict() or {}).get("itemName", item_id)
+
         doc_ref.update(update_data)
+
+        details = ", ".join(f"{k}: {v}" for k, v in update_data.items())
+        log_activity(
+            "inventory_item_updated",
+            target_uid=item_id,
+            target_name=item_name,
+            details=details,
+            actor_uid=user.get("uid"),
+        )
 
         updated_doc = doc_ref.get()
         updated_item = updated_doc.to_dict() or {}
@@ -217,7 +237,16 @@ def delete_inventory_item(
                 detail="Inventory item not found",
             )
 
+        item_name = (doc.to_dict() or {}).get("itemName", item_id)
         doc_ref.delete()
+
+        log_activity(
+            "inventory_item_deleted",
+            target_uid=item_id,
+            target_name=item_name,
+            details="inventory item deleted",
+            actor_uid=user.get("uid"),
+        )
 
         return {
             "status": "success",
