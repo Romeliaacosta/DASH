@@ -4,17 +4,34 @@ import { useState, useEffect } from 'react';
 import { Table, Tag, Typography, Card, theme } from 'antd';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
+import { useThemeMode, ACTION_COLORS } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
 const ACTION_CONFIG = {
-    user_created:  { color: 'green',   label: 'Created' },
-    user_updated:  { color: 'blue',    label: 'Updated' },
-    user_disabled: { color: 'volcano', label: 'Disabled' },
+    // User management
+    user_created:                { category: 'created', label: 'User Created' },
+    user_updated:                { category: 'updated', label: 'User Updated' },
+    user_disabled:               { category: 'deleted', label: 'User Disabled' },
+    // Requests
+    request_created:             { category: 'created', label: 'Request Created' },
+    request_status_changed:      { category: 'updated', label: 'Request Status Changed' },
+    // Travel authorization
+    travel_auth_created:         { category: 'created', label: 'Travel Auth Created' },
+    travel_auth_status_changed:  { category: 'updated', label: 'Travel Auth Status Changed' },
+    // Accounts
+    account_created:             { category: 'created', label: 'Account Created' },
+    account_updated:             { category: 'updated', label: 'Account Updated' },
+    account_deleted:             { category: 'deleted', label: 'Account Deleted' },
+    // Inventory
+    inventory_item_added:        { category: 'created', label: 'Inventory Added' },
+    inventory_item_updated:      { category: 'updated', label: 'Inventory Updated' },
+    inventory_item_deleted:      { category: 'deleted', label: 'Inventory Deleted' },
 };
 
 const AuditLog = () => {
     const { token } = theme.useToken();
+    const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -63,8 +80,13 @@ const AuditLog = () => {
             filters: Object.entries(ACTION_CONFIG).map(([value, { label }]) => ({ text: label, value })),
             onFilter: (value, record) => record.action === value,
             render: (action) => {
-                const config = ACTION_CONFIG[action] || { color: 'default', label: action };
-                return <Tag color={config.color}>{config.label}</Tag>;
+                const config = ACTION_CONFIG[action] || { category: '_default', label: action };
+                const palette = isDark ? ACTION_COLORS.dark : ACTION_COLORS.light;
+                const color = palette[config.category] || palette._default;
+
+                return isDark && color
+                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{config.label}</Tag>
+                    : <Tag color={color}>{config.label}</Tag>;
             },
         },
         {
@@ -115,7 +137,7 @@ const AuditLog = () => {
                 <Title level={3} style={{ margin: 0, color: token.colorText }}>
                     Audit Log
                 </Title>
-                <Text type="secondary">System activity history — user management actions</Text>
+                <Text type="secondary">System activity history</Text>
             </div>
 
             <Card style={{ borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
