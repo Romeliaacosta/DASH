@@ -18,10 +18,10 @@ const ACTION_CONFIG = {
     // Requests
     request_created:             { category: "created", label: "Request Created" },
     request_updated:             { category: "updated", label: "Request Updated" },
+    request_approved:            { category: "created", label: "Request Approved" },
+    request_rejected:            { category: "deleted", label: "Request Rejected" },
     request_status_changed:      { category: "updated", label: "Request Status Changed" },
-    // Travel authorization
-    travel_auth_created:         { category: "created", label: "Travel Auth Created" },
-    travel_auth_status_changed:  { category: "updated", label: "Travel Auth Status Changed" },
+    request_comment_added:       { category: "updated", label: "Comment Added" },
     // Accounts
     account_created:             { category: "created", label: "Account Created" },
     account_updated:             { category: "updated", label: "Account Updated" },
