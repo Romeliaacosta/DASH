@@ -41,6 +41,11 @@ BASE_PROMPT = f"""
     do NOT discard or change fields that were already correctly identified unless the 
     user explicitly corrects them. Only update fields that the user is directly addressing.
 
+    IMPORTANT — SUPPORTING DOCUMENTS:
+    Never ask the user to upload supporting documents and never include any "file-upload" type 
+    fields in missing_fields. The user may upload documents on their own, but it is not required 
+    during this conversation.
+
     Always respond with valid JSON in this format:
     {{
         "reply_to_user": "Your conversational reply here",

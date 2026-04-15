@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThemeMode, STATUS_COLORS } from "../../contexts/ThemeContext";
 import { db } from "../../config/firebaseConfig";
-import { FORM_CONFIGS } from "../../config/formConfigs";
+import { useFormConfigs } from "../../hooks/useFormConfigs";
 import { formatStatus } from "../../utils/statusHelpers";
 
 const { Text } = Typography;
@@ -19,7 +19,7 @@ const { Text } = Typography;
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
 // A single row showing the type, requester, due date, and status
-function RequestRow({ r, userMap }) {
+function RequestRow({ r, userMap, formLabel}) {
   const { isDark } = useThemeMode();
   const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
   const color = palette[r.status] || palette._default;
@@ -32,7 +32,7 @@ function RequestRow({ r, userMap }) {
         <div>
           {/* Look up the human-readable label from formConfigs, fall back to "Request" */}
           <Text strong style={{ fontSize: 16 }}>
-            {FORM_CONFIGS[r.request_type]?.label || "Request"}
+            {formLabel}
           </Text>
           <br />
           <Text type="secondary" style={{ fontSize: 13 }}>
@@ -52,6 +52,7 @@ function RequestRow({ r, userMap }) {
 }
 
 export default function RecentRequestsWidget() {
+  const { formConfigs: FORM_CONFIGS} = useFormConfigs();
   const navigate = useNavigate();
   const { role, user } = useAuth();
   const [requests, setRequests] = useState([]);
@@ -147,7 +148,7 @@ export default function RecentRequestsWidget() {
       ) : recent.length > 0 ? (
         recent.map((r, i) => (
           <div key={r.id}>
-            <RequestRow r={r} userMap={userMap} />
+            <RequestRow r={r} userMap={userMap} formLabel={FORM_CONFIGS[r.request_type]?.label || "Request"}/>
             {/* Divider between rows but not after the last one */}
             {i < recent.length - 1 && <Divider style={{ margin: 0 }} />}
           </div>
