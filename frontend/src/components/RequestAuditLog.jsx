@@ -86,8 +86,10 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             columns={columns} 
             dataSource={logs} 
             rowKey="id" 
-            pagination={{ pageSize: 5 }}
-            size="small"
+            pagination={{ pageSize: 10 }} 
+            size="middle" 
+            //horizontal scrolling
+            scroll={{ x: 800 }} 
         />
     );
 };

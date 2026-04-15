@@ -48,7 +48,6 @@ const recordDetailedFrontendActivity = async (
 
             //only log if the value actually changed
             if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
-                // Format the label (e.g., salary_rate -> Salary Rate)
                 const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
                 //resolve UIDs to names if it's a user-related field
@@ -107,7 +106,7 @@ const RequestDetailsPage = () => {
     const config = FORM_CONFIGS[request?.request_type];
     const [replyText, setReplyText] = useState('');
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
-    
+    const [frontDeskUsers, setFrontDeskUsers] = useState([]);
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -115,13 +114,26 @@ const RequestDetailsPage = () => {
             try {
                 const snapshot = await getDocs(collection(db, "users"));
                 const map = {};
+                const frontDeskList = [];
                 snapshot.docs.forEach((doc) => {
-                    const { firstName, lastName } = doc.data();
-                    if (firstName || lastName) {
-                        map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    const data = doc.data();
+                    const fullName = [data.firstName, data.lastName].filter(Boolean).join(" ");
+                    
+                    if (fullName) {
+                        map[doc.id] = fullName;
+                    }
+
+                    //create the filtered list for the assignee dropdown
+                    if (data.role === 'front_desk') {
+                        frontDeskList.push({
+                            value: doc.id,
+                            label: fullName
+                        });
                     }
                 });
+
                 setUserMap(map);
+                setFrontDeskUsers(frontDeskList);
             } catch (err) {
                 console.error("Failed to fetch users for name lookup:", err);
             }
@@ -222,6 +234,15 @@ const RequestDetailsPage = () => {
                 },
                 body: JSON.stringify({ message }),
             });
+            await recordDetailedFrontendActivity(
+                `request_${action}`, 
+                requestId, 
+                {}, 
+                {}, 
+                user, 
+                userMap, 
+                `Status changed to ${action}${message ? `: ${message}` : ''}`
+            );
             navigate('/requests'); 
         } catch (error) {
             console.error('Action failed:', error);
@@ -336,7 +357,7 @@ const RequestDetailsPage = () => {
                 {}, //empty newData so the loop doesn't run
                 user,
                 userMap,
-                `Comment on [${fieldLabel}]: "${commentText}"` //custom string
+                `Comment on ${fieldLabel}: "${commentText}"` //custom string
             );
 
             setRequest(prev => ({ ...prev, ...updatePayload }));
@@ -397,7 +418,7 @@ const RequestDetailsPage = () => {
                         open={isHistoryVisible}
                         onCancel={() => setIsHistoryVisible(false)}
                         footer={null}
-                        width={800}
+                        width={1500}
                         >
                         <RequestAuditLog requestId={requestId} userMap={userMap} />
                         </Modal>
@@ -471,11 +492,21 @@ const RequestDetailsPage = () => {
                                         {canUserEditField ? (
                                             key === 'assignee' ? (
                                                 <Select
+                                                    showSearch
                                                     value={value}
                                                     style={{ width: '100%' }}
+                                                    placeholder="Select or search front desk staff"
                                                     onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
-                                                    options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
-                                                    showSearch
+                                                    //use front desk users but also add in current assignee if they are missing
+                                                    options={
+                                                        frontDeskUsers.some(u => u.value === value) 
+                                                        ? frontDeskUsers 
+                                                        : [...frontDeskUsers, { value: value, label: userMap[value] || value }]
+                                                    }
+                                                    //filtering logic so typing a name actually works
+                                                    filterOption={(input, option) =>
+                                                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                                                    }
                                                 />
                                             ) : (
                                                 <Input
