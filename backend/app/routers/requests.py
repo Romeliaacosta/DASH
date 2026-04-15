@@ -11,6 +11,7 @@ from app.models.requests import (
     VALID_STATUSES,
 )
 from app.activity import log_activity, get_actor_uid
+from app.firebase import get_firestore_client
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
 
@@ -66,6 +67,13 @@ def update_status(request_id: str, new_status: str, body: dict = Body(default={}
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
     
+    # fetch old status and request type before updating
+    db = get_firestore_client()
+    req_doc = db.collection("requests").document(request_id).get()
+    req_data = req_doc.to_dict() or {} if req_doc.exists else {}
+    old_status = req_data.get("status", "unknown")
+    req_type = req_data.get("request_type", "")
+
     message = body.get("message")
     update_request_status(request_id, new_status, message)
 
@@ -73,7 +81,7 @@ def update_status(request_id: str, new_status: str, body: dict = Body(default={}
         "request_status_changed",
         target_uid=request_id,
         target_name=request_id,
-        details=f"status: {new_status}",
+        details=f"status: {old_status} → {new_status}" + (f" ({req_type})" if req_type else ""),
         actor_uid=user["uid"],
     )
 
