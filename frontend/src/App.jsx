@@ -17,8 +17,10 @@ import Accounts from './pages/Accounts';
 import AuditLog from './pages/AuditLog';
 import useSessionTimeout from './hooks/useSessionTimeout';
 import RequestDetailsPage from './pages/RequestDetailsPage';
+import Inventory from './pages/Inventory';
 import { getAllowedRoles } from './config/roleConfig';
 import { useThemeMode } from './contexts/ThemeContext';
+import Reconciliation from './pages/Reconciliation';
 
 const { Sider, Content } = Layout;
 
@@ -54,7 +56,9 @@ const MainLayout = () => {
                         <Route path="/newhireprogress" element={<RoleRoute roles={getAllowedRoles('/newhireprogress')}><NewHireProgress /></RoleRoute>} />
                         <Route path="/audit-log" element={<RoleRoute roles={getAllowedRoles('/audit-log')}><AuditLog /></RoleRoute>} />
                         <Route path="/ai-chat" element={<AIChat />} />
+                        <Route path="/reconciliation" element={<RoleRoute roles={getAllowedRoles('/reconciliation')}><Reconciliation /></RoleRoute>} />
                         <Route path="/accounts" element={<RoleRoute roles={getAllowedRoles('/accounts')}><Accounts /></RoleRoute>} />
+                        <Route path="/inventory" element={<RoleRoute roles={getAllowedRoles('/inventory')}><Inventory /></RoleRoute>} />
                         <Route path="*" element={<Navigate to="/dashboard" replace />} />
                     </Routes>
                 </Content>
