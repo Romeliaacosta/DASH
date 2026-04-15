@@ -11,8 +11,6 @@ from app.models.travel_authorization import (
     STATUS_APPROVED,
     STATUS_REJECTED,
 )
-from app.activity import log_activity
-
 router = APIRouter(prefix="/api/travel-authorization-request", tags=["Travel Authorization"])
 
 
@@ -47,15 +45,6 @@ def submit_travel_request(
     """Submit a new travel authorization request."""
     user = get_current_user(authorization)
     doc_id = create_travel_authorization_request(data, submitted_by_uid=user["uid"])
-
-    log_activity(
-        "travel_auth_created",
-        target_uid=doc_id,
-        target_name=data.destination,
-        details=f"travel to {data.destination}",
-        actor_uid=user["uid"],
-    )
-
     return {"id": doc_id, "message": "Travel authorization request submitted successfully."}
 
 
@@ -112,16 +101,4 @@ def update_travel_request_status(doc_id: str, action: str, authorization: Option
         raise HTTPException(status_code=404, detail="Request not found.")
 
     update_travel_authorization_status(doc_id, new_status)
-
-    old_status = travel_request.get("status", "unknown")
-    destination = travel_request.get("destination", doc_id)
-
-    log_activity(
-        "travel_auth_status_changed",
-        target_uid=doc_id,
-        target_name=destination,
-        details=f"status: {old_status} → {new_status}",
-        actor_uid=user["uid"],
-    )
-
     return {"id": doc_id, "status": new_status}
