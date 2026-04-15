@@ -188,16 +188,24 @@ def update_inventory_item(
         if "quantity" in update_data:
             update_data["status"] = compute_status(update_data["quantity"])
 
-        item_name = (doc.to_dict() or {}).get("itemName", item_id)
+        old_data = doc.to_dict() or {}
+        item_name = old_data.get("itemName", item_id)
 
         doc_ref.update(update_data)
 
-        details = ", ".join(f"{k}: {v}" for k, v in update_data.items())
+        # log only fields that actually changed, with old → new values
+        changes = []
+        for k, v in update_data.items():
+            if k == "status":
+                continue
+            old_val = old_data.get(k)
+            if old_val != v:
+                changes.append(f"{k}: {old_val} → {v}")
         log_activity(
             "inventory_item_updated",
             target_uid=item_id,
             target_name=item_name,
-            details=details,
+            details=", ".join(changes) if changes else "no field changes",
             actor_uid=user.get("uid"),
         )
 
