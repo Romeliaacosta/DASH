@@ -51,8 +51,8 @@ def submit_travel_request(
     log_activity(
         "travel_auth_created",
         target_uid=doc_id,
-        target_name=doc_id,
-        details="travel authorization submitted",
+        target_name=data.destination,
+        details=f"travel to {data.destination}",
         actor_uid=user["uid"],
     )
 
@@ -113,11 +113,14 @@ def update_travel_request_status(doc_id: str, action: str, authorization: Option
 
     update_travel_authorization_status(doc_id, new_status)
 
+    old_status = travel_request.get("status", "unknown")
+    destination = travel_request.get("destination", doc_id)
+
     log_activity(
         "travel_auth_status_changed",
         target_uid=doc_id,
-        target_name=doc_id,
-        details=f"status: {new_status}",
+        target_name=destination,
+        details=f"status: {old_status} → {new_status}",
         actor_uid=user["uid"],
     )
 
