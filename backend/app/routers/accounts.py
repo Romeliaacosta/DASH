@@ -54,21 +54,27 @@ async def update_account(account_id: str, update_data: AccountUpdate, user=Depen
     try:
         account_ref = db.collection("accounts").document(account_id)
 
-        if not account_ref.get().exists:
+        old_snap = account_ref.get()
+        if not old_snap.exists:
             raise HTTPException(status_code=404, detail="Account not found")
 
+        old_data = old_snap.to_dict() or {}
         data_to_update = update_data.dict(exclude_unset=True)
 
         if data_to_update:
             account_ref.update(data_to_update)
 
-            account_data = account_ref.get().to_dict() or {}
-            details = ", ".join(f"{k}: {v}" for k, v in data_to_update.items())
+            # log only fields that actually changed, with old → new values
+            changes = []
+            for k, v in data_to_update.items():
+                old_val = old_data.get(k)
+                if old_val != v:
+                    changes.append(f"{k}: {old_val} → {v}")
             log_activity(
                 "account_updated",
                 target_uid=account_id,
-                target_name=account_data.get("accountName", account_id),
-                details=details,
+                target_name=old_data.get("accountName", account_id),
+                details=", ".join(changes) if changes else "no field changes",
                 actor_uid=user.get("uid"),
             )
 
