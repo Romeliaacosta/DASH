@@ -17,6 +17,7 @@ const ACTION_CONFIG = {
     user_disabled:               { category: "deleted", label: "User Disabled" },
     // Requests
     request_created:             { category: "created", label: "Request Created" },
+    request_updated:             { category: "updated", label: "Request Updated" },
     request_status_changed:      { category: "updated", label: "Request Status Changed" },
     // Travel authorization
     travel_auth_created:         { category: "created", label: "Travel Auth Created" },
