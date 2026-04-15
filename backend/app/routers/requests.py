@@ -77,11 +77,19 @@ def update_status(request_id: str, new_status: str, body: dict = Body(default={}
     message = body.get("message")
     update_request_status(request_id, new_status, message)
 
+    # use specific action names for approve/reject, generic for other transitions
+    if new_status == "approved":
+        action = "request_approved"
+    elif new_status == "rejected":
+        action = "request_rejected"
+    else:
+        action = "request_status_changed"
+
     log_activity(
-        "request_status_changed",
+        action,
         target_uid=request_id,
         target_name=request_id,
-        details=f"status: {old_status} → {new_status}" + (f" ({req_type})" if req_type else ""),
+        details=f"type: {req_type}, status: {old_status} → {new_status}" if req_type else f"status: {old_status} → {new_status}",
         actor_uid=user["uid"],
     )
 
