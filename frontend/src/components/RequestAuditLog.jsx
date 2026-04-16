@@ -2,10 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { Table, Tag, Typography, Spin, Empty } from 'antd';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
+import { useThemeMode, ACTION_COLORS } from '../contexts/ThemeContext';
 
 const { Text } = Typography;
 
+const ACTION_CONFIG = {
+    request_created:        { category: 'created', label: 'Request Created' },
+    request_updated:        { category: 'updated', label: 'Request Updated' },
+    request_approved:       { category: 'created', label: 'Request Approved' },
+    request_rejected:       { category: 'deleted', label: 'Request Rejected' },
+    request_status_changed: { category: 'updated', label: 'Request Status Changed' },
+    request_comment_added:  { category: 'comment', label: 'Comment Added' },
+};
+
 const RequestAuditLog = ({ requestId, userMap }) => {
+    const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -43,14 +54,13 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             dataIndex: 'action',
             key: 'action',
             render: (action) => {
-                //replace all underscores with spaces
-                const displayAction = action.replace(/_/g, ' ').toUpperCase();
+                const config = ACTION_CONFIG[action] || { category: '_default', label: action.replace(/_/g, ' ').toUpperCase() };
+                const palette = isDark ? ACTION_COLORS.dark : ACTION_COLORS.light;
+                const color = palette[config.category] || palette._default;
 
-                return (
-                    <Tag color={action.includes('created') ? 'green' : action.includes('comment') ? 'orange' : 'blue'}>
-                        {displayAction}
-                    </Tag>
-                );
+                return isDark && color
+                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{config.label}</Tag>
+                    : <Tag color={color}>{config.label}</Tag>;
             },
         },
         {
@@ -77,8 +87,9 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             title: 'Timestamp',
             dataIndex: 'timestamp',
             key: 'timestamp',
+            width: 200,
             render: (ts) => ts?.toDate().toLocaleString('en-US', {
-                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
             }) || '—',
         },
     ];

@@ -2,8 +2,12 @@ from fastapi import APIRouter, HTTPException, Header, Body
 from firebase_admin import auth as firebase_auth
 from typing import Optional
 
+from datetime import datetime, timezone
+
 from app.models.requests import (
     BaseRequest,
+    RequestEditPayload,
+    CommentPayload,
     create_request,
     #get_request,
     #get_all_requests,
@@ -12,6 +16,58 @@ from app.models.requests import (
 )
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
+
+# Fields that should never appear in the edit diff or be overwritten by the client
+_IGNORED_DIFF_FIELDS = {
+    "updated_at", "id", "field_comments", "originCollection", "key",
+    # system-managed / readonly fields the frontend sends but shouldn't diff
+    "submitted_at", "dueDate", "request_id", "request_type", "requester",
+    "status", "status_message", "supporting_documents", "supporting_documents_preloaded",
+}
+
+
+def _normalize(val):
+    """Convert Firestore timestamps and datetimes to ISO strings for comparison."""
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return val
+
+
+# Fields whose UIDs should be resolved to display names in the diff
+_UID_FIELDS = {"assignee"}
+
+
+def _resolve_uid(uid: str, db) -> str:
+    """Look up a user's display name from the users collection."""
+    if not uid:
+        return "None"
+    user_doc = db.collection("users").document(uid).get()
+    if user_doc.exists:
+        data = user_doc.to_dict()
+        full_name = f"{data.get('firstName', '')} {data.get('lastName', '')}".strip()
+        return full_name or uid
+    return uid
+
+
+def compute_change_details(old_data: dict, new_data: dict, db=None) -> str:
+    """Compare old and new request data, return a human-readable change summary."""
+    changes = []
+    for key, new_val in new_data.items():
+        if key in _IGNORED_DIFF_FIELDS:
+            continue
+        old_val = old_data.get(key)
+        # normalize timestamps so Firestore DatetimeWithNanoseconds == ISO string
+        if _normalize(old_val) == _normalize(new_val):
+            continue
+        label = key.replace("_", " ").title()
+        # resolve UIDs to display names for user-reference fields
+        if key in _UID_FIELDS and db:
+            old_display = _resolve_uid(old_val, db)
+            new_display = _resolve_uid(new_val, db)
+            changes.append(f'Change to {label}: "{old_display}" → "{new_display}"')
+        else:
+            changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
+    return "\n".join(changes)
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
 
@@ -52,6 +108,97 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     )
 
     return {"id": doc_id, "message": "Request submitted successfully."}
+
+
+@router.patch("/{request_id}")
+def edit_request(request_id: str, data: RequestEditPayload, authorization: Optional[str] = Header(default=None)):
+    """Edit fields on an existing request. Logs a request_updated activity entry."""
+    user = get_current_user(authorization)
+
+    db = get_firestore_client()
+    req_ref = db.collection("requests").document(request_id)
+    req_doc = req_ref.get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    old_data = req_doc.to_dict()
+    incoming = data.model_dump(exclude_unset=True)
+
+    # strip fields that the client should not overwrite
+    for skip in _IGNORED_DIFF_FIELDS:
+        incoming.pop(skip, None)
+
+    details = compute_change_details(old_data, incoming, db=db)
+    if not details:
+        return {"id": request_id, "message": "No changes detected."}
+
+    incoming["updated_at"] = datetime.now(timezone.utc)
+    req_ref.update(incoming)
+
+    log_activity(
+        "request_updated",
+        target_uid=request_id,
+        target_name=f"Request #{request_id[-6:]}",
+        details=details,
+        actor_uid=user["uid"],
+    )
+
+    return {"id": request_id, "message": "Request updated successfully."}
+
+
+@router.post("/{request_id}/comments", status_code=201)
+def add_comment(request_id: str, body: CommentPayload, authorization: Optional[str] = Header(default=None)):
+    """Add a comment to a specific field on a request. Updates status based on commenter role."""
+    user = get_current_user(authorization)
+
+    db = get_firestore_client()
+    req_ref = db.collection("requests").document(request_id)
+    req_doc = req_ref.get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    req_data = req_doc.to_dict()
+
+    # build the message object matching the frontend's existing structure
+    new_message = {
+        "uid": user["uid"],
+        "userName": body.user_name,
+        "role": body.user_role,
+        "text": body.text,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+    # append to the field's comment thread
+    field_comments = req_data.get("field_comments") or {}
+    thread = field_comments.get(body.field_key, [])
+    thread.append(new_message)
+    field_comments[body.field_key] = thread
+
+    # determine new status based on who is commenting
+    current_status = req_data.get("status", "")
+    if body.user_role in ("admin", "superuser"):
+        new_status = "pending_info"
+    elif user["uid"] == req_data.get("requester"):
+        new_status = "updated_by_requester"
+    else:
+        new_status = current_status
+
+    req_ref.update({
+        "field_comments": field_comments,
+        "status": new_status,
+        "updated_at": datetime.now(timezone.utc),
+    })
+
+    field_label = body.field_key.replace("_", " ").title()
+    log_activity(
+        "request_comment_added",
+        target_uid=request_id,
+        target_name=f"Request #{request_id[-6:]}",
+        details=f'Comment on {field_label}: "{body.text}"',
+        actor_uid=user["uid"],
+    )
+
+    return {"id": request_id, "status": new_status, "message": "Comment added."}
 
 
 #update request status (admin only)
