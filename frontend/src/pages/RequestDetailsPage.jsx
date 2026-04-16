@@ -192,27 +192,29 @@ const RequestDetailsPage = () => {
         fetchRequest();
     }, [requestId]);
 
-    //write to firebase any changes made
+    //save field edits through the backend so activity is logged server-side
     const handleSave = async () => {
         try {
             setLoading(true);
-            const docRef = doc(db, "requests", requestId);
-            //remove 'id' from the object before saving to Firestore
-            const { id: _id, ...dataToSave } = editedRequest;
-            dataToSave.updated_at = new Date();
-            await updateDoc(docRef, dataToSave);
+            const token = await auth.currentUser.getIdToken();
+            //strip internal fields the backend should not overwrite
+            const { id: _id, field_comments: _fc, originCollection: _oc, key: _k, ...dataToSave } = editedRequest;
 
-            //manual log for audit history
-            await recordDetailedFrontendActivity(
-                "request_updated", 
-                requestId, 
-                request,       //the original data from state
-                editedRequest, //the new data from state
-                user,
-                userMap
-            );
+            const response = await fetch(`/api/requests/${requestId}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
+                body: JSON.stringify(dataToSave),
+            });
 
-            setRequest(editedRequest); //update
+            if (!response.ok) {
+                throw new Error('Failed to update request');
+            }
+
+            setRequest({ ...editedRequest, updated_at: new Date() });
+            setEditedRequest({ ...editedRequest, updated_at: new Date() });
             setIsEditing(false);
             setActiveCommentField(null); //close any open bubbles
         } catch (error) {
