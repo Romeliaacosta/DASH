@@ -4,7 +4,7 @@ import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
-import { FORM_CONFIGS } from '../config/formConfigs';
+import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
@@ -23,7 +23,8 @@ const COMMON_FIELDS_ORDER = [
 ];
 
 const RequestDetailsPage = () => {
-  const { isDark } = useThemeMode();
+    const { isDark } = useThemeMode();
+    const { formConfigs: FORM_CONFIGS} = useFormConfigs();
     const { requestId } = useParams();
     const navigate = useNavigate();
     const { role, user } = useAuth();

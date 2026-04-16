@@ -59,7 +59,7 @@ const ChatFormPreview = ({formData, uploadedRefs= []}) => {
         );
     }
 
-    const missingFields = formData.missing_fields??[];
+    const missingFields = (formData.missing_fields ?? []).filter(f => f !== 'supporting_documents');
     const extractFields = formData.extracted_fields??{};
 
     const handleOpenForm = () => {
