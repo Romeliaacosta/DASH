@@ -95,12 +95,14 @@ export const ACTION_COLORS = {
         created:  "#52c41a",
         updated:  "blue",
         deleted:  "volcano",
+        comment:  "purple",
         _default: "default",
     },
     dark: {
         created:  "#4ADE80",
         updated:  "#38BDF8",
         deleted:  "#FF7A45",
+        comment:  "#C084FC",
         _default: undefined,
     },
 };

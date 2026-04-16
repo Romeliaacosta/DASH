@@ -33,7 +33,23 @@ def _normalize(val):
     return val
 
 
-def compute_change_details(old_data: dict, new_data: dict) -> str:
+# Fields whose UIDs should be resolved to display names in the diff
+_UID_FIELDS = {"assignee"}
+
+
+def _resolve_uid(uid: str, db) -> str:
+    """Look up a user's display name from the users collection."""
+    if not uid:
+        return "None"
+    user_doc = db.collection("users").document(uid).get()
+    if user_doc.exists:
+        data = user_doc.to_dict()
+        full_name = f"{data.get('firstName', '')} {data.get('lastName', '')}".strip()
+        return full_name or uid
+    return uid
+
+
+def compute_change_details(old_data: dict, new_data: dict, db=None) -> str:
     """Compare old and new request data, return a human-readable change summary."""
     changes = []
     for key, new_val in new_data.items():
@@ -44,7 +60,13 @@ def compute_change_details(old_data: dict, new_data: dict) -> str:
         if _normalize(old_val) == _normalize(new_val):
             continue
         label = key.replace("_", " ").title()
-        changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
+        # resolve UIDs to display names for user-reference fields
+        if key in _UID_FIELDS and db:
+            old_display = _resolve_uid(old_val, db)
+            new_display = _resolve_uid(new_val, db)
+            changes.append(f'Change to {label}: "{old_display}" → "{new_display}"')
+        else:
+            changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
     return "\n".join(changes)
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
@@ -106,7 +128,7 @@ def edit_request(request_id: str, data: RequestEditPayload, authorization: Optio
     for skip in _IGNORED_DIFF_FIELDS:
         incoming.pop(skip, None)
 
-    details = compute_change_details(old_data, incoming)
+    details = compute_change_details(old_data, incoming, db=db)
     if not details:
         return {"id": request_id, "message": "No changes detected."}
 

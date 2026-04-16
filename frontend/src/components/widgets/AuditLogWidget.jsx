@@ -21,7 +21,7 @@ const ACTION_CONFIG = {
     request_approved:            { category: "created", label: "Request Approved" },
     request_rejected:            { category: "deleted", label: "Request Rejected" },
     request_status_changed:      { category: "updated", label: "Request Status Changed" },
-    request_comment_added:       { category: "updated", label: "Comment Added" },
+    request_comment_added:       { category: "comment", label: "Comment Added" },
     // Accounts
     account_created:             { category: "created", label: "Account Created" },
     account_updated:             { category: "updated", label: "Account Updated" },
@@ -84,6 +84,7 @@ export default function AuditLogWidget() {
             day: "numeric",
             hour: "numeric",
             minute: "2-digit",
+            second: "2-digit",
         });
     };
 

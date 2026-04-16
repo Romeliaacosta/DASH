@@ -20,7 +20,7 @@ const ACTION_CONFIG = {
     request_approved:            { category: 'created', label: 'Request Approved' },
     request_rejected:            { category: 'deleted', label: 'Request Rejected' },
     request_status_changed:      { category: 'updated', label: 'Request Status Changed' },
-    request_comment_added:       { category: 'updated', label: 'Comment Added' },
+    request_comment_added:       { category: 'comment', label: 'Comment Added' },
     // Accounts
     account_created:             { category: 'created', label: 'Account Created' },
     account_updated:             { category: 'updated', label: 'Account Updated' },
@@ -109,7 +109,9 @@ const AuditLog = () => {
             dataIndex: 'action',
             key: 'action',
             width: 200,
-            filters: Object.entries(ACTION_CONFIG).map(([value, { label }]) => ({ text: label, value })),
+            filters: Object.entries(ACTION_CONFIG)
+                .map(([value, { label }]) => ({ text: label, value }))
+                .sort((a, b) => a.text.localeCompare(b.text)),
             onFilter: (value, record) => record.action === value,
             render: (action) => {
                 const config = ACTION_CONFIG[action] || { category: '_default', label: action };
@@ -170,6 +172,7 @@ const AuditLog = () => {
                     year: 'numeric',
                     hour: 'numeric',
                     minute: '2-digit',
+                    second: '2-digit',
                 });
             },
         },
