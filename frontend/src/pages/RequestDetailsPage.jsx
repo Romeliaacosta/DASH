@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
-import { collection, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
@@ -12,74 +12,6 @@ import RequestAuditLog from '../components/RequestAuditLog.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
-
-/**
- * Records a detailed audit log entry to the activity_log collection.
- * * @param {string} action - The action type (e.g., 'request_updated', 'request_comment_added')
- * @param {string} requestId - The ID of the current request
- * @param {object} oldData - The state of the request BEFORE the update
- * @param {object} newData - The state of the request AFTER the update
- * @param {object} user - The current authenticated user object
- * @param {object} userMap - The UID -> Name lookup map
- * @param {string|null} customDetails - Optional override string for specific actions like comments
- */
-const recordDetailedFrontendActivity = async (
-    action, 
-    requestId, 
-    oldData, 
-    newData, 
-    user, 
-    userMap, 
-    customDetails = null
-) => {
-    let finalDetails = customDetails;
-
-    //if no custom string is provided, calculate the difference between old and new data
-    if (!finalDetails) {
-        const changes = [];
-
-        Object.keys(newData).forEach(key => {
-            //fields to skip in the audit trail
-            const ignoredFields = ['updated_at', 'id', 'field_comments', 'originCollection', 'key'];
-            if (ignoredFields.includes(key)) return;
-
-            let oldValue = oldData[key];
-            let newValue = newData[key];
-
-            //only log if the value actually changed
-            if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
-                const label = `Change to ${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`;
-
-                //resolve UIDs to names if it's a user-related field
-                if (key === 'assignee' || key === 'requester') {
-                    oldValue = userMap[oldValue] || oldValue || 'None';
-                    newValue = userMap[newValue] || newValue || 'None';
-                }
-
-                //format dates if they are Firestore Timestamps
-                const formatVal = (val) => (val?.toDate ? val.toDate().toLocaleDateString() : val);
-
-                changes.push(`${label}: "${formatVal(oldValue) || 'None'}" → "${formatVal(newValue)}"`);
-            }
-        });
-
-        if (changes.length === 0 && action !== 'request_created') return;
-        finalDetails = changes.join('\n');
-    }
-
-    try {
-        await addDoc(collection(db, "activity_log"), {
-            action: action,
-            actorUid: user.uid,
-            targetUid: requestId,
-            targetName: `Request #${requestId.slice(-6)}`,
-            details: finalDetails,
-            timestamp: serverTimestamp()
-        });
-    } catch (err) {
-        console.error("Audit Log Error:", err);
-    }
-};
 
 // common fields shown first in every request type, in this order
 const COMMON_FIELDS_ORDER = [
