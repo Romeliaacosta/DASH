@@ -323,50 +323,43 @@ const RequestDetailsPage = () => {
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
 
-    //allows the user to commit a comment without having to click the global Save button at the top of the page
+    //save a comment through the backend so activity is logged server-side
     const saveIndividualComment = async (fieldKey, updatedThread) => {
         try {
             setLoading(true);
-            const docRef = doc(db, "requests", requestId);
-            const newCommentsDict = { ...(request.field_comments || {}), [fieldKey]: updatedThread };
+            const token = await auth.currentUser.getIdToken();
+            const latestMessage = updatedThread[updatedThread.length - 1];
 
-            const fieldLabel = formatLabel(fieldKey);
-            const commentText = updatedThread[updatedThread.length - 1]?.text;
-            
-            let newStatus = request.status;
-            const currentUserRole = role; 
-            const currentUserId = user.uid;
+            const response = await fetch(`/api/requests/${requestId}/comments`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    field_key: fieldKey,
+                    text: latestMessage.text,
+                    user_name: latestMessage.userName,
+                    user_role: latestMessage.role,
+                }),
+            });
 
-            //determine status based on who is sending the message
-            if (currentUserRole === 'admin' || currentUserRole === 'superuser') {
-                newStatus = 'pending_info';
-            } else if (currentUserId === request.requester) {
-                //if the person who created the request sends a comment, it signals they've provided an update
-                newStatus = 'updated_by_requester';
+            if (!response.ok) {
+                throw new Error('Failed to save comment');
             }
 
+            const result = await response.json();
+
+            //update local state with the new status from the backend
             const updatePayload = {
-                field_comments: newCommentsDict,
-                status: newStatus,
-                updated_at: new Date() 
+                field_comments: { ...(request.field_comments || {}), [fieldKey]: updatedThread },
+                status: result.status,
+                updated_at: new Date(),
             };
-
-            await updateDoc(docRef, updatePayload);
-
-            //specific log for the comment
-            await recordDetailedFrontendActivity(
-                "request_comment_added", 
-                requestId, 
-                {}, //empty oldData
-                {}, //empty newData so the loop doesn't run
-                user,
-                userMap,
-                `Comment on ${fieldLabel}: "${commentText}"` //custom string
-            );
 
             setRequest(prev => ({ ...prev, ...updatePayload }));
             setEditedRequest(prev => ({ ...prev, ...updatePayload }));
-            
+
             message.success("Reply saved! (Other field changes are still pending)");
         } catch (error) {
             console.error("Comment Save error:", error);
