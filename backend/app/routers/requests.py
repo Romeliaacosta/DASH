@@ -110,6 +110,61 @@ def edit_request(request_id: str, data: RequestEditPayload, authorization: Optio
     return {"id": request_id, "message": "Request updated successfully."}
 
 
+@router.post("/{request_id}/comments", status_code=201)
+def add_comment(request_id: str, body: CommentPayload, authorization: Optional[str] = Header(default=None)):
+    """Add a comment to a specific field on a request. Updates status based on commenter role."""
+    user = get_current_user(authorization)
+
+    db = get_firestore_client()
+    req_ref = db.collection("requests").document(request_id)
+    req_doc = req_ref.get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    req_data = req_doc.to_dict()
+
+    # build the message object matching the frontend's existing structure
+    new_message = {
+        "uid": user["uid"],
+        "userName": body.user_name,
+        "role": body.user_role,
+        "text": body.text,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+    # append to the field's comment thread
+    field_comments = req_data.get("field_comments") or {}
+    thread = field_comments.get(body.field_key, [])
+    thread.append(new_message)
+    field_comments[body.field_key] = thread
+
+    # determine new status based on who is commenting
+    current_status = req_data.get("status", "")
+    if body.user_role in ("admin", "superuser"):
+        new_status = "pending_info"
+    elif user["uid"] == req_data.get("requester"):
+        new_status = "updated_by_requester"
+    else:
+        new_status = current_status
+
+    req_ref.update({
+        "field_comments": field_comments,
+        "status": new_status,
+        "updated_at": datetime.now(timezone.utc),
+    })
+
+    field_label = body.field_key.replace("_", " ").title()
+    log_activity(
+        "request_comment_added",
+        target_uid=request_id,
+        target_name=f"Request #{request_id[-6:]}",
+        details=f'Comment on {field_label}: "{body.text}"',
+        actor_uid=user["uid"],
+    )
+
+    return {"id": request_id, "status": new_status, "message": "Comment added."}
+
+
 #update request status (admin only)
 @router.patch("/{request_id}/{new_status}")
 def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
