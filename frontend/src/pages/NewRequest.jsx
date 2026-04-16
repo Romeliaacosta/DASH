@@ -77,12 +77,10 @@ const NewRequest = () => {
                     return;
                 }
  
-                if (files.length > 0) {
-                    const refs = await uploadSupportingDocs(
-                        files,
-                        selectedFormType.id,
-                        currentUser.uid
-                    );
+                //upload both new files and preloaded File objects together to firebase
+                const allFiles = [...currentPreloaded, ...files];
+                if (allFiles.length > 0) {
+                    const refs = await uploadSupportingDocs(allFiles, selectedFormType.id, currentUser.uid);
                     uploadedRefs[field.name] = refs;
                 } else {
                     uploadedRefs[field.name] = [];
@@ -94,9 +92,7 @@ const NewRequest = () => {
 
             //merge uploaded refs with preloaded refs
             for (const field of uploadFields) {
-                const newRefs      = uploadedRefs[field.name] ?? [];
-                const preloaded    = values[`${field.name}_preloaded`] ?? [];
-                payload[field.name] = [...preloaded, ...newRefs];
+                payload[field.name] = uploadedRefs[field.name] ?? [];
                 delete payload[`${field.name}_preloaded`];
             }
 
