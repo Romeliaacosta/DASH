@@ -18,7 +18,19 @@ from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
 
 # Fields that should never appear in the edit diff or be overwritten by the client
-_IGNORED_DIFF_FIELDS = {"updated_at", "id", "field_comments", "originCollection", "key"}
+_IGNORED_DIFF_FIELDS = {
+    "updated_at", "id", "field_comments", "originCollection", "key",
+    # system-managed / readonly fields the frontend sends but shouldn't diff
+    "submitted_at", "dueDate", "request_id", "request_type", "requester",
+    "status", "status_message", "supporting_documents", "supporting_documents_preloaded",
+}
+
+
+def _normalize(val):
+    """Convert Firestore timestamps and datetimes to ISO strings for comparison."""
+    if hasattr(val, "isoformat"):
+        return val.isoformat()
+    return val
 
 
 def compute_change_details(old_data: dict, new_data: dict) -> str:
@@ -28,9 +40,11 @@ def compute_change_details(old_data: dict, new_data: dict) -> str:
         if key in _IGNORED_DIFF_FIELDS:
             continue
         old_val = old_data.get(key)
-        if old_val != new_val:
-            label = key.replace("_", " ").title()
-            changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
+        # normalize timestamps so Firestore DatetimeWithNanoseconds == ISO string
+        if _normalize(old_val) == _normalize(new_val):
+            continue
+        label = key.replace("_", " ").title()
+        changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
     return "\n".join(changes)
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
