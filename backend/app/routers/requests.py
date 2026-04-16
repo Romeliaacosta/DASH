@@ -2,8 +2,12 @@ from fastapi import APIRouter, HTTPException, Header, Body
 from firebase_admin import auth as firebase_auth
 from typing import Optional
 
+from datetime import datetime, timezone
+
 from app.models.requests import (
     BaseRequest,
+    RequestEditPayload,
+    CommentPayload,
     create_request,
     #get_request,
     #get_all_requests,
@@ -12,6 +16,22 @@ from app.models.requests import (
 )
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
+
+# Fields that should never appear in the edit diff or be overwritten by the client
+_IGNORED_DIFF_FIELDS = {"updated_at", "id", "field_comments", "originCollection", "key"}
+
+
+def compute_change_details(old_data: dict, new_data: dict) -> str:
+    """Compare old and new request data, return a human-readable change summary."""
+    changes = []
+    for key, new_val in new_data.items():
+        if key in _IGNORED_DIFF_FIELDS:
+            continue
+        old_val = old_data.get(key)
+        if old_val != new_val:
+            label = key.replace("_", " ").title()
+            changes.append(f'Change to {label}: "{old_val or ""}" → "{new_val}"')
+    return "\n".join(changes)
 
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
 
@@ -52,6 +72,42 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     )
 
     return {"id": doc_id, "message": "Request submitted successfully."}
+
+
+@router.patch("/{request_id}")
+def edit_request(request_id: str, data: RequestEditPayload, authorization: Optional[str] = Header(default=None)):
+    """Edit fields on an existing request. Logs a request_updated activity entry."""
+    user = get_current_user(authorization)
+
+    db = get_firestore_client()
+    req_ref = db.collection("requests").document(request_id)
+    req_doc = req_ref.get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    old_data = req_doc.to_dict()
+    incoming = data.model_dump(exclude_unset=True)
+
+    # strip fields that the client should not overwrite
+    for skip in _IGNORED_DIFF_FIELDS:
+        incoming.pop(skip, None)
+
+    details = compute_change_details(old_data, incoming)
+    if not details:
+        return {"id": request_id, "message": "No changes detected."}
+
+    incoming["updated_at"] = datetime.now(timezone.utc)
+    req_ref.update(incoming)
+
+    log_activity(
+        "request_updated",
+        target_uid=request_id,
+        target_name=f"Request #{request_id[-6:]}",
+        details=details,
+        actor_uid=user["uid"],
+    )
+
+    return {"id": request_id, "message": "Request updated successfully."}
 
 
 #update request status (admin only)
