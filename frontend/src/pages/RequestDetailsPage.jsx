@@ -1,16 +1,85 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, InfoCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
-import { collection, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, updateDoc, addDoc, serverTimestamp } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
+import RequestAuditLog from '../components/RequestAuditLog.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+
+/**
+ * Records a detailed audit log entry to the activity_log collection.
+ * * @param {string} action - The action type (e.g., 'request_updated', 'request_comment_added')
+ * @param {string} requestId - The ID of the current request
+ * @param {object} oldData - The state of the request BEFORE the update
+ * @param {object} newData - The state of the request AFTER the update
+ * @param {object} user - The current authenticated user object
+ * @param {object} userMap - The UID -> Name lookup map
+ * @param {string|null} customDetails - Optional override string for specific actions like comments
+ */
+const recordDetailedFrontendActivity = async (
+    action, 
+    requestId, 
+    oldData, 
+    newData, 
+    user, 
+    userMap, 
+    customDetails = null
+) => {
+    let finalDetails = customDetails;
+
+    //if no custom string is provided, calculate the difference between old and new data
+    if (!finalDetails) {
+        const changes = [];
+
+        Object.keys(newData).forEach(key => {
+            //fields to skip in the audit trail
+            const ignoredFields = ['updated_at', 'id', 'field_comments', 'originCollection', 'key'];
+            if (ignoredFields.includes(key)) return;
+
+            let oldValue = oldData[key];
+            let newValue = newData[key];
+
+            //only log if the value actually changed
+            if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+                const label = `Change to ${key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`;
+
+                //resolve UIDs to names if it's a user-related field
+                if (key === 'assignee' || key === 'requester') {
+                    oldValue = userMap[oldValue] || oldValue || 'None';
+                    newValue = userMap[newValue] || newValue || 'None';
+                }
+
+                //format dates if they are Firestore Timestamps
+                const formatVal = (val) => (val?.toDate ? val.toDate().toLocaleDateString() : val);
+
+                changes.push(`${label}: "${formatVal(oldValue) || 'None'}" → "${formatVal(newValue)}"`);
+            }
+        });
+
+        if (changes.length === 0 && action !== 'request_created') return;
+        finalDetails = changes.join('\n');
+    }
+
+    try {
+        await addDoc(collection(db, "activity_log"), {
+            action: action,
+            actorUid: user.uid,
+            targetUid: requestId,
+            targetName: `Request #${requestId.slice(-6)}`,
+            details: finalDetails,
+            timestamp: serverTimestamp()
+        });
+    } catch (err) {
+        console.error("Audit Log Error:", err);
+    }
+};
 
 // common fields shown first in every request type, in this order
 const COMMON_FIELDS_ORDER = [
@@ -24,7 +93,7 @@ const COMMON_FIELDS_ORDER = [
 
 const RequestDetailsPage = () => {
     const { isDark } = useThemeMode();
-    const { formConfigs: FORM_CONFIGS} = useFormConfigs();
+    const { formConfigs: FORM_CONFIGS, loading: configsLoading } = useFormConfigs();
     const { requestId } = useParams();
     const navigate = useNavigate();
     const { role, user } = useAuth();
@@ -32,11 +101,13 @@ const RequestDetailsPage = () => {
     const [request, setRequest] = useState(null);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
+    const config = FORM_CONFIGS ? FORM_CONFIGS[request?.request_type] : null;
     const [activeAction, setActiveAction] = useState(null);
     const [actionMessage, setActionMessage] = useState('');
     const [activeCommentField, setActiveCommentField] = useState(null);
-    const config = FORM_CONFIGS[request?.request_type];
     const [replyText, setReplyText] = useState('');
+    const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+    const [frontDeskUsers, setFrontDeskUsers] = useState([]);
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -44,13 +115,26 @@ const RequestDetailsPage = () => {
             try {
                 const snapshot = await getDocs(collection(db, "users"));
                 const map = {};
+                const frontDeskList = [];
                 snapshot.docs.forEach((doc) => {
-                    const { firstName, lastName } = doc.data();
-                    if (firstName || lastName) {
-                        map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    const data = doc.data();
+                    const fullName = [data.firstName, data.lastName].filter(Boolean).join(" ");
+                    
+                    if (fullName) {
+                        map[doc.id] = fullName;
+                    }
+
+                    //create the filtered list for the assignee dropdown
+                    if (data.role === 'front_desk') {
+                        frontDeskList.push({
+                            value: doc.id,
+                            label: fullName
+                        });
                     }
                 });
+
                 setUserMap(map);
+                setFrontDeskUsers(frontDeskList);
             } catch (err) {
                 console.error("Failed to fetch users for name lookup:", err);
             }
@@ -117,6 +201,17 @@ const RequestDetailsPage = () => {
             const { id: _id, ...dataToSave } = editedRequest;
             dataToSave.updated_at = new Date();
             await updateDoc(docRef, dataToSave);
+
+            //manual log for audit history
+            await recordDetailedFrontendActivity(
+                "request_updated", 
+                requestId, 
+                request,       //the original data from state
+                editedRequest, //the new data from state
+                user,
+                userMap
+            );
+
             setRequest(editedRequest); //update
             setIsEditing(false);
             setActiveCommentField(null); //close any open bubbles
@@ -140,6 +235,16 @@ const RequestDetailsPage = () => {
                 },
                 body: JSON.stringify({ message }),
             });
+            const displayAction = action.charAt(0).toUpperCase() + action.slice(1);
+            await recordDetailedFrontendActivity(
+                `request_${action}`, 
+                requestId, 
+                {}, 
+                {}, 
+                user, 
+                userMap, 
+                `Status changed to ${displayAction}${message ? `: ${message}` : ''}`
+            );
             navigate('/requests'); 
         } catch (error) {
             console.error('Action failed:', error);
@@ -211,7 +316,7 @@ const RequestDetailsPage = () => {
     };
 
     //show a spinner while the data is loading
-    if (loading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
+    if (loading || configsLoading) return <div style={{ display: "flex", justifyContent: "center", padding: 80 }}><Spin size="large" /></div>;
     
     //show empty state if the ID in the URL doesn't exist in Firestore
     if (!request) return <Empty description="Request not found" />;
@@ -222,6 +327,9 @@ const RequestDetailsPage = () => {
             setLoading(true);
             const docRef = doc(db, "requests", requestId);
             const newCommentsDict = { ...(request.field_comments || {}), [fieldKey]: updatedThread };
+
+            const fieldLabel = formatLabel(fieldKey);
+            const commentText = updatedThread[updatedThread.length - 1]?.text;
             
             let newStatus = request.status;
             const currentUserRole = role; 
@@ -242,6 +350,17 @@ const RequestDetailsPage = () => {
             };
 
             await updateDoc(docRef, updatePayload);
+
+            //specific log for the comment
+            await recordDetailedFrontendActivity(
+                "request_comment_added", 
+                requestId, 
+                {}, //empty oldData
+                {}, //empty newData so the loop doesn't run
+                user,
+                userMap,
+                `Comment on ${fieldLabel}: "${commentText}"` //custom string
+            );
 
             setRequest(prev => ({ ...prev, ...updatePayload }));
             setEditedRequest(prev => ({ ...prev, ...updatePayload }));
@@ -288,6 +407,36 @@ const RequestDetailsPage = () => {
                 }
                 extra={
                     <Space>
+                        {/* view history button */}
+                        <Button 
+                        icon={<HistoryOutlined />} 
+                        onClick={() => setIsHistoryVisible(true)}
+                        >
+                            View History
+                        </Button>
+
+                        <Modal
+                        title="Request Audit History"
+                        open={isHistoryVisible}
+                        onCancel={() => setIsHistoryVisible(false)}
+                        footer={null}
+                        width={1300}
+                        centered
+                        //this prop ensures the modal body scrolls instead of the whole page
+                        styles={{
+                            body: {
+                                maxHeight: '70vh', 
+                                overflowY: 'auto',
+                                paddingRight: '12px',
+                                // Custom Scrollbar Styling
+                                scrollbarWidth: 'thin',
+                                scrollbarColor: isDark ? '#444 #1d1d1d' : '#ccc #f5f5f5'
+                            }
+                        }}
+                        >
+                        <RequestAuditLog requestId={requestId} userMap={userMap} />
+                        </Modal>
+
                         {/* edit/save buttons should only be visible if 
                             1. you are admin
                             2. you are front desk & are labeled as assignee
@@ -327,7 +476,7 @@ const RequestDetailsPage = () => {
             )}
                
                 {/* displaying request fields */}
-                <Descriptions bordered column={1} size="default" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
+                <Descriptions bordered column={1} size="large" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
                 contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
                     {getOrderedEntries().map(([key, value]) => {
                         const isTimestamp = value?.toDate && typeof value.toDate === 'function';
@@ -357,11 +506,21 @@ const RequestDetailsPage = () => {
                                         {canUserEditField ? (
                                             key === 'assignee' ? (
                                                 <Select
+                                                    showSearch
                                                     value={value}
                                                     style={{ width: '100%' }}
+                                                    placeholder="Select or search front desk staff"
                                                     onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
-                                                    options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
-                                                    showSearch
+                                                    //use front desk users but also add in current assignee if they are missing
+                                                    options={
+                                                        frontDeskUsers.some(u => u.value === value) 
+                                                        ? frontDeskUsers 
+                                                        : [...frontDeskUsers, { value: value, label: userMap[value] || value }]
+                                                    }
+                                                    //filtering logic so typing a name actually works
+                                                    filterOption={(input, option) =>
+                                                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                                                    }
                                                 />
                                             ) : (
                                                 <Input

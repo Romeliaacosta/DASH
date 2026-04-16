@@ -225,6 +225,7 @@ const Requests = () => {
       dataIndex: "id",
       key: "id",
       width: "15%",
+      ...makeSearchFilter("id"),
     },
     {
       title: "Type",
