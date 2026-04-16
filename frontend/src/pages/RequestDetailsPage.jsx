@@ -225,7 +225,7 @@ const RequestDetailsPage = () => {
         }
     };
 
-    //handle approval or rejection logic through backend
+    //handle approval or rejection logic through backend (backend already logs via log_activity)
     const handleAction = async (action, message = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
@@ -237,17 +237,7 @@ const RequestDetailsPage = () => {
                 },
                 body: JSON.stringify({ message }),
             });
-            const displayAction = action.charAt(0).toUpperCase() + action.slice(1);
-            await recordDetailedFrontendActivity(
-                `request_${action}`, 
-                requestId, 
-                {}, 
-                {}, 
-                user, 
-                userMap, 
-                `Status changed to ${displayAction}${message ? `: ${message}` : ''}`
-            );
-            navigate('/requests'); 
+            navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
         }
