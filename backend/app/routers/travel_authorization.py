@@ -11,7 +11,6 @@ from app.models.travel_authorization import (
     STATUS_APPROVED,
     STATUS_REJECTED,
 )
-
 router = APIRouter(prefix="/api/travel-authorization-request", tags=["Travel Authorization"])
 
 

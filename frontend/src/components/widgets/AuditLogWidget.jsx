@@ -1,24 +1,40 @@
-// AuditLogWidget — superuser-only dashboard card showing recent user
-// management actions. Reads from the activity_log Firestore collection
-// written by the backend users.py endpoints.
-// Sprint 5 TODO: activity_log will also include request actions
+// AuditLogWidget — superuser-only dashboard card showing recent
+// activity. Reads from the activity_log Firestore collection.
 import { useEffect, useState } from "react";
 import { Button, Card, List, Spin, Tag, Typography, Empty } from "antd";
 import { HistoryOutlined, RightOutlined } from "@ant-design/icons";
 import { collection, getDocs, query, orderBy, limit } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { db } from "../../config/firebaseConfig";
+import { useThemeMode, ACTION_COLORS } from "../../contexts/ThemeContext";
 
 const { Text } = Typography;
 
 const ACTION_CONFIG = {
-    user_created:  { color: "green",   label: "Created" },
-    user_updated:  { color: "blue",    label: "Updated" },
-    user_disabled: { color: "volcano", label: "Disabled" },
+    // User management
+    user_created:                { category: "created", label: "User Created" },
+    user_updated:                { category: "updated", label: "User Updated" },
+    user_disabled:               { category: "deleted", label: "User Disabled" },
+    // Requests
+    request_created:             { category: "created", label: "Request Created" },
+    request_updated:             { category: "updated", label: "Request Updated" },
+    request_approved:            { category: "created", label: "Request Approved" },
+    request_rejected:            { category: "deleted", label: "Request Rejected" },
+    request_status_changed:      { category: "updated", label: "Request Status Changed" },
+    request_comment_added:       { category: "updated", label: "Comment Added" },
+    // Accounts
+    account_created:             { category: "created", label: "Account Created" },
+    account_updated:             { category: "updated", label: "Account Updated" },
+    account_deleted:             { category: "deleted", label: "Account Deleted" },
+    // Inventory
+    inventory_item_added:        { category: "created", label: "Inventory Added" },
+    inventory_item_updated:      { category: "updated", label: "Inventory Updated" },
+    inventory_item_deleted:      { category: "deleted", label: "Inventory Deleted" },
 };
 
 export default function AuditLogWidget() {
     const navigate = useNavigate();
+    const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -94,7 +110,9 @@ export default function AuditLogWidget() {
                     size="small"
                     dataSource={logs}
                     renderItem={(entry) => {
-                        const config = ACTION_CONFIG[entry.action] || { color: "default", label: entry.action };
+                        const config = ACTION_CONFIG[entry.action] || { category: "_default", label: entry.action };
+                        const palette = isDark ? ACTION_COLORS.dark : ACTION_COLORS.light;
+                        const color = palette[config.category] || palette._default;
                         const actorName = entry.actorUid ? (userMap[entry.actorUid] || "Unknown") : "System";
 
                         return (
@@ -102,7 +120,10 @@ export default function AuditLogWidget() {
                                 <div style={{ width: "100%" }}>
                                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                         <span>
-                                            <Tag color={config.color} style={{ marginRight: 8 }}>{config.label}</Tag>
+                                            {isDark && color
+                                                ? <Tag style={{ color, borderColor: color, background: "transparent", marginRight: 8 }}>{config.label}</Tag>
+                                                : <Tag color={color} style={{ marginRight: 8 }}>{config.label}</Tag>
+                                            }
                                             <Text strong style={{ fontSize: 16 }}>{entry.targetName || "Unknown"}</Text>
                                         </span>
                                         <Text type="secondary" style={{ fontSize: 13 }}>
