@@ -587,7 +587,7 @@ const RequestDetailsPage = () => {
 
                                                     {/* reply box */}
                                                     {isEditing && (
-                                                        <Space orientation="vertical" style={{ width: '100%' }}>
+                                                        <Space direction="vertical" style={{ width: '100%' }}>
                                                             <TextArea 
                                                                 rows={2} 
                                                                 placeholder="Type a reply..." 
