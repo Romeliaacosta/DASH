@@ -28,6 +28,13 @@ VALID_STATUSES = [
     STATUS_COMPLETED,
 ]
 
+TERMINAL_STATUSES = {
+    STATUS_APPROVED,
+    STATUS_REJECTED,
+    STATUS_COMPLETED,
+    STATUS_SUBMITTED_FOR_PROCESSING,
+}
+
 # Default assignee UID — Margot Moran (administrator).
 # Each request type can be reassigned individually once the client confirms routing rules.
 _MARGOT_UID = "aIwRkZJMDcbjGvhQUdcQGnPp48g2"

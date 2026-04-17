@@ -13,6 +13,7 @@ from app.models.requests import (
     #get_all_requests,
     update_request_status,
     VALID_STATUSES,
+    TERMINAL_STATUSES,
 )
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
@@ -89,6 +90,14 @@ def get_current_user(authorization:Optional[str] = None):
         raise HTTPException(status_code=401, detail="Invalid or expired token.")
 
 
+def _get_user_role(uid: str) -> str:
+    """Look up a user's role from the users collection."""
+    db = get_firestore_client()
+    user_doc = db.collection("users").document(uid).get()
+    if user_doc.exists:
+        return (user_doc.to_dict() or {}).get("role", "")
+    return ""
+
 
 #routes
 
@@ -122,6 +131,23 @@ def edit_request(request_id: str, data: RequestEditPayload, authorization: Optio
         raise HTTPException(status_code=404, detail="Request not found.")
 
     old_data = req_doc.to_dict()
+
+    # authorization: who can edit this request?
+    caller_uid = user["uid"]
+    caller_role = _get_user_role(caller_uid)
+
+    if caller_role in ("superuser", "admin"):
+        pass  # full edit access
+    elif caller_role == "front_desk":
+        if old_data.get("assignee") != caller_uid:
+            raise HTTPException(status_code=403, detail="You can only edit requests assigned to you.")
+    else:
+        # faculty / requester — must own the request and it must be editable
+        if old_data.get("requester") != caller_uid:
+            raise HTTPException(status_code=403, detail="You can only edit your own requests.")
+        if old_data.get("status") in TERMINAL_STATUSES:
+            raise HTTPException(status_code=403, detail="This request can no longer be edited.")
+
     incoming = data.model_dump(exclude_unset=True)
 
     # strip fields that the client should not overwrite

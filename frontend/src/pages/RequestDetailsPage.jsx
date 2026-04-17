@@ -23,6 +23,10 @@ const COMMON_FIELDS_ORDER = [
     'updated_at',
 ];
 
+const TERMINAL_STATUSES = new Set([
+    'approved', 'rejected', 'completed', 'submitted_for_processing'
+]);
+
 const RequestDetailsPage = () => {
     const { isDark } = useThemeMode();
     const { formConfigs: FORM_CONFIGS, loading: configsLoading } = useFormConfigs();
@@ -358,7 +362,7 @@ const RequestDetailsPage = () => {
                             1. you are admin
                             2. you are front desk & are labeled as assignee
                             3. allow faculty if they own the request and its pending info */}
-                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || ((request.status === 'pending_info' || request.status === 'updated_by_requester') && request.requester === user.uid)) && (
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
                                     <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
@@ -370,8 +374,8 @@ const RequestDetailsPage = () => {
                                 </>
                             ) : (
                                 <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                    {role !== 'admin' && role !== 'superuser' && request.requester === user.uid 
-                                        ? "Fix & Reply" 
+                                    {role !== 'admin' && role !== 'superuser' && role !== 'front_desk' && request.requester === user.uid
+                                        ? (request.status === 'pending_info' ? "Fix & Reply" : "Edit Request")
                                         : "Edit & Comment"}
                                 </Button>
                             )
@@ -405,14 +409,14 @@ const RequestDetailsPage = () => {
                             backgroundColor: isDark ? 'rgba(255, 169, 64, 0.15)' : 'rgba(255, 251, 230, 1)',
                             borderLeft: '4px solid #faad14'
                         } : {};
-                        //logic for who can edit what
+                        //who can edit what — admins get everything, front desk gets assigned requests,
+                        //faculty can edit their own fields (except assignee, that's admin-only)
                         const isStrictlyReadOnly = readOnlyInEditMode.has(key) || isTimestamp;
+                        const isFacultyEdit = request.requester === user.uid && role !== 'superuser' && role !== 'admin' && role !== 'front_desk';
                         const canUserEditField = isEditing && !isStrictlyReadOnly && (
-                            (role === 'superuser' || role === 'admin') || //admins can edit everything
-                            (!readOnlyInEditMode.has(key) && (
-                                //if user is the requester they can only edit if the field has a comment/flag
-                                (request.requester === user.uid && hasComment)
-                            ))
+                            (role === 'superuser' || role === 'admin') ||
+                            (role === 'front_desk' && request.assignee === user.uid && !readOnlyInEditMode.has(key)) ||
+                            (isFacultyEdit && !readOnlyInEditMode.has(key) && key !== 'assignee')
                         );
 
                         return (
