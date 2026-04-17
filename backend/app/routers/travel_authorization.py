@@ -8,6 +8,7 @@ from app.models.travel_authorization import (
     get_travel_authorization_request,
     get_all_travel_authorization_requests,
     update_travel_authorization_status,
+    validate_ta_transition,
     STATUS_APPROVED,
     STATUS_REJECTED,
 )
@@ -99,6 +100,12 @@ def update_travel_request_status(doc_id: str, action: str, authorization: Option
     travel_request = get_travel_authorization_request(doc_id)
     if not travel_request:
         raise HTTPException(status_code=404, detail="Request not found.")
+
+    # validate transition
+    current_status = travel_request.get("status", "")
+    valid, error_msg = validate_ta_transition(current_status, new_status)
+    if not valid:
+        raise HTTPException(status_code=400, detail=error_msg)
 
     update_travel_authorization_status(doc_id, new_status)
     return {"id": doc_id, "status": new_status}
