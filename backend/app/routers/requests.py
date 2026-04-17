@@ -132,6 +132,23 @@ def edit_request(request_id: str, data: RequestEditPayload, authorization: Optio
         raise HTTPException(status_code=404, detail="Request not found.")
 
     old_data = req_doc.to_dict()
+
+    # authorization: who can edit this request?
+    caller_uid = user["uid"]
+    caller_role = _get_user_role(caller_uid)
+
+    if caller_role in ("superuser", "admin"):
+        pass  # full edit access
+    elif caller_role == "front_desk":
+        if old_data.get("assignee") != caller_uid:
+            raise HTTPException(status_code=403, detail="You can only edit requests assigned to you.")
+    else:
+        # faculty / requester — must own the request and it must be editable
+        if old_data.get("requester") != caller_uid:
+            raise HTTPException(status_code=403, detail="You can only edit your own requests.")
+        if old_data.get("status") in TERMINAL_STATUSES:
+            raise HTTPException(status_code=403, detail="This request can no longer be edited.")
+
     incoming = data.model_dump(exclude_unset=True)
 
     # strip fields that the client should not overwrite
