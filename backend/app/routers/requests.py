@@ -12,7 +12,9 @@ from app.models.requests import (
     #get_request,
     #get_all_requests,
     update_request_status,
+    validate_status_transition,
     VALID_STATUSES,
+    TERMINAL_STATUSES,
 )
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
@@ -88,6 +90,14 @@ def get_current_user(authorization:Optional[str] = None):
     except Exception:
         raise HTTPException(status_code=401, detail="Invalid or expired token.")
 
+
+def _get_user_role(uid: str) -> str:
+    """Look up a user's role from the users collection."""
+    db = get_firestore_client()
+    user_doc = db.collection("users").document(uid).get()
+    if user_doc.exists:
+        return (user_doc.to_dict() or {}).get("role", "")
+    return ""
 
 
 #routes
@@ -201,25 +211,32 @@ def add_comment(request_id: str, body: CommentPayload, authorization: Optional[s
     return {"id": request_id, "status": new_status, "message": "Comment added."}
 
 
-#update request status (admin only)
 @router.patch("/{request_id}/{new_status}")
 def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
-    """Update the status of a request."""
+    """Update the status of a request. Validates transition and role permissions."""
     user = get_current_user(authorization)
 
-    #TODO: uncomment this when we have a proper admin system and roles
-    #if not user.get("admin", False): 
-    #    raise HTTPException(status_code=403, detail="Forbidden.")
-    
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
-    
-    # fetch old status and request type before updating
+
     db = get_firestore_client()
     req_doc = db.collection("requests").document(request_id).get()
-    req_data = req_doc.to_dict() or {} if req_doc.exists else {}
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    req_data = req_doc.to_dict() or {}
     old_status = req_data.get("status", "unknown")
     req_type = req_data.get("request_type", "")
+
+    # validate transition + role permissions
+    caller_role = _get_user_role(user["uid"])
+    valid, error_msg, status_code = validate_status_transition(
+        old_status, new_status, caller_role,
+        caller_uid=user["uid"],
+        assignee_uid=req_data.get("assignee"),
+    )
+    if not valid:
+        raise HTTPException(status_code=status_code, detail=error_msg)
 
     message = body.get("message")
     update_request_status(request_id, new_status, message)
