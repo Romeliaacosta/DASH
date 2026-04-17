@@ -409,14 +409,14 @@ const RequestDetailsPage = () => {
                             backgroundColor: isDark ? 'rgba(255, 169, 64, 0.15)' : 'rgba(255, 251, 230, 1)',
                             borderLeft: '4px solid #faad14'
                         } : {};
-                        //logic for who can edit what
+                        //who can edit what — admins get everything, front desk gets assigned requests,
+                        //faculty can edit their own fields (except assignee, that's admin-only)
                         const isStrictlyReadOnly = readOnlyInEditMode.has(key) || isTimestamp;
+                        const isFacultyEdit = request.requester === user.uid && role !== 'superuser' && role !== 'admin' && role !== 'front_desk';
                         const canUserEditField = isEditing && !isStrictlyReadOnly && (
-                            (role === 'superuser' || role === 'admin') || //admins can edit everything
-                            (!readOnlyInEditMode.has(key) && (
-                                //if user is the requester they can only edit if the field has a comment/flag
-                                (request.requester === user.uid && hasComment)
-                            ))
+                            (role === 'superuser' || role === 'admin') ||
+                            (role === 'front_desk' && request.assignee === user.uid && !readOnlyInEditMode.has(key)) ||
+                            (isFacultyEdit && !readOnlyInEditMode.has(key) && key !== 'assignee')
                         );
 
                         return (
