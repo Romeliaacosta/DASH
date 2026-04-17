@@ -23,6 +23,10 @@ const COMMON_FIELDS_ORDER = [
     'updated_at',
 ];
 
+const TERMINAL_STATUSES = new Set([
+    'approved', 'rejected', 'completed', 'submitted_for_processing'
+]);
+
 const RequestDetailsPage = () => {
     const { isDark } = useThemeMode();
     const { formConfigs: FORM_CONFIGS, loading: configsLoading } = useFormConfigs();
@@ -358,7 +362,7 @@ const RequestDetailsPage = () => {
                             1. you are admin
                             2. you are front desk & are labeled as assignee
                             3. allow faculty if they own the request and its pending info */}
-                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || ((request.status === 'pending_info' || request.status === 'updated_by_requester') && request.requester === user.uid)) && (
+                        {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
                                     <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
@@ -370,8 +374,8 @@ const RequestDetailsPage = () => {
                                 </>
                             ) : (
                                 <Button icon={<EditOutlined />} onClick={() => setIsEditing(true)}>
-                                    {role !== 'admin' && role !== 'superuser' && request.requester === user.uid 
-                                        ? "Fix & Reply" 
+                                    {role !== 'admin' && role !== 'superuser' && role !== 'front_desk' && request.requester === user.uid
+                                        ? (request.status === 'pending_info' ? "Fix & Reply" : "Edit Request")
                                         : "Edit & Comment"}
                                 </Button>
                             )
