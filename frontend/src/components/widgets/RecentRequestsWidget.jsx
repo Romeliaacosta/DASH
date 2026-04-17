@@ -115,6 +115,13 @@ export default function RecentRequestsWidget() {
           })
         );
 
+        // Sort by submission date so the widget shows the most recent first
+        all.sort(
+          (a, b) =>
+            (b.submitted_at?.toDate?.() || 0) -
+            (a.submitted_at?.toDate?.() || 0)
+        );
+
         setRequests(all);
       } catch (err) {
         console.error("RecentRequestsWidget fetch error:", err);
