@@ -187,9 +187,17 @@ def add_comment(request_id: str, body: CommentPayload, authorization: Optional[s
     # determine new status based on who is commenting
     current_status = req_data.get("status", "")
     if body.user_role in ("admin", "superuser"):
-        new_status = "pending_info"
+        desired_status = "pending_info"
     elif user["uid"] == req_data.get("requester"):
-        new_status = "updated_by_requester"
+        desired_status = "updated_by_requester"
+    else:
+        desired_status = current_status
+
+    # validate the implicit status transition; skip status change if invalid
+    if desired_status != current_status:
+        caller_role = _get_user_role(user["uid"])
+        valid, _, _ = validate_status_transition(current_status, desired_status, caller_role)
+        new_status = desired_status if valid else current_status
     else:
         new_status = current_status
 
