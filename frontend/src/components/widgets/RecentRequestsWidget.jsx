@@ -20,6 +20,7 @@ const COLLECTIONS = ["requests", "travel_authorization_request"];
 
 // A single row showing the type, requester, due date, and status
 function RequestRow({ r, userMap, formLabel}) {
+  const navigate = useNavigate();
   const { isDark } = useThemeMode();
   const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
   const color = palette[r.status] || palette._default;
@@ -29,6 +30,7 @@ function RequestRow({ r, userMap, formLabel}) {
       style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0" }}
     >
       <Space size={12}>
+        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
           {/* Look up the human-readable label from formConfigs, fall back to "Request" */}
           <Text strong style={{ fontSize: 16 }}>
@@ -41,12 +43,22 @@ function RequestRow({ r, userMap, formLabel}) {
           </Text>
         </div>
       </Space>
-      {isDark && color
-        ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
-            {formatStatus(r.status)}
-          </Tag>
-        : <Tag color={color}>{formatStatus(r.status)}</Tag>
-      }
+
+      <Space>
+        {isDark && color
+          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+              {formatStatus(r.status)}
+            </Tag>
+          : <Tag color={color}>{formatStatus(r.status)}</Tag>
+        }
+        <Button
+          size="small"
+          type="link"
+          onClick={() => navigate(`/requests/detail/${r.id}`)}
+        >
+          View
+        </Button>
+      </Space>
     </div>
   );
 }
@@ -113,6 +125,13 @@ export default function RecentRequestsWidget() {
 
             return { id: doc.id, ...d, dueDate: dueDateText };
           })
+        );
+
+        // Sort by submission date so the widget shows the most recent first
+        all.sort(
+          (a, b) =>
+            (b.submitted_at?.toDate?.() || 0) -
+            (a.submitted_at?.toDate?.() || 0)
         );
 
         setRequests(all);
