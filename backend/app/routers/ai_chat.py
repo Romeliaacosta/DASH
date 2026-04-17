@@ -100,7 +100,7 @@ async def _call_gemini_api(chat_session, last, retries: int = 3):
         except (ServiceUnavailable, ResourceExhausted) as e:
             if attempt == retries - 1:
                 raise  # all retries exhausted, bubble up to trigger fallback
-            wait = 2 ** attempt  # 1s → 2s → 4s
+            wait = 3 ** attempt  # 1s → 3s → 6s
             logger.warning(
                 "Gemini attempt %d/%d failed (%s), retrying in %ds...",
                 attempt + 1, retries, type(e).__name__, wait
