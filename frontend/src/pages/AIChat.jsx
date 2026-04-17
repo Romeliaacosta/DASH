@@ -126,7 +126,10 @@ const AIChat = () => {
     
 
             const body = {
-                messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
+                messages: updatedMessages.map(m => ({ 
+                    role: m.role, 
+                    content: m.content, 
+                    request_type: m.request_type ?? null })),
                 user_accounts: userAccounts, //pass user accountd to Gemini
             };
 
@@ -168,6 +171,7 @@ const AIChat = () => {
                 key: Date.now() + 1,
                 role: 'assistant',
                 content: data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.',
+                request_type: data.request_type ?? null,
             }]);
         } catch {
             setMessages(prev => [...prev, {
