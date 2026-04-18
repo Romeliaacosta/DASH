@@ -15,16 +15,25 @@ STATUS_APPROVED = "approved"
 STATUS_SUBMITTED_FOR_PROCESSING = "submitted_for_processing"
 STATUS_REJECTED = "rejected"
 STATUS_COMPLETED = "completed"
+STATUS_UPDATED_BY_REQUESTER = "updated_by_requester"
 
 VALID_STATUSES = [
     STATUS_SUBMITTED,
     STATUS_UNDER_REVIEW,
     STATUS_PENDING_INFO,
+    STATUS_UPDATED_BY_REQUESTER,
     STATUS_SUBMITTED_FOR_PROCESSING,
     STATUS_APPROVED,
     STATUS_REJECTED,
     STATUS_COMPLETED,
 ]
+
+TERMINAL_STATUSES = {
+    STATUS_APPROVED,
+    STATUS_REJECTED,
+    STATUS_COMPLETED,
+    STATUS_SUBMITTED_FOR_PROCESSING,
+}
 
 # Default assignee UID — Margot Moran (administrator).
 # Each request type can be reassigned individually once the client confirms routing rules.
@@ -182,3 +191,16 @@ def update_request_status(doc_id: str, new_status: str, message: str = None) -> 
     if message:
         update_data["status_message"] = message
     db.collection("requests").document(doc_id).update(update_data)
+
+
+class RequestEditPayload(BaseModel):
+    """Body for PATCH /api/requests/{request_id} — field edits."""
+    model_config = {"extra": "allow"}
+
+
+class CommentPayload(BaseModel):
+    """Body for POST /api/requests/{request_id}/comments."""
+    field_key: str
+    text: str
+    user_name: str
+    user_role: str

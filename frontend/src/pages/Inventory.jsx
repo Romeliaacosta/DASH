@@ -31,6 +31,7 @@ import { useAuth } from "../contexts/AuthContext";
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 const CATEGORY_OPTIONS = [
@@ -48,6 +49,7 @@ const LOCATION_OPTIONS = [
   "Lab",
   "Back Room",
 ];
+
 export default function Inventory() {
   const { token } = theme.useToken();
   const { user, loading: authLoading } = useAuth();
@@ -76,12 +78,20 @@ export default function Inventory() {
 
   const buildUrl = (path) => `${API_BASE_URL}${path}`;
 
+  const safeJson = async (response) => {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  };
+
   const getAuthHeaders = async (includeJson = false) => {
     if (!user) {
       throw new Error("You must be logged in.");
     }
 
-    const firebaseToken = await user.getIdToken(true);
+    const firebaseToken = await user.getIdToken();
 
     return {
       ...(includeJson ? { "Content-Type": "application/json" } : {}),
@@ -91,16 +101,16 @@ export default function Inventory() {
 
   const normalizeFormValues = (values) => ({
     itemName: values.itemName?.trim(),
-    category: values.category,
+    category: values.category?.trim(),
     quantity: Number(values.quantity),
-    location: values.location,
+    location: values.location?.trim(),
   });
 
   const getItemStatus = (item) => {
-    const quantity = Number(item.quantity);
+    const quantity = Number(item?.quantity ?? 0);
 
-    if (quantity <= 0 || item.status === "Out of Stock") return "Out of Stock";
-    if (quantity <= 5 || item.status === "Low Stock") return "Low Stock";
+    if (quantity <= 0 || item?.status === "Out of Stock") return "Out of Stock";
+    if (quantity <= 5 || item?.status === "Low Stock") return "Low Stock";
     return "In Stock";
   };
 
@@ -144,13 +154,12 @@ export default function Inventory() {
       setLoading(true);
 
       const headers = await getAuthHeaders();
-
       const response = await fetch(buildUrl("/api/inventory"), {
         method: "GET",
         headers,
       });
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Failed to load inventory");
@@ -173,13 +182,12 @@ export default function Inventory() {
       setHistoryLoading(true);
 
       const headers = await getAuthHeaders();
-
       const response = await fetch(buildUrl("/api/inventory/checkout-history"), {
         method: "GET",
         headers,
       });
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Failed to load checkout history");
@@ -204,6 +212,7 @@ export default function Inventory() {
       setInventoryData([]);
       setCheckoutHistory([]);
       setLoading(false);
+      setHistoryLoading(false);
       return;
     }
 
@@ -211,13 +220,15 @@ export default function Inventory() {
     fetchCheckoutHistory();
   }, [authLoading, user]);
 
-  const lowStockItems = useMemo(() => {
-    return inventoryData.filter((item) => getItemStatus(item) === "Low Stock");
-  }, [inventoryData]);
+  const lowStockItems = useMemo(
+    () => inventoryData.filter((item) => getItemStatus(item) === "Low Stock"),
+    [inventoryData]
+  );
 
-  const outOfStockItems = useMemo(() => {
-    return inventoryData.filter((item) => getItemStatus(item) === "Out of Stock");
-  }, [inventoryData]);
+  const outOfStockItems = useMemo(
+    () => inventoryData.filter((item) => getItemStatus(item) === "Out of Stock"),
+    [inventoryData]
+  );
 
   const filteredData = useMemo(() => {
     const search = searchText.trim().toLowerCase();
@@ -242,11 +253,12 @@ export default function Inventory() {
   const checkoutQuantity = Form.useWatch("quantity", checkoutForm) || 0;
   const projectedRemaining =
     selectedItem ? Number(selectedItem.quantity) - Number(checkoutQuantity || 0) : null;
+
   const isCheckoutInvalid =
     !selectedItem ||
     !checkoutQuantity ||
-    checkoutQuantity <= 0 ||
-    checkoutQuantity > Number(selectedItem.quantity);
+    Number(checkoutQuantity) <= 0 ||
+    Number(checkoutQuantity) > Number(selectedItem.quantity);
 
   const handleAddItem = async (values) => {
     try {
@@ -261,7 +273,7 @@ export default function Inventory() {
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Failed to add item");
@@ -306,7 +318,7 @@ export default function Inventory() {
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Failed to update item");
@@ -331,13 +343,12 @@ export default function Inventory() {
       setDeletingId(id);
 
       const headers = await getAuthHeaders();
-
       const response = await fetch(buildUrl(`/api/inventory/${id}`), {
         method: "DELETE",
         headers,
       });
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Failed to delete item");
@@ -390,7 +401,6 @@ export default function Inventory() {
       setCheckoutLoading(true);
 
       const headers = await getAuthHeaders(true);
-
       const response = await fetch(
         buildUrl(`/api/inventory/${selectedItem.id}/checkout`),
         {
@@ -404,14 +414,15 @@ export default function Inventory() {
         }
       );
 
-      const data = await response.json();
+      const data = await safeJson(response);
 
       if (!response.ok) {
         message.error(data.detail || data.message || "Checkout failed");
         return;
       }
 
-      const remainingQuantity = data?.data?.quantity ?? Number(selectedItem.quantity) - quantity;
+      const remainingQuantity =
+        data?.data?.quantity ?? Number(selectedItem.quantity) - quantity;
 
       message.success(
         `Checked out ${quantity} ${selectedItem.itemName}. Remaining stock: ${remainingQuantity}.`
@@ -454,8 +465,8 @@ export default function Inventory() {
           status === "In Stock"
             ? "green"
             : status === "Low Stock"
-              ? "orange"
-              : "red";
+            ? "orange"
+            : "red";
 
         return <Tag color={color}>{status}</Tag>;
       },
@@ -468,33 +479,37 @@ export default function Inventory() {
     {
       title: "Actions",
       key: "actions",
-      render: (_, record) => (
-        <Space wrap>
-          <Button icon={<EditOutlined />} onClick={() => openEditModal(record)}>
-            Edit
-          </Button>
+      render: (_, record) => {
+        const outOfStock = getItemStatus(record) === "Out of Stock";
 
-          <Button onClick={() => openCheckoutDrawer(record)}>
-            Checkout
-          </Button>
-
-          <Popconfirm
-            title="Delete item?"
-            description={`Are you sure you want to delete ${record.itemName}?`}
-            onConfirm={() => handleDeleteItem(record.id)}
-            okText="Yes"
-            cancelText="No"
-          >
-            <Button
-              danger
-              icon={<DeleteOutlined />}
-              loading={deletingId === record.id}
-            >
-              Delete
+        return (
+          <Space wrap>
+            <Button icon={<EditOutlined />} onClick={() => openEditModal(record)}>
+              Edit
             </Button>
-          </Popconfirm>
-        </Space>
-      ),
+
+            <Button onClick={() => openCheckoutDrawer(record)} disabled={outOfStock}>
+              Checkout
+            </Button>
+
+            <Popconfirm
+              title="Delete item?"
+              description={`Are you sure you want to delete ${record.itemName}?`}
+              onConfirm={() => handleDeleteItem(record.id)}
+              okText="Yes"
+              cancelText="No"
+            >
+              <Button
+                danger
+                icon={<DeleteOutlined />}
+                loading={deletingId === record.id}
+              >
+                Delete
+              </Button>
+            </Popconfirm>
+          </Space>
+        );
+      },
     },
   ];
 
@@ -630,10 +645,7 @@ export default function Inventory() {
         />
       </Card>
 
-      <Card
-        title="Recent Checkouts"
-        style={{ marginTop: 16 }}
-      >
+      <Card title="Recent Checkouts" style={{ marginTop: 16 }}>
         <Table
           columns={checkoutHistoryColumns}
           dataSource={checkoutHistory}
@@ -678,7 +690,7 @@ export default function Inventory() {
                 showIcon
                 style={{ marginBottom: 16 }}
                 message={
-                  !checkoutQuantity || checkoutQuantity <= 0
+                  !checkoutQuantity || Number(checkoutQuantity) <= 0
                     ? "Enter a valid checkout quantity."
                     : "Checkout quantity cannot exceed available stock."
                 }
@@ -698,11 +710,13 @@ export default function Inventory() {
               <Form.Item
                 name="quantity"
                 label="Quantity"
-                rules={[
-                  { required: true, message: "Please enter a quantity" },
-                ]}
+                rules={[{ required: true, message: "Please enter a quantity" }]}
               >
-                <InputNumber min={1} max={Number(selectedItem.quantity)} style={{ width: "100%" }} />
+                <InputNumber
+                  min={1}
+                  max={Number(selectedItem.quantity)}
+                  style={{ width: "100%" }}
+                />
               </Form.Item>
 
               <Form.Item
@@ -716,10 +730,7 @@ export default function Inventory() {
                 <Input />
               </Form.Item>
 
-              <Form.Item
-                name="notes"
-                label="Notes"
-              >
+              <Form.Item name="notes" label="Notes">
                 <TextArea rows={4} placeholder="Optional notes" />
               </Form.Item>
 
@@ -728,10 +739,7 @@ export default function Inventory() {
                   Current stock: <strong>{selectedItem.quantity}</strong>
                 </Text>
                 <Text>
-                  After checkout:{" "}
-                  <strong>
-                    {projectedRemaining ?? selectedItem.quantity}
-                  </strong>
+                  After checkout: <strong>{projectedRemaining ?? selectedItem.quantity}</strong>
                 </Text>
 
                 <Button
@@ -794,18 +802,18 @@ export default function Inventory() {
           </Form.Item>
 
           <Form.Item
-        name="location"
-        label="Location"
-        rules={[{ required: true, message: "Please select a location" }]}
->
-       <Select placeholder="Select location">
-        {LOCATION_OPTIONS.map((loc) => (
-       <Select.Option key={loc} value={loc}>
-        {loc}
-      </Select.Option>
-        ))}
-        </Select>
-        </Form.Item>
+            name="location"
+            label="Location"
+            rules={[{ required: true, message: "Please select a location" }]}
+          >
+            <Select placeholder="Select location">
+              {LOCATION_OPTIONS.map((loc) => (
+                <Select.Option key={loc} value={loc}>
+                  {loc}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
 
           <Button type="primary" htmlType="submit" loading={submitting} block>
             Save
@@ -861,12 +869,15 @@ export default function Inventory() {
           <Form.Item
             name="location"
             label="Location"
-            rules={[
-              { required: true, message: "Please enter the location" },
-              { whitespace: true, message: "Location cannot be empty" },
-            ]}
+            rules={[{ required: true, message: "Please select a location" }]}
           >
-            <Input />
+            <Select placeholder="Select location">
+              {LOCATION_OPTIONS.map((loc) => (
+                <Select.Option key={loc} value={loc}>
+                  {loc}
+                </Select.Option>
+              ))}
+            </Select>
           </Form.Item>
 
           <Button type="primary" htmlType="submit" loading={submitting} block>

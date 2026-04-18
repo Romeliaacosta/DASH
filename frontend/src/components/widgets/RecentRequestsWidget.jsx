@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useThemeMode, STATUS_COLORS } from "../../contexts/ThemeContext";
 import { db } from "../../config/firebaseConfig";
-import { FORM_CONFIGS } from "../../config/formConfigs";
+import { useFormConfigs } from "../../hooks/useFormConfigs";
 import { formatStatus } from "../../utils/statusHelpers";
 
 const { Text } = Typography;
@@ -19,7 +19,8 @@ const { Text } = Typography;
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
 // A single row showing the type, requester, due date, and status
-function RequestRow({ r, userMap }) {
+function RequestRow({ r, userMap, formLabel}) {
+  const navigate = useNavigate();
   const { isDark } = useThemeMode();
   const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
   const color = palette[r.status] || palette._default;
@@ -29,10 +30,11 @@ function RequestRow({ r, userMap }) {
       style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0" }}
     >
       <Space size={12}>
+        <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
           {/* Look up the human-readable label from formConfigs, fall back to "Request" */}
           <Text strong style={{ fontSize: 16 }}>
-            {FORM_CONFIGS[r.request_type]?.label || "Request"}
+            {formLabel}
           </Text>
           <br />
           <Text type="secondary" style={{ fontSize: 13 }}>
@@ -41,17 +43,28 @@ function RequestRow({ r, userMap }) {
           </Text>
         </div>
       </Space>
-      {isDark && color
-        ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
-            {formatStatus(r.status)}
-          </Tag>
-        : <Tag color={color}>{formatStatus(r.status)}</Tag>
-      }
+
+      <Space>
+        {isDark && color
+          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
+              {formatStatus(r.status)}
+            </Tag>
+          : <Tag color={color}>{formatStatus(r.status)}</Tag>
+        }
+        <Button
+          size="small"
+          type="link"
+          onClick={() => navigate(`/requests/detail/${r.id}`)}
+        >
+          View
+        </Button>
+      </Space>
     </div>
   );
 }
 
 export default function RecentRequestsWidget() {
+  const { formConfigs: FORM_CONFIGS} = useFormConfigs();
   const navigate = useNavigate();
   const { role, user } = useAuth();
   const [requests, setRequests] = useState([]);
@@ -114,6 +127,13 @@ export default function RecentRequestsWidget() {
           })
         );
 
+        // Sort by submission date so the widget shows the most recent first
+        all.sort(
+          (a, b) =>
+            (b.submitted_at?.toDate?.() || 0) -
+            (a.submitted_at?.toDate?.() || 0)
+        );
+
         setRequests(all);
       } catch (err) {
         console.error("RecentRequestsWidget fetch error:", err);
@@ -147,7 +167,7 @@ export default function RecentRequestsWidget() {
       ) : recent.length > 0 ? (
         recent.map((r, i) => (
           <div key={r.id}>
-            <RequestRow r={r} userMap={userMap} />
+            <RequestRow r={r} userMap={userMap} formLabel={FORM_CONFIGS[r.request_type]?.label || "Request"}/>
             {/* Divider between rows but not after the last one */}
             {i < recent.length - 1 && <Divider style={{ margin: 0 }} />}
           </div>
