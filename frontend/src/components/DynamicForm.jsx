@@ -187,6 +187,41 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         fetchAccounts();
     }, []);
 
+    //get rules for fields 
+    const getRules = (field) => {
+        if (field.type !== 'date') return [{ required: field.required, message: `Please enter ${field.label}` }];
+
+        const rules = [{ required: field.required, message: `Please enter ${field.label}` }];
+
+        if (field.name.includes('end')) {
+            rules.push({
+                validator(_, value) {
+                    if (!value) return Promise.resolve();
+                    const start = form.getFieldValue(field.name.replace('end', 'start'));
+                    if (start && value.isBefore(start, 'day')) {
+                        return Promise.reject(new Error('End date cannot be before start date'));
+                    }
+                    return Promise.resolve();
+                },
+            });
+        }
+
+        if (field.name.includes('start')) {
+            rules.push({
+                validator(_, value) {
+                    if (!value) return Promise.resolve();
+                    const end = form.getFieldValue(field.name.replace('start', 'end'));
+                    if (end && value.isAfter(end, 'day')) {
+                        return Promise.reject(new Error('Start date cannot be after end date'));
+                    }
+                    return Promise.resolve();
+                },
+            });
+        }
+
+        return rules;
+    };
+
     const renderField = (field) => {
         switch (field.type) {
             case 'text':
@@ -196,7 +231,24 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             case 'number':
                 return <InputNumber placeholder={field.placeholder} min = {0}/>;
             case 'date':
-                return <DatePicker format="YYYY-MM-DD" style={{width: '100%'}} />;
+                return (
+                <DatePicker 
+                    format="YYYY-MM-DD" 
+                    style={{width: '100%'}} 
+                    disabledDate={(current) => {
+                        if (!current) return false;
+                        const today = dayjs().startOf('day');
+                        if (current < today) return true;
+        
+                        // if this is an end date, disable before start
+                        if (field.name.includes('end')) {
+                            const start = form.getFieldValue(field.name.replace('end', 'start'));
+                            if (start && current < start.startOf('day')) return true;
+                        }
+                        return false;
+                    }}
+                />
+            );
             case 'radio':
                 return (
                     <Radio.Group>
@@ -285,6 +337,12 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
+        onValuesChange={(changedValues) => {       
+            if ('travel_start_date' in changedValues) form.validateFields(['travel_end_date']);
+            if ('travel_end_date' in changedValues)   form.validateFields(['travel_start_date']);
+            if ('start_date' in changedValues) form.validateFields(['end_date']);
+            if ('end_date' in changedValues)   form.validateFields(['start_date']);
+        }}
         >
             {formConfig.fields.map(field =>(
                 <Form.Item 
@@ -292,8 +350,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                 label={field.label} 
                 name={field.type === 'file-upload' ? undefined : field.name} 
                 extra={field.type === 'account-select' && field.hint ? field.hint : undefined}
-                rules={ field.type === 'file-upload' ? []
-                    : [{ required: field.required, message: `Please enter ${field.label}` }]}
+                rules={ field.type === 'file-upload' ? [] : getRules(field)}
                 >
                     {renderField(field)}
                 </Form.Item>
