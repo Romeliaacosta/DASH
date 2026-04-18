@@ -12,6 +12,7 @@ from app.models.requests import (
     #get_request,
     #get_all_requests,
     update_request_status,
+    validate_status_transition,
     VALID_STATUSES,
     TERMINAL_STATUSES,
 )
@@ -203,9 +204,17 @@ def add_comment(request_id: str, body: CommentPayload, authorization: Optional[s
     # determine new status based on who is commenting
     current_status = req_data.get("status", "")
     if body.user_role in ("admin", "superuser"):
-        new_status = "pending_info"
+        desired_status = "pending_info"
     elif user["uid"] == req_data.get("requester"):
-        new_status = "updated_by_requester"
+        desired_status = "updated_by_requester"
+    else:
+        desired_status = current_status
+
+    # validate the implicit status transition; skip status change if invalid
+    if desired_status != current_status:
+        caller_role = _get_user_role(user["uid"])
+        valid, _, _ = validate_status_transition(current_status, desired_status, caller_role)
+        new_status = desired_status if valid else current_status
     else:
         new_status = current_status
 
@@ -227,25 +236,32 @@ def add_comment(request_id: str, body: CommentPayload, authorization: Optional[s
     return {"id": request_id, "status": new_status, "message": "Comment added."}
 
 
-#update request status (admin only)
 @router.patch("/{request_id}/{new_status}")
 def update_status(request_id: str, new_status: str, body: dict = Body(default={}), authorization: Optional[str] = Header(default=None)):
-    """Update the status of a request."""
+    """Update the status of a request. Validates transition and role permissions."""
     user = get_current_user(authorization)
 
-    #TODO: uncomment this when we have a proper admin system and roles
-    #if not user.get("admin", False): 
-    #    raise HTTPException(status_code=403, detail="Forbidden.")
-    
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid status: {new_status}")
-    
-    # fetch old status and request type before updating
+
     db = get_firestore_client()
     req_doc = db.collection("requests").document(request_id).get()
-    req_data = req_doc.to_dict() or {} if req_doc.exists else {}
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+
+    req_data = req_doc.to_dict() or {}
     old_status = req_data.get("status", "unknown")
     req_type = req_data.get("request_type", "")
+
+    # validate transition + role permissions
+    caller_role = _get_user_role(user["uid"])
+    valid, error_msg, status_code = validate_status_transition(
+        old_status, new_status, caller_role,
+        caller_uid=user["uid"],
+        assignee_uid=req_data.get("assignee"),
+    )
+    if not valid:
+        raise HTTPException(status_code=status_code, detail=error_msg)
 
     message = body.get("message")
     update_request_status(request_id, new_status, message)
