@@ -567,8 +567,8 @@ const RequestDetailsPage = () => {
                 {!isEditing && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                         <Space size="middle">
-                            {/* admin only buttons */}
-                            { (role === 'superuser' || role === 'admin') && (
+                            {/* admin only buttons — hidden once request reaches a terminal status */}
+                            { (role === 'superuser' || role === 'admin') && !TERMINAL_STATUSES.has(request.status) && (
                                 <>
                                     <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => handleAction('approved')}>
                                         Approve
