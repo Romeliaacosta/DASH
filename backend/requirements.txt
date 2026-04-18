@@ -6,3 +6,4 @@ reportlab
 pydantic[email]
 firebase-admin
 google-genai
+openai

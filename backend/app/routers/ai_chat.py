@@ -1,26 +1,24 @@
-import os
+
 import json
 import logging
-import asyncio
 from fastapi import APIRouter, HTTPException
-from google import genai
 from google.genai import types
-from google.api_core.exceptions import ServiceUnavailable, ResourceExhausted
 from ..config.form_configs import FORM_CONFIGS
-from pydantic import BaseModel
-from typing import Optional
-import base64
-
+from ..ai_providers import (
+    gemini_client,
+    openrouter_client,
+    Message,
+    Document,
+    ChatRequest,
+    _build_gemini_history,
+    _build_openrouter_messages,
+    _call_gemini_api,
+    _call_openrouter_api,
+    GeminiUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
-
 router = APIRouter()
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-if not GEMINI_API_KEY:
-    raise RuntimeError("GEMINI_API_KEY environment variable is not set. See backend/.env.example")
-client = genai.Client(api_key=GEMINI_API_KEY)
-
 
 BASE_PROMPT = f"""
     You are an administrative request assistant called DOT for a University's CS department.
@@ -67,6 +65,7 @@ BASE_PROMPT_SLIM = """
     Merge new info with previously extracted fields — do not discard confirmed fields.
     Never include file-upload fields in missing_fields. Do not ask for supporting documents.
     Always respond with valid JSON in this format:
+    
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key or null",
@@ -75,40 +74,6 @@ BASE_PROMPT_SLIM = """
     }}
     Do not include any other text or comments outside the JSON object.
 """
-
-# models
-class Message(BaseModel):
-    role: str
-    content: str
-    request_type: Optional[str] = None 
-
-class Document(BaseModel):
-    mime_type: str
-    base64: str
-    name:str
-
-class ChatRequest(BaseModel):
-    messages: list[Message]
-    document: Optional[Document] = None #for uploading documents later    
-    user_accounts: list[str] = []
-
-#call Gemini API with retry logic
-async def _call_gemini_api(chat_session, last, retries: int = 3):
-    for attempt in range(retries):
-        try:
-            return chat_session.send_message(last)
-        except (ServiceUnavailable, ResourceExhausted) as e:
-            if attempt == retries - 1:
-                raise  # all retries exhausted, bubble up to trigger fallback
-            wait = 3 ** attempt  # 1s → 3s → 6s
-            logger.warning(
-                "Gemini attempt %d/%d failed (%s), retrying in %ds...",
-                attempt + 1, retries, type(e).__name__, wait
-            )
-            await asyncio.sleep(wait)
-
-
-#groq fallback
 
 #endpoint
 @router.post("/api/ai-chat")
@@ -146,38 +111,16 @@ async def chat(body: ChatRequest):
                 + accounts_note
             )
 
-        history = []
-        messages= body.messages
-        for i, msg in enumerate(messages):
-            role = 'model' if msg.role =='assistant' else 'user'
-            is_last = i == len(messages) - 1
+        #build Gemini history
+        history = _build_gemini_history(body.messages, body.document)
 
-            #attach the document if exists to last user message
-            if role == 'user' and is_last and body.document:
-                image_bytes = base64.b64decode(body.document.base64)
-                parts = [
-                      types.Part.from_bytes(
-                        data=image_bytes,
-                        mime_type=body.document.mime_type,
-                    ),
-                    types.Part.from_text(text=msg.content or "Please analyze this document."),
-                ]
-
-                history.append(types.Content(role="user", parts=parts))
-            else:
-                history.append(
-                    types.Content(
-                        role=role,
-                        parts=[types.Part.from_text(text=msg.content)]
-                    )
-                )
         #all messages except the last go in history
         # last message sent via send_message()
         past    = history[:-1]
         last    = history[-1].parts
 
-        chat_session = client.chats.create(
-            model="gemini-2.5-flash",
+        chat_session = gemini_client.chats.create(
+            model="gemini-2.0-flash",
             config=types.GenerateContentConfig(system_instruction=system_prompt),
             history=past,
         )
@@ -185,42 +128,64 @@ async def chat(body: ChatRequest):
         #call Gemini API with retries
         try:
             response = await _call_gemini_api(chat_session, last)
-        except (ServiceUnavailable, ResourceExhausted):
-            logger.error("Gemini unavailable after all retries") #maybe do a message for each?
-            raise HTTPException(
-                status_code=503,
-                detail="The AI service is temporarily unavailable. Please try again in a moment."
-            )
-      
-        raw = response.text.strip()
+            raw = response.text.strip()
+            
+            #handle empty response
+            if not raw:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Gemini returned an empty response."
+                )
 
-        #handle empty response
-        if not raw:
-            raise HTTPException(
-                status_code=500,
-                detail="Gemini returned an empty response."
-            )
 
-        # strip ```json``` because Gemini adds it sometimes
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-        raw = raw.strip()
- 
+            # strip ```json``` because Gemini adds it sometimes
+            if raw.startswith("```"):
+                raw = raw.split("```")[1]
+                if raw.startswith("json"):
+                    raw = raw[4:]
+            raw = raw.strip()   
 
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            logger.warning("JSON parse error. Raw response was: %s", raw)
-            #wrap the raw response in a JSON object to get valid response
-            data = {
-                "reply_to_user": raw,
-                "request_type": None,
-                "extracted_fields": {},
-                "missing_fields": [],
-            }
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError:
+                logger.warning("JSON parse error. Raw response was: %s", raw)
+                #wrap the raw response in a JSON object to get valid response
+                data = {
+                    "reply_to_user": raw,
+                    "request_type": None,
+                    "extracted_fields": {},
+                    "missing_fields": [],
+                }
 
+
+        except GeminiUnavailableError:
+            logger.warning("Gemini unavailable after all retries - using OpenRouter fallback") #maybe do a message for each?
+            
+            if not openrouter_client:
+                raise HTTPException(
+                    status_code=503,
+                    detail="AI service unavailable and no fallback configured. Set OPENROUTER_API_KEY.",
+                )
+            
+            try:
+                or_messages = _build_openrouter_messages(body.messages, body.document, system_prompt)
+                or_response = await _call_openrouter_api(or_messages)
+                raw = or_response.choices[0].message.content.strip()
+
+                #clean like Gemini
+                if raw.startswith("```"):
+                    raw = raw.split("```")[1]
+                    if raw.startswith("json"):
+                        raw = raw[4:]
+                raw = raw.strip()
+
+                data = json.loads(raw)
+            except Exception as e:
+                logger.error("OpenRouter fallback also failed: %s", e)
+                raise HTTPException(
+                    status_code=503,
+                    detail="The AI service is temporarily unavailable. Please try again in a moment.",
+                )
  
         return data
 
