@@ -5,7 +5,7 @@ from firebase_admin import firestore
 from app.firebase import get_firestore_client
 from app.models.RequestTypeIDMap import REQUEST_TYPE_ID_MAP
 from datetime import datetime, timezone, timedelta
-
+from app.services.request_summary import generate_request_summary
 
 #Status constants
 STATUS_SUBMITTED = "submitted"
@@ -240,6 +240,11 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
         "dueDate": due_date,
         "status": STATUS_SUBMITTED,
     })
+
+    #generate summary for request
+    summary = generate_request_summary(request_type, payload)
+    if summary:
+        db.collection("requests").document(request_id).update({"summary": summary})
     return request_id
 
 def update_request_status(doc_id: str, new_status: str, message: str = None) -> None:

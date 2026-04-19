@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert, Card, Tooltip } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from "../contexts/AuthContext";
@@ -231,7 +231,28 @@ const Requests = () => {
       title: "Type",
       dataIndex: "request_type",
       key: "request_type",
-      render: (request_type) => FORM_CONFIGS[request_type]?.label || "Request",
+      render: (request_type, record) => (
+        <div>
+          <div>{FORM_CONFIGS[request_type]?.label || "Request"}</div>
+          {record.summary && (
+            <Tooltip title={record.summary} placement="bottomLeft">
+              <div style={{
+                fontSize: "0.75rem",
+                color: isDark ? "rgba(255,255,255,0.4)" : "rgba(0,0,0,0.4)",
+                marginTop: 2,
+                fontStyle: "italic",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                maxWidth: 320,
+                cursor: "default",
+              }}>
+                {record.summary}
+              </div>
+            </Tooltip>
+          )}
+        </div>
+      ),
       ...makeSearchFilter("request_type", null, true),
     },
     {
