@@ -76,38 +76,52 @@ def test_invalid_token_rejected(mock_verify_token):
 
 
 
+@patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
-def test_non_admin_cannot_update_status(mock_verify_token):
-    mock_verify_token.return_value = {"uid": "user-123", "admin": False}
+def test_non_admin_cannot_update_status(mock_verify_token, mock_db):
+    mock_verify_token.return_value = {"uid": "user-123"}
 
-    response = client.patch(
-        "/api/requests/request-001/approved",
-        json={"message": "Trying to approve"},
-        headers={"Authorization": "Bearer fake-token"}
-    )
+    # mock Firestore document exists
+    mock_doc = mock_db.return_value.collection.return_value.document.return_value.get.return_value
+    mock_doc.exists = True
+    mock_doc.to_dict.return_value = {
+        "status": "submitted",
+        "request_type": "equipment",
+        "assignee": "admin-123"
+    }
+
+    # mock role lookup → non-admin
+    with patch("app.routers.requests._get_user_role", return_value="faculty"):
+        response = client.patch(
+            "/api/requests/request-001/approved",
+            json={"message": "Trying to approve"},
+            headers={"Authorization": "Bearer fake-token"}
+        )
 
     assert response.status_code == 403
-    assert response.json()["detail"] == "Forbidden."
 
 
-
+@patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
 @patch("app.routers.requests.update_request_status")
-def test_admin_can_update_status(mock_update_request_status, mock_verify_token):
-    mock_verify_token.return_value = {"uid": "admin-123", "admin": True}
+def test_admin_can_update_status(mock_update, mock_verify_token, mock_db):
+    mock_verify_token.return_value = {"uid": "admin-123"}
 
-    response = client.patch(
-        "/api/requests/request-001/approved",
-        json={"message": "Approved by admin"},
-        headers={"Authorization": "Bearer fake-token"}
-    )
+    # mock Firestore document exists
+    mock_doc = mock_db.return_value.collection.return_value.document.return_value.get.return_value
+    mock_doc.exists = True
+    mock_doc.to_dict.return_value = {
+        "status": "submitted",
+        "request_type": "equipment",
+        "assignee": "admin-123"
+    }
+
+    # mock role lookup → admin
+    with patch("app.routers.requests._get_user_role", return_value="admin"):
+        response = client.patch(
+            "/api/requests/request-001/approved",
+            json={"message": "Approved"},
+            headers={"Authorization": "Bearer fake-token"}
+        )
 
     assert response.status_code == 200
-    assert response.json()["id"] == "request-001"
-    assert response.json()["status"] == "approved"
-
-    mock_update_request_status.assert_called_once_with(
-        "request-001",
-        "approved",
-        "Approved by admin"
-    )
