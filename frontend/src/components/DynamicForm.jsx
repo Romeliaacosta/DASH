@@ -131,6 +131,11 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
     const [accounts, setAccounts] = useState([]);
     const [fetchingAccounts, setFetchingAccounts] = useState(true);
 
+    // watch account fields so sub-account dropdowns re-render when parent changes
+    const watchedFundingSource = Form.useWatch('funding_source', form);
+    const watchedFromAccount = Form.useWatch('from_account', form);
+    const watchedToAccount = Form.useWatch('to_account', form);
+
     //map of field.name to fileref holding selected File list
     const fileRefs = useRef({});
     const preloadedRefs = useRef({});
@@ -294,7 +299,9 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             case 'sub-account-select': {
                 // parent field name is specified in field.parentField (e.g. "funding_source", "from_account")
                 const parentField = field.parentField || 'funding_source';
-                const selectedAccountId = form.getFieldValue(parentField);
+                // use watched values so the dropdown re-renders when the parent changes
+                const watchedMap = { funding_source: watchedFundingSource, from_account: watchedFromAccount, to_account: watchedToAccount };
+                const selectedAccountId = watchedMap[parentField] ?? form.getFieldValue(parentField);
                 const parentAccount = accounts.find(a => a.id === selectedAccountId);
                 const subOptions = (parentAccount?.subAccounts || []).map(sa => ({
                     value: sa.id,
