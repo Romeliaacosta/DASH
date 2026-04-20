@@ -1,8 +1,6 @@
 # Backend Tests
 
 ## Setup
-
-<<<<<<< HEAD
 Install dependencies:
 
 pip install -r requirements.txt
@@ -182,8 +180,7 @@ These tests help ensure backend reliability and prevent regressions when making 
 - Add stricter validation to `BaseRequest` (required fields)  
 - Add more detailed status transition rules (e.g., allowed transitions between states)  
 - Expand role-based permissions beyond admin checks  
-- Add database integration tests
-=======
+ - Add database integration tests
 Install dependencies (includes pytest):
 
 ```bash
@@ -228,5 +225,4 @@ All 59 tests should pass:
 
 ```
 ============================== 59 passed ==============================
-```
->>>>>>> ac7cf5f300082f4261335c69195265cc36db7af7
+``'
