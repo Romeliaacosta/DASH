@@ -5,9 +5,9 @@ from app.config.form_configs import FORM_CONFIGS
  
 logger = logging.getLogger(__name__)
 
-OPENROUTER_API_KEY = os.getenv("OPEN_SUMMARY_API_KEY")
-if not OPENROUTER_API_KEY:
-    raise RuntimeError("OPENROUTER_API_KEY environment variable is not set. See backend/.env.example")
+OPEN_SUMMARY_API_KEY = os.getenv("OPEN_SUMMARY_API_KEY")
+if not OPEN_SUMMARY_API_KEY:
+    logger.warning("OPEN_SUMMARY_API_KEY environment variable is not set. See backend/.env.example. Request summaries will be disabled.")
 _SUMMARY_MODEL = "google/gemini-2.0-flash-001"
 _OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -57,12 +57,14 @@ def _build_prompt(request_type: str, form_data: dict) -> str:
 
 #generate summary for request
 def generate_request_summary(request_type: str, form_data: dict) -> str | None:
+    if not OPEN_SUMMARY_API_KEY:
+        return None
     try:
         prompt = _build_prompt(request_type, form_data)
         response = requests.post(
             _OPENROUTER_URL,
             headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                "Authorization": f"Bearer {OPEN_SUMMARY_API_KEY}",
                 "Content-Type": "application/json",
             },
             json={
