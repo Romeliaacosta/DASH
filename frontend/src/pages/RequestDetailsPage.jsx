@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
@@ -44,6 +44,8 @@ const RequestDetailsPage = () => {
     const [replyText, setReplyText] = useState('');
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
+    const [allAccounts, setAllAccounts] = useState([]);
+    const [requestTransactions, setRequestTransactions] = useState([]);
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -77,6 +79,48 @@ const RequestDetailsPage = () => {
         };
         fetchUsers();
     }, []);
+
+    // fetch all accounts for funding source dropdowns and display name resolution
+    useEffect(() => {
+        const fetchAccounts = async () => {
+            try {
+                const snapshot = await getDocs(collection(db, "accounts"));
+                setAllAccounts(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+            } catch (err) {
+                console.error("Failed to fetch accounts:", err);
+            }
+        };
+        fetchAccounts();
+    }, []);
+
+    // maps for resolving account/sub-account IDs to display names
+    const accountMap = Object.fromEntries(allAccounts.map(a => [a.id, a]));
+    const ACCOUNT_FIELDS = new Set(['funding_source', 'from_account', 'to_account']);
+    const SUB_ACCOUNT_FIELDS = { funding_sub_account: 'funding_source', from_sub_account: 'from_account', to_sub_account: 'to_account' };
+
+    const resolveAccountName = (accountId) => accountMap[accountId]?.accountName || accountId;
+    const resolveSubAccountName = (accountId, subAccountId) => {
+        const account = accountMap[accountId];
+        if (!account?.subAccounts) return subAccountId;
+        const sa = account.subAccounts.find(s => s.id === subAccountId);
+        return sa?.name || subAccountId;
+    };
+
+    // fetch transactions for this request (to show debit confirmation on approved requests)
+    useEffect(() => {
+        if (!request || request.status !== 'approved') return;
+        const fetchTx = async () => {
+            try {
+                const q = query(collection(db, "transactions"), where("request_id", "==", requestId));
+                const snap = await getDocs(q);
+                setRequestTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (err) {
+                console.error("Failed to fetch transactions:", err);
+            }
+        };
+        fetchTx();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-fetch when status changes to approved
+    }, [request?.status, requestId]);
 
     //for editing
     const [isEditing, setIsEditing] = useState(false);
@@ -384,6 +428,24 @@ const RequestDetailsPage = () => {
                     </Space>
                 }
             >
+            {/* debit confirmation for approved requests */}
+            {requestTransactions.length > 0 && (
+                <Alert
+                    type="success"
+                    showIcon
+                    closable
+                    style={{ marginBottom: '24px' }}
+                    message={requestTransactions.map((tx, i) => (
+                        <span key={tx.id}>
+                            {i > 0 && " · "}
+                            ${Number(tx.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                            {tx.type === "debit" ? " debited from " : " credited to "}
+                            {tx.account_name} → {tx.sub_account_name}
+                        </span>
+                    ))}
+                />
+            )}
+
             {/* banner alert if there is comments */}
             {hasAnyComments && (
                 <Alert
@@ -395,7 +457,7 @@ const RequestDetailsPage = () => {
                     style={{ marginBottom: '24px' }}
                 />
             )}
-               
+
                 {/* displaying request fields */}
                 <Descriptions bordered column={1} size="large" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
                 contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
@@ -434,8 +496,8 @@ const RequestDetailsPage = () => {
                                                     onChange={(uid) => setEditedRequest({ ...editedRequest, assignee: uid })}
                                                     //use front desk users but also add in current assignee if they are missing
                                                     options={
-                                                        frontDeskUsers.some(u => u.value === value) 
-                                                        ? frontDeskUsers 
+                                                        frontDeskUsers.some(u => u.value === value)
+                                                        ? frontDeskUsers
                                                         : [...frontDeskUsers, { value: value, label: userMap[value] || value }]
                                                     }
                                                     //filtering logic so typing a name actually works
@@ -443,7 +505,48 @@ const RequestDetailsPage = () => {
                                                         (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                                                     }
                                                 />
-                                            ) : (
+                                            ) : ACCOUNT_FIELDS.has(key) ? (
+                                                <Select
+                                                    showSearch
+                                                    value={value}
+                                                    style={{ width: '100%' }}
+                                                    placeholder="Select a funding account"
+                                                    optionFilterProp="label"
+                                                    onChange={(id) => {
+                                                        const updates = { ...editedRequest, [key]: id };
+                                                        // clear linked sub-account when account changes
+                                                        const subKey = Object.entries(SUB_ACCOUNT_FIELDS).find(([, parent]) => parent === key)?.[0];
+                                                        if (subKey) updates[subKey] = undefined;
+                                                        setEditedRequest(updates);
+                                                    }}
+                                                    options={[
+                                                        ...allAccounts.map(a => ({
+                                                            value: a.id,
+                                                            label: `${a.accountName} — Balance: $${(a.currentBalance ?? 0).toLocaleString()}`,
+                                                        })),
+                                                        { value: 'N/A', label: 'N/A — No funding account available' },
+                                                    ]}
+                                                />
+                                            ) : key in SUB_ACCOUNT_FIELDS ? (() => {
+                                                const parentKey = SUB_ACCOUNT_FIELDS[key];
+                                                const parentId = editedRequest?.[parentKey];
+                                                const parentAccount = accountMap[parentId];
+                                                const subOptions = (parentAccount?.subAccounts || []).map(sa => ({
+                                                    value: sa.id,
+                                                    label: `${sa.name} — Balance: $${((sa.amount || 0) - (sa.amountSpent || 0)).toLocaleString()}`,
+                                                }));
+                                                return (
+                                                    <Select
+                                                        value={value}
+                                                        style={{ width: '100%' }}
+                                                        placeholder={parentId && parentId !== 'N/A' ? "Select a sub-account" : "Select a funding account first"}
+                                                        disabled={!parentId || parentId === 'N/A' || !parentAccount?.subAccounts?.length}
+                                                        optionFilterProp="label"
+                                                        onChange={(id) => setEditedRequest({ ...editedRequest, [key]: id })}
+                                                        options={subOptions}
+                                                    />
+                                                );
+                                            })() : (
                                                 <Input
                                                     value={value}
                                                     onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
@@ -452,6 +555,8 @@ const RequestDetailsPage = () => {
                                         ) : (
                                             isTimestamp ? value.toDate().toLocaleDateString() :
                                             (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
+                                            ACCOUNT_FIELDS.has(key) ? (value === 'N/A' ? 'N/A' : resolveAccountName(value)) :
+                                            key in SUB_ACCOUNT_FIELDS ? resolveSubAccountName(editedRequest?.[SUB_ACCOUNT_FIELDS[key]], value) :
                                             key === 'supporting_documents' ? (
                                                 value?.length > 0 ? (
                                                     <Space direction="vertical" size={2}>
