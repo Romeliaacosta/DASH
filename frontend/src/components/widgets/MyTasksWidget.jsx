@@ -14,7 +14,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 
 import { db } from "../../config/firebaseConfig";
-import { FORM_CONFIGS } from "../../config/formConfigs";
+import { useFormConfigs } from "../../hooks/useFormConfigs";
 import { useThemeMode, STATUS_COLORS } from "../../contexts/ThemeContext";
 import { formatStatus } from "../../utils/statusHelpers";
 
@@ -27,7 +27,7 @@ const ACTION_STATUSES = ["submitted", "pending_info"];
 const COLLECTIONS = ["requests", "travel_authorization_request"];
 
 // A single task row with a direct link to review the request
-function TaskRow({ r, userMap }) {
+function TaskRow({ r, userMap, formLabel}) {
   const navigate = useNavigate();
   const { isDark } = useThemeMode();
   const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
@@ -46,7 +46,7 @@ function TaskRow({ r, userMap }) {
         <Tag style={{ borderRadius: 6, marginInlineEnd: 0 }}>{r.id}</Tag>
         <div>
           <Text strong style={{ fontSize: 16 }}>
-            {FORM_CONFIGS[r.request_type]?.label || "Request"}
+            {formLabel}
           </Text>
           <br />
           <Text type="secondary" style={{ fontSize: 13 }}>
@@ -75,6 +75,7 @@ function TaskRow({ r, userMap }) {
 }
 
 export default function MyTasksWidget() {
+  const { formConfigs: FORM_CONFIGS} = useFormConfigs();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userMap, setUserMap] = useState({});
@@ -145,7 +146,7 @@ export default function MyTasksWidget() {
         // Show up to 5 — if there are more they'll still be visible on /requests
         tasks.slice(0, 5).map((r, i) => (
           <div key={r.id}>
-            <TaskRow r={r} userMap={userMap} />
+            <TaskRow r={r} userMap={userMap} formLabel={FORM_CONFIGS[r.request_type]?.label || "Request"}/>
             {i < Math.min(4, tasks.length - 1) && (
               <Divider style={{ margin: 0 }} />
             )}

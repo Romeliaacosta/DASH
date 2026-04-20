@@ -75,9 +75,9 @@ const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) =
                             onClose={() => removePreloaded(i)}
                             color="blue"
                         >
-                            <a href={doc.url} target="_blank" rel="noreferrer">
-                                {doc.name}
-                            </a>
+                            
+                            {doc.name}
+                            
                         </Tag>
                     ))}
                 </Space>

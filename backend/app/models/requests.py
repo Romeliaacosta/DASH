@@ -15,16 +15,89 @@ STATUS_APPROVED = "approved"
 STATUS_SUBMITTED_FOR_PROCESSING = "submitted_for_processing"
 STATUS_REJECTED = "rejected"
 STATUS_COMPLETED = "completed"
+STATUS_UPDATED_BY_REQUESTER = "updated_by_requester"
 
 VALID_STATUSES = [
     STATUS_SUBMITTED,
     STATUS_UNDER_REVIEW,
     STATUS_PENDING_INFO,
+    STATUS_UPDATED_BY_REQUESTER,
     STATUS_SUBMITTED_FOR_PROCESSING,
     STATUS_APPROVED,
     STATUS_REJECTED,
     STATUS_COMPLETED,
 ]
+
+TERMINAL_STATUSES = {
+    STATUS_APPROVED,
+    STATUS_REJECTED,
+    STATUS_COMPLETED,
+    STATUS_SUBMITTED_FOR_PROCESSING,
+}
+
+# Valid status transitions: maps each status to its allowed next statuses
+STATUS_TRANSITIONS = {
+    STATUS_SUBMITTED:                {STATUS_UNDER_REVIEW, STATUS_PENDING_INFO, STATUS_APPROVED, STATUS_REJECTED},
+    STATUS_UNDER_REVIEW:             {STATUS_PENDING_INFO, STATUS_APPROVED, STATUS_REJECTED, STATUS_SUBMITTED_FOR_PROCESSING},
+    STATUS_PENDING_INFO:             {STATUS_UPDATED_BY_REQUESTER, STATUS_UNDER_REVIEW, STATUS_APPROVED, STATUS_REJECTED},
+    STATUS_UPDATED_BY_REQUESTER:     {STATUS_UNDER_REVIEW, STATUS_PENDING_INFO, STATUS_APPROVED, STATUS_REJECTED},
+    STATUS_APPROVED:                 {STATUS_SUBMITTED_FOR_PROCESSING, STATUS_COMPLETED},
+    STATUS_SUBMITTED_FOR_PROCESSING: {STATUS_COMPLETED},
+    STATUS_REJECTED:                 set(),
+    STATUS_COMPLETED:                set(),
+}
+
+# Role permissions: which roles can set each target status
+STATUS_ROLE_PERMISSIONS = {
+    STATUS_UNDER_REVIEW:             {"admin", "superuser", "front_desk"},
+    STATUS_PENDING_INFO:             {"admin", "superuser", "front_desk"},
+    STATUS_UPDATED_BY_REQUESTER:     {"faculty", "front_desk", "admin", "superuser"},
+    STATUS_APPROVED:                 {"admin", "superuser"},
+    STATUS_REJECTED:                 {"admin", "superuser"},
+    STATUS_SUBMITTED_FOR_PROCESSING: {"admin", "superuser", "front_desk"},
+    STATUS_COMPLETED:                {"admin", "superuser"},
+}
+
+
+def validate_status_transition(
+    current_status: str,
+    new_status: str,
+    user_role: str,
+    caller_uid: str = None,
+    assignee_uid: str = None,
+) -> tuple:
+    """
+    Validate whether a status transition is allowed.
+
+    Returns:
+        (True, "", 200)  if valid
+        (False, error_message, http_status_code)  if invalid
+    """
+    if current_status == new_status:
+        return (True, "", 200)
+
+    allowed_next = STATUS_TRANSITIONS.get(current_status)
+    if allowed_next is None:
+        return (False, f"Unknown current status: '{current_status}'.", 400)
+
+    if new_status not in allowed_next:
+        if not allowed_next:
+            return (False, f"Invalid status transition: '{current_status}' is a terminal status and cannot be changed.", 400)
+        allowed_list = ", ".join(sorted(allowed_next))
+        return (False, f"Invalid status transition: cannot move from '{current_status}' to '{new_status}'. Allowed: {allowed_list}.", 400)
+
+    allowed_roles = STATUS_ROLE_PERMISSIONS.get(new_status, set())
+    if user_role not in allowed_roles:
+        allowed_roles_list = ", ".join(sorted(allowed_roles))
+        return (False, f"Role '{user_role}' cannot set status to '{new_status}'. Allowed roles: {allowed_roles_list}.", 403)
+
+    # front_desk can only set submitted_for_processing on requests assigned to them
+    if user_role == "front_desk" and new_status == STATUS_SUBMITTED_FOR_PROCESSING:
+        if caller_uid != assignee_uid:
+            return (False, "Front desk can only process requests assigned to them.", 403)
+
+    return (True, "", 200)
+
 
 # Default assignee UID — Margot Moran (administrator).
 # Each request type can be reassigned individually once the client confirms routing rules.
@@ -182,3 +255,16 @@ def update_request_status(doc_id: str, new_status: str, message: str = None) -> 
     if message:
         update_data["status_message"] = message
     db.collection("requests").document(doc_id).update(update_data)
+
+
+class RequestEditPayload(BaseModel):
+    """Body for PATCH /api/requests/{request_id} — field edits."""
+    model_config = {"extra": "allow"}
+
+
+class CommentPayload(BaseModel):
+    """Body for POST /api/requests/{request_id}/comments."""
+    field_key: str
+    text: str
+    user_name: str
+    user_role: str

@@ -6,7 +6,6 @@ import {db, auth} from '../config/firebaseConfig';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
-import { uploadSupportingDoc } from '../utils/UploadDoc';
 
 const { Text} = Typography;
 const {useToken} = theme;
@@ -120,16 +119,9 @@ const AIChat = () => {
 
 
         try {
-            //upload the file to storage first
+            //track raw file object for display and future upload
             if (fileToSend) {
-                try {
-                    const storageRef = await uploadSupportingDoc(fileToSend.file, 'ai_chat', user.uid);
-                    fileToSend.storageRef = storageRef;
-                    setUploadedRefs(prev => [...prev, storageRef]);
-                } catch (err) {
-                    console.error('Storage upload failed:', err);
-                    message.warning('File could not be saved to storage.');
-                }
+                setUploadedRefs(prev => [...prev, fileToSend.file]);
             }
     
 
