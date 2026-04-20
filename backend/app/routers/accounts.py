@@ -183,3 +183,29 @@ async def delete_account(account_id: str, user=Depends(verify_token)):
         raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Delete failed: {str(e)}")
+
+# --- Transaction Endpoints ---
+
+@router.get("/transactions/all", response_model=list[dict])
+async def get_all_transactions(user=Depends(verify_token)):
+    """Fetch all transactions across all accounts, ordered by timestamp desc."""
+    try:
+        tx_ref = db.collection("transactions").order_by("timestamp", direction="DESCENDING").stream()
+        return [{**doc.to_dict(), "id": doc.id} for doc in tx_ref]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/{account_id}/transactions", response_model=list[dict])
+async def get_account_transactions(account_id: str, user=Depends(verify_token)):
+    """Fetch all transactions for a specific account, ordered by timestamp desc."""
+    try:
+        tx_ref = (
+            db.collection("transactions")
+            .where("account_id", "==", account_id)
+            .order_by("timestamp", direction="DESCENDING")
+            .stream()
+        )
+        return [{**doc.to_dict(), "id": doc.id} for doc in tx_ref]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
