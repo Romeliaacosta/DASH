@@ -21,7 +21,17 @@ async def verify_token(credentials: HTTPAuthorizationCredentials = Depends(beare
 @router.get("/", response_model=list[dict])
 async def get_accounts(user=Depends(verify_token)):
     try:
-        accounts_ref = db.collection("accounts").stream()
+        uid = user.get("uid")
+        # Get role from Firestore users collection
+        user_doc = db.collection("users").document(uid).get()
+        role = user_doc.to_dict().get("role") if user_doc.exists else None
+
+        # Faculty can only see their own accounts
+        if role == "faculty":
+            accounts_ref = db.collection("accounts").where("ownerID", "==", uid).stream()
+        else:
+            accounts_ref = db.collection("accounts").stream()
+
         return [{**doc.to_dict(), "id": doc.id} for doc in accounts_ref]
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
