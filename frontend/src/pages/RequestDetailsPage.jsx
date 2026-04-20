@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
@@ -45,6 +45,7 @@ const RequestDetailsPage = () => {
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
     const [allAccounts, setAllAccounts] = useState([]);
+    const [requestTransactions, setRequestTransactions] = useState([]);
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -104,6 +105,22 @@ const RequestDetailsPage = () => {
         const sa = account.subAccounts.find(s => s.id === subAccountId);
         return sa?.name || subAccountId;
     };
+
+    // fetch transactions for this request (to show debit confirmation on approved requests)
+    useEffect(() => {
+        if (!request || request.status !== 'approved') return;
+        const fetchTx = async () => {
+            try {
+                const q = query(collection(db, "transactions"), where("request_id", "==", requestId));
+                const snap = await getDocs(q);
+                setRequestTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+            } catch (err) {
+                console.error("Failed to fetch transactions:", err);
+            }
+        };
+        fetchTx();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-fetch when status changes to approved
+    }, [request?.status, requestId]);
 
     //for editing
     const [isEditing, setIsEditing] = useState(false);
@@ -411,6 +428,24 @@ const RequestDetailsPage = () => {
                     </Space>
                 }
             >
+            {/* debit confirmation for approved requests */}
+            {requestTransactions.length > 0 && (
+                <Alert
+                    type="success"
+                    showIcon
+                    closable
+                    style={{ marginBottom: '24px' }}
+                    message={requestTransactions.map((tx, i) => (
+                        <span key={tx.id}>
+                            {i > 0 && " · "}
+                            ${Number(tx.amount).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                            {tx.type === "debit" ? " debited from " : " credited to "}
+                            {tx.account_name} → {tx.sub_account_name}
+                        </span>
+                    ))}
+                />
+            )}
+
             {/* banner alert if there is comments */}
             {hasAnyComments && (
                 <Alert
@@ -422,7 +457,7 @@ const RequestDetailsPage = () => {
                     style={{ marginBottom: '24px' }}
                 />
             )}
-               
+
                 {/* displaying request fields */}
                 <Descriptions bordered column={1} size="large" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
                 contentStyle={{fontSize: '15px', padding: '16px 24px'}}>
