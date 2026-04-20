@@ -27,6 +27,14 @@ const computeStatus = (balance, allocated, currentStatus) => {
 const formatCurrency = (val) =>
     `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const SUB_ACCOUNT_POOLS = [
+    "Equipment Pool",
+    "Hospitality Pool",
+    "Salary Pool",
+    "Supplies Pool",
+    "Travel Pool",
+];
+
 const getSearchFilterProps = (dataIndex) => ({
     filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
         <>
@@ -94,6 +102,7 @@ export default function Accounts() {
     const [editingAccount, setEditing] = useState(null);
     const [mobileSearch, setMobileSearch] = useState("");
     const [userMap, setUserMap] = useState({});
+    const [userRoleMap, setUserRoleMap] = useState({});
     const [userModalOpen, setUserModalOpen] = useState(false);
     const [userCreating, setUserCreating] = useState(false);
 
@@ -105,6 +114,7 @@ export default function Accounts() {
     const watchedSubs = Form.useWatch("subAccounts", form);
 
     const subTotal = (watchedSubs || []).reduce((sum, sa) => sum + (sa?.amount || 0), 0);
+    const subSpentTotal = (watchedSubs || []).reduce((sum, sa) => sum + (sa?.amountSpent || 0), 0);
     const subDiff = (watchedInitial || 0) - subTotal;
 
     const fetchAccounts = async () => {
@@ -129,14 +139,17 @@ export default function Accounts() {
     const fetchUsers = async () => {
         try {
             const snapshot = await getDocs(collection(db, "users"));
-            const map = {};
+            const nameMap = {};
+            const roleMap = {};
             snapshot.docs.forEach((doc) => {
-                const { firstName, lastName } = doc.data();
+                const { firstName, lastName, role: userRole } = doc.data();
                 if (firstName || lastName) {
-                    map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
+                    nameMap[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
                 }
+                if (userRole) roleMap[doc.id] = userRole;
             });
-            setUserMap(map);
+            setUserMap(nameMap);
+            setUserRoleMap(roleMap);
         } catch (err) {
             console.error("Failed to fetch users:", err);
         }
@@ -168,7 +181,7 @@ export default function Accounts() {
     const openCreate = () => {
         setEditing(null);
         form.resetFields();
-        form.setFieldsValue({ subAccounts: [{ name: "", amount: 0 }] });
+        form.setFieldsValue({ subAccounts: [{ name: "", amount: 0, amountSpent: 0 }] });
         setModalOpen(true);
     };
 
@@ -184,9 +197,8 @@ export default function Accounts() {
             accountName: record.accountName,
             ownerID: record.ownerID,
             initialAmount: record.initialAmount,
-            amountSpent: record.amountSpent,
             isInactive: record.status === "inactive",
-            subAccounts: subs.length > 0 ? subs : [{ name: "", amount: 0 }],
+            subAccounts: subs.length > 0 ? subs : [{ name: "", amount: 0, amountSpent: 0 }],
         });
         setModalOpen(true);
     };
@@ -216,13 +228,15 @@ export default function Accounts() {
                 return;
             }
 
-            const currentBalance = (values.initialAmount ?? 0) - (values.amountSpent ?? 0);
+            // compute account-level amountSpent from sub-accounts
+            const totalSpent = Math.round(subAccounts.reduce((s, sa) => s + (sa.amountSpent || 0), 0) * 100) / 100;
+            const currentBalance = (values.initialAmount ?? 0) - totalSpent;
             const status = computeStatus(currentBalance, values.initialAmount, values.isInactive ? "inactive" : null);
             const payload = {
                 accountName: values.accountName,
                 ownerID: values.ownerID,
                 initialAmount: values.initialAmount,
-                amountSpent: values.amountSpent ?? 0,
+                amountSpent: totalSpent,
                 currentBalance,
                 status,
                 subAccounts,
@@ -550,10 +564,12 @@ export default function Accounts() {
                     <Form.Item name="ownerID" label="Owner"
                         rules={[{ required: true, message: "Owner is required" }]}>
                         <Select
-                            placeholder="Select owner"
+                            placeholder="Select faculty owner"
                             showSearch
                             optionFilterProp="label"
-                            options={Object.entries(userMap).map(([uid, name]) => ({ value: uid, label: name }))}
+                            options={Object.entries(userMap)
+                                .filter(([uid]) => userRoleMap[uid]?.toLowerCase() === "faculty")
+                                .map(([uid, name]) => ({ value: uid, label: name }))}
                             dropdownRender={(menu) => (
                                 <>
                                     {menu}
@@ -572,11 +588,6 @@ export default function Accounts() {
                         <InputNumber min={0} prefix="$" precision={2} style={{ width: "100%" }} placeholder="0.00" />
                     </Form.Item>
 
-                    <Form.Item name="amountSpent" label="Amount Spent"
-                        rules={[{ required: true, message: "Amount spent required" }]}>
-                        <InputNumber min={0} prefix="$" precision={2} style={{ width: "100%" }} placeholder="0.00" />
-                    </Form.Item>
-
                     <Form.Item name="isInactive" label="Freeze Account (Inactive)" valuePropName="checked">
                         <Switch />
                     </Form.Item>
@@ -585,17 +596,35 @@ export default function Accounts() {
                     <Divider>Sub-Accounts</Divider>
 
                     {watchedInitial > 0 && (watchedSubs || []).length > 0 && (
-                        <Alert
-                            type={Math.abs(subDiff) < 0.01 ? "success" : "warning"}
-                            showIcon
-                            style={{ marginBottom: 16 }}
-                            message={
-                                Math.abs(subDiff) < 0.01
-                                    ? `Sub-accounts total matches initial amount: ${formatCurrency(watchedInitial)}`
-                                    : `Sub-accounts total: ${formatCurrency(subTotal)} · Remaining to allocate: ${formatCurrency(subDiff)}`
-                            }
-                        />
+                        <>
+                            <Alert
+                                type={Math.abs(subDiff) < 0.01 ? "success" : "warning"}
+                                showIcon
+                                style={{ marginBottom: 8 }}
+                                message={
+                                    Math.abs(subDiff) < 0.01
+                                        ? `Sub-accounts total matches initial amount: ${formatCurrency(watchedInitial)}`
+                                        : `Sub-accounts total: ${formatCurrency(subTotal)} · Remaining to allocate: ${formatCurrency(subDiff)}`
+                                }
+                            />
+                            {subSpentTotal > 0 && (
+                                <Alert
+                                    type="info"
+                                    showIcon
+                                    style={{ marginBottom: 16 }}
+                                    message={`Total spent: ${formatCurrency(subSpentTotal)} · Balance: ${formatCurrency((watchedInitial || 0) - subSpentTotal)}`}
+                                />
+                            )}
+                        </>
                     )}
+
+                    <div style={{ marginBottom: 8 }}>
+                        <Space style={{ display: 'flex' }}>
+                            <Text strong style={{ width: 220, display: 'inline-block' }}>Pool</Text>
+                            <Text strong style={{ width: 140, display: 'inline-block' }}>Allocated</Text>
+                            <Text strong style={{ width: 140, display: 'inline-block' }}>Spent</Text>
+                        </Space>
+                    </div>
 
                     <Form.List name="subAccounts">
                         {(fields, { add, remove }) => (
@@ -603,12 +632,16 @@ export default function Accounts() {
                                 {fields.map(({ key, name, ...restField }) => (
                                     <Space key={key} style={{ display: 'flex', marginBottom: 8 }} align="start">
                                         <Form.Item {...restField} name={[name, 'name']}
-                                            rules={[{ required: true, message: 'Name required' }]}>
-                                            <Input placeholder="e.g. Travel Pool" style={{ width: 220 }} />
+                                            rules={[{ required: true, message: 'Pool required' }]}>
+                                            <Select placeholder="Select pool" style={{ width: 220 }}
+                                                options={SUB_ACCOUNT_POOLS.map((p) => ({ value: p, label: p }))} />
                                         </Form.Item>
                                         <Form.Item {...restField} name={[name, 'amount']}
-                                            rules={[{ required: true, message: 'Amount required' }]}>
-                                            <InputNumber min={0} prefix="$" precision={2} placeholder="0.00" style={{ width: 160 }} />
+                                            rules={[{ required: true, message: 'Required' }]}>
+                                            <InputNumber min={0} prefix="$" precision={2} placeholder="0.00" style={{ width: 140 }} />
+                                        </Form.Item>
+                                        <Form.Item {...restField} name={[name, 'amountSpent']} initialValue={0}>
+                                            <InputNumber min={0} prefix="$" precision={2} placeholder="0.00" style={{ width: 140 }} />
                                         </Form.Item>
                                         {fields.length > 1 && (
                                             <MinusCircleOutlined onClick={() => remove(name)} style={{ marginTop: 8 }} />
@@ -616,7 +649,7 @@ export default function Accounts() {
                                     </Space>
                                 ))}
                                 <Form.Item>
-                                    <Button type="dashed" onClick={() => add({ name: "", amount: 0 })} block icon={<PlusOutlined />}>
+                                    <Button type="dashed" onClick={() => add({ name: "", amount: 0, amountSpent: 0 })} block icon={<PlusOutlined />}>
                                         Add Sub-Account
                                     </Button>
                                 </Form.Item>
