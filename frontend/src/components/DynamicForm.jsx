@@ -176,6 +176,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                     id:      doc.id,
                     name:    doc.data().accountName,
                     balance: doc.data().currentBalance,
+                    subAccounts: doc.data().subAccounts || [],
                 })));
             } catch (err) {
                 console.error('Failed to fetch accounts:', err);
@@ -290,8 +291,30 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                     />
                 );
             }
+            case 'sub-account-select': {
+                // parent field name is specified in field.parentField (e.g. "funding_source", "from_account")
+                const parentField = field.parentField || 'funding_source';
+                const selectedAccountId = form.getFieldValue(parentField);
+                const parentAccount = accounts.find(a => a.id === selectedAccountId);
+                const subOptions = (parentAccount?.subAccounts || []).map(sa => ({
+                    value: sa.id,
+                    label: sa.amount !== undefined
+                        ? `${sa.name} — Balance: $${((sa.amount || 0) - (sa.amountSpent || 0)).toLocaleString()}`
+                        : sa.name,
+                }));
+                return (
+                    <Select
+                        placeholder={selectedAccountId && selectedAccountId !== 'N/A' ? "Select a sub-account" : "Select a funding account first"}
+                        disabled={!selectedAccountId || selectedAccountId === 'N/A' || !parentAccount?.subAccounts?.length}
+                        showSearch
+                        optionFilterProp="label"
+                        options={subOptions}
+                        style={{ width: '100%' }}
+                    />
+                );
+            }
             case 'file-upload':
-                //make sure a ref slot exists 
+                //make sure a ref slot exists
                 if (!fileRefs.current[field.name]) {
                     fileRefs.current[field.name] = { current: [] };
                 }
@@ -337,11 +360,15 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
-        onValuesChange={(changedValues) => {       
+        onValuesChange={(changedValues) => {
             if ('travel_start_date' in changedValues) form.validateFields(['travel_end_date']);
             if ('travel_end_date' in changedValues)   form.validateFields(['travel_start_date']);
             if ('start_date' in changedValues) form.validateFields(['end_date']);
             if ('end_date' in changedValues)   form.validateFields(['start_date']);
+            // clear sub-account when parent account changes
+            if ('funding_source' in changedValues) form.setFieldsValue({ funding_sub_account: undefined });
+            if ('from_account' in changedValues) form.setFieldsValue({ from_sub_account: undefined });
+            if ('to_account' in changedValues) form.setFieldsValue({ to_sub_account: undefined });
         }}
         >
             {formConfig.fields.map(field =>(
