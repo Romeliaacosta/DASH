@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, Alert, Card, Tooltip } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert, Card, Tooltip, theme } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from "../contexts/AuthContext";
@@ -50,7 +50,7 @@ const Requests = () => {
   const navigate = useNavigate();
   const { role, user } = useAuth();
   const { isDark } = useThemeMode();
-
+  const { token } = theme.useToken();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tableParams, setTableParams] = useState({
@@ -238,7 +238,7 @@ const Requests = () => {
             <Tooltip title={record.summary} placement="bottomLeft">
               <div style={{
                 fontSize: "0.75rem",
-                color: isDark ? "rgba(255,255,255,0.4)" : "rgba(0,0,0,0.4)",
+                color: token.colorTextTertiary,
                 marginTop: 2,
                 fontStyle: "italic",
                 whiteSpace: "nowrap",
