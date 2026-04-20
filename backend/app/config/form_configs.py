@@ -1,3 +1,19 @@
+FUNDING_SOURCE_FIELD = {
+    "name": "funding_source",
+    "label": "Funding Source",
+    "type": "account-select",
+    "required": True,
+    "hint": "No accounts found? Contact your administrator or select N/A.",
+}
+
+FUNDING_SUB_ACCOUNT_FIELD = {
+    "name": "funding_sub_account",
+    "label": "Sub-Account",
+    "type": "sub-account-select",
+    "required": False,
+    "parentField": "funding_source",
+}
+
 FORM_CONFIGS = {
     "travel_authorization": {
         "id": "travel_authorization",
@@ -23,12 +39,14 @@ FORM_CONFIGS = {
                 "required": True,
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
+                "name": "total_amount",
+                "label": "Estimated Total Cost",
+                "type": "number",
                 "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
+                "placeholder": "e.g. 1500.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "flight_selection",
                 "label": "Flight Selection",
@@ -65,7 +83,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "reimbursement_travel": {
         "id": "reimbursement_travel",
         "label": "Reimbursement - Travel",
@@ -85,12 +103,18 @@ FORM_CONFIGS = {
                 "placeholder": "e.g. Flight to New York, NY",
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source (if different from Travel Authorization)",
-                "type": "account-select",
-                "required": False,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
+                "name": "total_amount",
+                "label": "Total Reimbursement Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 500.00",
             },
+            {
+                **FUNDING_SOURCE_FIELD,
+                "label": "Funding Source (if different from Travel Authorization)",
+                "required": False,
+            },
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "supporting_documents",
                 "label": "Receipts / Invoices",
@@ -102,7 +126,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "reimbursement_other": {
         "id": "reimbursement_other",
         "label": "Reimbursement - Other",
@@ -114,13 +138,15 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "e.g. supplies, equipment, etc.",
             },
-             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
+            {
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
                 "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
+                "placeholder": "e.g. 200.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -140,7 +166,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "appointment": {
         "id": "appointment",
         "label": "Appointment",
@@ -211,12 +237,14 @@ FORM_CONFIGS = {
                 "placeholder": "e.g. 15.00",
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
+                "name": "total_amount",
+                "label": "Total Appointment Cost",
+                "type": "number",
                 "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
+                "placeholder": "e.g. 3000.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -246,7 +274,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "voucher": {
         "id": "voucher",
         "label": "Voucher",
@@ -262,12 +290,14 @@ FORM_CONFIGS = {
                 ],
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
                 "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
+                "placeholder": "e.g. 300.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -287,7 +317,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "purchase_order": {
         "id": "purchase_order",
         "label": "Purchase Order",
@@ -304,19 +334,21 @@ FORM_CONFIGS = {
                 ],
             },
             {
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 1200.00",
+            },
+            {
                 "name": "preferred_supplier",
                 "label": "Preferred Supplier",
                 "type": "text",
                 "required": True,
                 "placeholder": "e.g. Staples",
             },
-            {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
-                "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
-            },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -336,7 +368,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "snoa": {
         "id": "snoa",
         "label": "Student Notice of Award",
@@ -369,13 +401,8 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "e.g. 1000.00",
             },
-            {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "account-select",
-                "required": True,
-                "hint": "No accounts found? Contact your administrator or select N/A.",
-            },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -395,7 +422,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "stipend": {
         "id": "stipend",
         "label": "Stipend",
@@ -428,6 +455,8 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "e.g. 1000.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -447,7 +476,7 @@ FORM_CONFIGS = {
             },
         ],
     },
- 
+
     "transfer": {
         "id": "transfer",
         "label": "Transfer",
@@ -455,30 +484,37 @@ FORM_CONFIGS = {
             {
                 "name": "from_account",
                 "label": "From Account",
-                "type": "text",
+                "type": "account-select",
                 "required": True,
-                "placeholder": "e.g. Account #1234",
+                "hint": "No accounts found? Contact your administrator or select N/A.",
+            },
+            {
+                "name": "from_sub_account",
+                "label": "From Sub-Account",
+                "type": "sub-account-select",
+                "required": False,
+                "parentField": "from_account",
             },
             {
                 "name": "to_account",
                 "label": "To Account",
-                "type": "text",
+                "type": "account-select",
                 "required": True,
-                "placeholder": "e.g. Account #1234",
+                "hint": "No accounts found? Contact your administrator or select N/A.",
             },
             {
-                "name": "from_subaccount",
-                "label": "From Subaccount",
-                "type": "text",
+                "name": "to_sub_account",
+                "label": "To Sub-Account",
+                "type": "sub-account-select",
                 "required": False,
-                "placeholder": "e.g. Grant #1234-01 (if same account)",
+                "parentField": "to_account",
             },
             {
-                "name": "to_subaccount",
-                "label": "To Subaccount",
-                "type": "text",
-                "required": False,
-                "placeholder": "e.g. Grant #1234-02 (if same account)",
+                "name": "total_amount",
+                "label": "Transfer Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 2000.00",
             },
             {
                 "name": "justification",

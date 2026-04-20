@@ -27,8 +27,8 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     faculty: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests','/financial'],
-        managementItems: [],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests','/financial','/accounts'],
+        managementItems: ['accounts'],
         dashboardWidgets: ['stats', 'recentRequests', 'accountBalance'],
     },
     new_hire: {
