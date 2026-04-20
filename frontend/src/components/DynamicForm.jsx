@@ -272,7 +272,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             case 'account-select': {
                 const accountOptions = [
                     ...accounts.map(a => ({
-                        value: a.name,
+                        value: a.id,
                         label: a.balance !== undefined
                             ? `${a.name} — Balance: $${a.balance.toLocaleString()}`
                             : a.name,
