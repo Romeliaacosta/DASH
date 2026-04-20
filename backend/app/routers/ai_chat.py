@@ -1,12 +1,15 @@
 
 import json
 import logging
+import base64
+import asyncio
 from fastapi import APIRouter, HTTPException
 from google.genai import types
 from ..config.form_configs import FORM_CONFIGS
 from ..ai_providers import (
     gemini_client,
     openrouter_client,
+    gemini_extraction_client,
     Message,
     Document,
     ChatRequest,
@@ -15,10 +18,13 @@ from ..ai_providers import (
     _call_gemini_api,
     _call_openrouter_api,
     GeminiUnavailableError,
+    slim_form_config,
+    AI_RESPONSE_SCHEMA,
 )
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+_SLIM_CONFIGS = slim_form_config(FORM_CONFIGS)
 
 BASE_PROMPT = f"""
     You are an administrative request assistant called DOT for a University's CS department.
@@ -27,7 +33,7 @@ BASE_PROMPT = f"""
     and ask for any missing required information.
 
     The following are the available form types and their required fields:
-    {json.dumps(FORM_CONFIGS, indent=2)}
+    {json.dumps(_SLIM_CONFIGS, indent=2)}
 
     IMPORTANT — FUNDING SOURCE:
     The user's available funding accounts will be listed below. For the funding_source field,
@@ -35,6 +41,10 @@ BASE_PROMPT = f"""
     If the list is empty or only contains N/A, set funding_source to "N/A" automatically
     and inform the user they have no funding accounts set up — they can still proceed.
     Never ask the user to type a grant number — they must pick from the list.
+
+    IMPORTANT — DOCUMENT UPLOADS:
+    If you see [Extracted document content:], it's text from a user-uploaded document.
+    Treat it as a direct read — immediately identify the form type, extract all fields, and ask only for what's missing.
 
     IMPORTANT — FIELD MERGING: 
     The conversation history contains previously extracted fields. 
@@ -64,8 +74,11 @@ BASE_PROMPT_SLIM = """
     Continue extracting fields for the identified request type below.
     Merge new info with previously extracted fields — do not discard confirmed fields.
     Never include file-upload fields in missing_fields. Do not ask for supporting documents.
-    Always respond with valid JSON in this format:
     
+    IMPORTANT — DOCUMENT UPLOADS:
+    If you see [Extracted document content:], extract all fields from it immediately and ask only for what's missing.
+    
+    Always respond with valid JSON in this format:
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key or null",
@@ -74,6 +87,35 @@ BASE_PROMPT_SLIM = """
     }}
     Do not include any other text or comments outside the JSON object.
 """
+
+async def _extract_document_text(document: Document) -> str:
+    """Gemini call without response_schema to extract text from a document."""
+    image_bytes = base64.b64decode(document.base64)
+    for attempt in range(3):
+        try:
+            extraction_session = gemini_extraction_client.chats.create(
+                model="gemini-2.5-flash",
+                config=types.GenerateContentConfig(
+                    system_instruction="Extract all text and key information from this document. Return plain text only."
+                ),
+            )
+            parts = [
+                types.Part.from_bytes(data=image_bytes, mime_type=document.mime_type),
+                types.Part.from_text(text="Extract all information from this document."),
+            ]
+            response = extraction_session.send_message(parts)
+            return response.text.strip()
+        except Exception as e:
+            if attempt == 2:
+                raise
+            wait = 3 ** attempt  # 1s → 3s
+            logger.warning(
+                "Document extraction attempt %d/3 failed (%s), retrying in %ds...",
+                attempt + 1, type(e).__name__, wait
+            )
+            await asyncio.sleep(wait)
+
+
 
 #endpoint
 @router.post("/api/ai-chat")
@@ -99,7 +141,7 @@ async def chat(body: ChatRequest):
             system_prompt = BASE_PROMPT + accounts_note
         else:
             # slim prompt (only rquest type config)
-            relevant_config = {current_type: FORM_CONFIGS[current_type]}
+            relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
             if body.user_accounts:
                 accounts_note = f"\n    Funding accounts: {', '.join(body.user_accounts)}"
             else:
@@ -111,8 +153,19 @@ async def chat(body: ChatRequest):
                 + accounts_note
             )
 
+
+        #extract document text if present
+        document_text = None
+        if body.document:
+            try:
+                document_text = await _extract_document_text(body.document)
+            except Exception as e:
+                logger.warning("Document extraction failed: %s", e)
+        elif body.document_context:
+            document_text = body.document_context #use the context from previous call
+
         #build Gemini history
-        history = _build_gemini_history(body.messages, body.document)
+        history = _build_gemini_history(body.messages, document_text=document_text)
 
         #all messages except the last go in history
         # last message sent via send_message()
@@ -120,8 +173,12 @@ async def chat(body: ChatRequest):
         last    = history[-1].parts
 
         chat_session = gemini_client.chats.create(
-            model="gemini-2.0-flash",
-            config=types.GenerateContentConfig(system_instruction=system_prompt),
+                model="gemini-2.5-flash-lite",
+                config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                response_mime_type="application/json",
+                response_schema=AI_RESPONSE_SCHEMA,
+            ),
             history=past,
         )
 
@@ -136,26 +193,7 @@ async def chat(body: ChatRequest):
                     status_code=500,
                     detail="Gemini returned an empty response."
                 )
-
-
-            # strip ```json``` because Gemini adds it sometimes
-            if raw.startswith("```"):
-                raw = raw.split("```")[1]
-                if raw.startswith("json"):
-                    raw = raw[4:]
-            raw = raw.strip()   
-
-            try:
-                data = json.loads(raw)
-            except json.JSONDecodeError:
-                logger.warning("JSON parse error. Raw response was: %s", raw)
-                #wrap the raw response in a JSON object to get valid response
-                data = {
-                    "reply_to_user": raw,
-                    "request_type": None,
-                    "extracted_fields": {},
-                    "missing_fields": [],
-                }
+            data = json.loads(raw)
 
 
         except GeminiUnavailableError:
@@ -168,17 +206,9 @@ async def chat(body: ChatRequest):
                 )
             
             try:
-                or_messages = _build_openrouter_messages(body.messages, body.document, system_prompt)
+                or_messages = _build_openrouter_messages(body.messages, body.document, system_prompt, document_text=document_text)
                 or_response = await _call_openrouter_api(or_messages)
                 raw = or_response.choices[0].message.content.strip()
-
-                #clean like Gemini
-                if raw.startswith("```"):
-                    raw = raw.split("```")[1]
-                    if raw.startswith("json"):
-                        raw = raw[4:]
-                raw = raw.strip()
-
                 data = json.loads(raw)
             except Exception as e:
                 logger.error("OpenRouter fallback also failed: %s", e)
@@ -187,7 +217,7 @@ async def chat(body: ChatRequest):
                     detail="The AI service is temporarily unavailable. Please try again in a moment.",
                 )
  
-        return data
+        return {**data, "document_context": document_text}
 
     except HTTPException:
         raise
