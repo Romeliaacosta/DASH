@@ -1,5 +1,6 @@
 import { useState,useEffect, } from "react";
 import { Table, Tag, Button, Typography, Modal, Form, Input, InputNumber, Select, message, theme, Space, Popconfirm, Tooltip, Card, Grid, Switch } from "antd";
+import { useAuth } from '../contexts/AuthContext';
 import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { auth, db } from "../config/firebaseConfig.js";
 import { getDocs, collection } from "firebase/firestore";
@@ -73,6 +74,7 @@ const getOwnerSearchFilterProps = (userMap) => ({
 
 export default function Accounts(){
     const {token} = theme.useToken();
+    const { role } = useAuth();
 
     const screens = Grid.useBreakpoint();
     const isMobile = !screens.md;
@@ -246,19 +248,23 @@ export default function Accounts(){
                     </Text>                    
                 </div>
                 <Space style={{ marginTop: 12}}>
-                    <Tooltip title="Edit Account">
-                        <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(account)} />
-                    </Tooltip>
-                    <Popconfirm
-                        title="Delete this account?"
-                        description="This action cannot be undone."
-                        onConfirm={() => handleDelete(account)}
-                        okText="Delete"
-                        okButtonProps={{ danger: true }} >
-                            <Tooltip title="Delete Account">
-                                <Button type="text" danger icon={<DeleteOutlined />} />
+                    {(role === 'admin' || role === 'superuser') && (
+                        <>
+                            <Tooltip title="Edit Account">
+                                <Button type="text" icon={<EditOutlined />} onClick={() => openEdit(account)} />
                             </Tooltip>
-                    </Popconfirm>               
+                            <Popconfirm
+                                title="Delete this account?"
+                                description="This action cannot be undone."
+                                onConfirm={() => handleDelete(account)}
+                                okText="Delete"
+                                okButtonProps={{ danger: true }} >
+                                    <Tooltip title="Delete Account">
+                                        <Button type="text" danger icon={<DeleteOutlined />} />
+                                    </Tooltip>
+                            </Popconfirm>
+                        </>
+                    )}
                 </Space>
             </Card>
 
@@ -356,42 +362,49 @@ export default function Accounts(){
         key: "actions",
         render: (_, record) => (
             <Space>
-                <Tooltip title="Edit Account">
-                    <Button
-                        type="text"
-                        size="small"
-                        icon={<EditOutlined />}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            openEdit(record);
-                        }}
-                    />
-                </Tooltip>
-                <Popconfirm
-                    title="Delete this account?"
-                    description="This action cannot be undone."
-                    onConfirm={(e) => {
-                        e?.stopPropagation();
-                        handleDelete(record);
-                    }}
-                    onCancel={(e) => e?.stopPropagation()}
-                    okText="Delete"
-                    okButtonProps={{ danger: true }}
-                >
-                    <Tooltip title="Delete Account">
-                        <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={(e) => e.stopPropagation()}
-                        />
-                    </Tooltip>
-                </Popconfirm>
+                {(role === 'admin' || role === 'superuser') && (
+                    <>
+                        <Tooltip title="Edit Account">
+                            <Button
+                                type="text"
+                                size="small"
+                                icon={<EditOutlined />}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    openEdit(record);
+                                }}
+                            />
+                        </Tooltip>
+                        <Popconfirm
+                            title="Delete this account?"
+                            description="This action cannot be undone."
+                            onConfirm={(e) => {
+                                e?.stopPropagation();
+                                handleDelete(record);
+                            }}
+                            onCancel={(e) => e?.stopPropagation()}
+                            okText="Delete"
+                            okButtonProps={{ danger: true }}
+                        >
+                            <Tooltip title="Delete Account">
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    danger
+                                    icon={<DeleteOutlined />}
+                                    onClick={(e) => e.stopPropagation()}
+                                />
+                            </Tooltip>
+                        </Popconfirm>
+                    </>
+                )}
             </Space>
         ),
     },
   ];
+  const visibleColumns = role === 'faculty'
+    ? columns.filter(col => col.key !== 'actions')
+    : columns;
 
     // --- Render ---
 
@@ -402,9 +415,11 @@ export default function Accounts(){
                 <Title level={3} style={{ margin: 0}}>
                     Accounts
                 </Title>
+                {(role === 'admin' || role === 'superuser') && (
                 <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                     New Account
                 </Button>
+                )}
             </div>
 
             {/* Table */}
@@ -432,7 +447,7 @@ export default function Accounts(){
             ) : (
                 <Card style={{ borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
                     <Table
-                        columns={columns}
+                        columns={visibleColumns}
                         dataSource={accounts}
                         rowKey="id"
                         loading={loading}
