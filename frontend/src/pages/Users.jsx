@@ -224,7 +224,7 @@ const Users = () => {
         try {
             await sendPasswordResetEmail(auth, email);
             message.success(`Password reset email sent to ${email}`);
-        } catch (error) {
+        } catch {
             message.error('Failed to send password reset email');
         }
     };

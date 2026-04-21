@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import {Card, Select, Typography, message, Space, Divider} from 'antd';
+import {Card, Select, Typography, message, Space, Divider, Spin} from 'antd';
 import DynamicForm from '../components/DynamicForm';
-import { FORM_CONFIGS } from '../config/formConfigs';
+import { useFormConfigs } from '../hooks/useFormConfigs';
 import { auth } from '../config/firebaseConfig';
 import { uploadSupportingDocs } from '../utils/UploadDoc';
 
@@ -12,15 +12,14 @@ const { Title, Text} = Typography;
 
 
 const NewRequest = () => {
+    const { formConfigs: FORM_CONFIGS, loading: configsLoading} = useFormConfigs();
     const location = useLocation();
 
     // When navigating from a type-specific requests page (e.g. /requests/voucher),
     // the button passes the type via router state so we can pre-select the form
     //can also navigate from AIChat, and info is passed in 
-    const defaultType = location.state?.defaultType ?? location.state?.requestType?? null;
-    const [selectedFormType, setSelectedFormType] = useState(
-        defaultType ? FORM_CONFIGS[defaultType] ?? null : null
-    );
+    const [selectedFormType, setSelectedFormType] = useState(null);
+
     // keep extractedFields in state so it isn't lost if location.state changes before DynamicForm mounts
     const [extractedFields, setExtractedFields] = useState(location.state?.extractedFields ?? {});
 
@@ -31,12 +30,16 @@ const NewRequest = () => {
 
     // re-read location.state when navigating to the same route (e.g. from AI chat "Open Full Form")
     useEffect(() => {
+        if (configsLoading) return;
         const type = location.state?.defaultType ?? location.state?.requestType ?? null;
         const config = type ? FORM_CONFIGS[type] ?? null : null;
         setSelectedFormType(config);
         setExtractedFields(location.state?.extractedFields ?? {});
         setPreloadedDocs(location.state?.preloadedDocs ?? []);
-    }, [location.state]);
+    }, [location.state, configsLoading, FORM_CONFIGS]);
+
+    //show loading spinner while configs are loading
+    if (configsLoading) return <div style={{ padding: 20 }}><Spin /></div>;
 
     const handleFormTypeChange = (formTypeId) => {
         const formConfig = FORM_CONFIGS[formTypeId];
@@ -74,12 +77,10 @@ const NewRequest = () => {
                     return;
                 }
  
-                if (files.length > 0) {
-                    const refs = await uploadSupportingDocs(
-                        files,
-                        selectedFormType.id,
-                        currentUser.uid
-                    );
+                //upload both new files and preloaded File objects together to firebase
+                const allFiles = [...currentPreloaded, ...files];
+                if (allFiles.length > 0) {
+                    const refs = await uploadSupportingDocs(allFiles, selectedFormType.id, currentUser.uid);
                     uploadedRefs[field.name] = refs;
                 } else {
                     uploadedRefs[field.name] = [];
@@ -91,9 +92,7 @@ const NewRequest = () => {
 
             //merge uploaded refs with preloaded refs
             for (const field of uploadFields) {
-                const newRefs      = uploadedRefs[field.name] ?? [];
-                const preloaded    = values[`${field.name}_preloaded`] ?? [];
-                payload[field.name] = [...preloaded, ...newRefs];
+                payload[field.name] = uploadedRefs[field.name] ?? [];
                 delete payload[`${field.name}_preloaded`];
             }
 

@@ -1,3 +1,19 @@
+FUNDING_SOURCE_FIELD = {
+    "name": "funding_source",
+    "label": "Funding Source",
+    "type": "account-select",
+    "required": True,
+    "hint": "No accounts found? Contact your administrator or select N/A.",
+}
+
+FUNDING_SUB_ACCOUNT_FIELD = {
+    "name": "funding_sub_account",
+    "label": "Sub-Account",
+    "type": "sub-account-select",
+    "required": False,
+    "parentField": "funding_source",
+}
+
 FORM_CONFIGS = {
     "travel_authorization": {
         "id": "travel_authorization",
@@ -23,12 +39,14 @@ FORM_CONFIGS = {
                 "required": True,
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
+                "name": "total_amount",
+                "label": "Estimated Total Cost",
+                "type": "number",
                 "required": True,
-                "placeholder": "e.g. Grant #1234",
+                "placeholder": "e.g. 1500.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "flight_selection",
                 "label": "Flight Selection",
@@ -54,9 +72,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your travel purpose",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Supporting Documents",
+                "type": "file-upload",
+                "required": False,
+                "hint": "Upload IOC form or restricted regions list if applicable",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
+            },
         ],
     },
- 
+
     "reimbursement_travel": {
         "id": "reimbursement_travel",
         "label": "Reimbursement - Travel",
@@ -76,15 +103,30 @@ FORM_CONFIGS = {
                 "placeholder": "e.g. Flight to New York, NY",
             },
             {
-                "name": "funding_source",
+                "name": "total_amount",
+                "label": "Total Reimbursement Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 500.00",
+            },
+            {
+                **FUNDING_SOURCE_FIELD,
                 "label": "Funding Source (if different from Travel Authorization)",
-                "type": "text",
                 "required": False,
-                "placeholder": "e.g. Grant #1234",
+            },
+            FUNDING_SUB_ACCOUNT_FIELD,
+            {
+                "name": "supporting_documents",
+                "label": "Receipts / Invoices",
+                "type": "file-upload",
+                "required": True,
+                "hint": "Upload receipts or invoices for all expenses",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
             },
         ],
     },
- 
+
     "reimbursement_other": {
         "id": "reimbursement_other",
         "label": "Reimbursement - Other",
@@ -97,12 +139,14 @@ FORM_CONFIGS = {
                 "placeholder": "e.g. supplies, equipment, etc.",
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
                 "required": True,
-                "placeholder": "e.g. Grant #1234",
+                "placeholder": "e.g. 200.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -111,9 +155,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your expense",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Receipts / Supporting Documents",
+                "type": "file-upload",
+                "required": True,
+                "hint": "Upload receipts and Entertainment Expense Form if applicable",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
+            },
         ],
     },
- 
+
     "appointment": {
         "id": "appointment",
         "label": "Appointment",
@@ -184,12 +237,14 @@ FORM_CONFIGS = {
                 "placeholder": "e.g. 15.00",
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
+                "name": "total_amount",
+                "label": "Total Appointment Cost",
+                "type": "number",
                 "required": True,
-                "placeholder": "e.g. Grant #1234",
+                "placeholder": "e.g. 3000.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -208,9 +263,18 @@ FORM_CONFIGS = {
                 "type": "date",
                 "required": True,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Appointment Forms",
+                "type": "file-upload",
+                "required": False,
+                "hint": "Upload appointment forms if required",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
+            },
         ],
     },
- 
+
     "voucher": {
         "id": "voucher",
         "label": "Voucher",
@@ -226,12 +290,14 @@ FORM_CONFIGS = {
                 ],
             },
             {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
                 "required": True,
-                "placeholder": "e.g. Grant #1234",
+                "placeholder": "e.g. 300.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -240,9 +306,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your voucher",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Invoice / Receipt",
+                "type": "file-upload",
+                "required": True,
+                "hint": "Upload the vendor invoice or receipt",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": False,
+            },
         ],
     },
- 
+
     "purchase_order": {
         "id": "purchase_order",
         "label": "Purchase Order",
@@ -259,19 +334,21 @@ FORM_CONFIGS = {
                 ],
             },
             {
+                "name": "total_amount",
+                "label": "Total Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 1200.00",
+            },
+            {
                 "name": "preferred_supplier",
                 "label": "Preferred Supplier",
                 "type": "text",
                 "required": True,
                 "placeholder": "e.g. Staples",
             },
-            {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
-                "required": True,
-                "placeholder": "e.g. Grant #1234",
-            },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -280,9 +357,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your purchase order",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Quotes / Supporting Documents",
+                "type": "file-upload",
+                "required": False,
+                "hint": "Upload vendor quotes and Entertainment Expense Form if applicable",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
+            },
         ],
     },
- 
+
     "snoa": {
         "id": "snoa",
         "label": "Student Notice of Award",
@@ -315,13 +401,8 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "e.g. 1000.00",
             },
-            {
-                "name": "funding_source",
-                "label": "Funding Source",
-                "type": "text",
-                "required": True,
-                "placeholder": "e.g. Grant #1234",
-            },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -330,9 +411,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your student notice of award",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Tuition Statement",
+                "type": "file-upload",
+                "required": False,
+                "hint": "Upload tuition statement if applicable",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": False,
+            },
         ],
     },
- 
+
     "stipend": {
         "id": "stipend",
         "label": "Stipend",
@@ -365,6 +455,8 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "e.g. 1000.00",
             },
+            FUNDING_SOURCE_FIELD,
+            FUNDING_SUB_ACCOUNT_FIELD,
             {
                 "name": "justification",
                 "label": "Justification",
@@ -373,9 +465,18 @@ FORM_CONFIGS = {
                 "placeholder": "Please provide a detailed explanation for your stipend",
                 "rows": 5,
             },
+            {
+                "name": "supporting_documents",
+                "label": "Required Memo",
+                "type": "file-upload",
+                "required": True,
+                "hint": "Upload the required stipend memo",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": False,
+            },
         ],
     },
- 
+
     "transfer": {
         "id": "transfer",
         "label": "Transfer",
@@ -383,30 +484,37 @@ FORM_CONFIGS = {
             {
                 "name": "from_account",
                 "label": "From Account",
-                "type": "text",
+                "type": "account-select",
                 "required": True,
-                "placeholder": "e.g. Account #1234",
+                "hint": "No accounts found? Contact your administrator or select N/A.",
+            },
+            {
+                "name": "from_sub_account",
+                "label": "From Sub-Account",
+                "type": "sub-account-select",
+                "required": False,
+                "parentField": "from_account",
             },
             {
                 "name": "to_account",
                 "label": "To Account",
-                "type": "text",
+                "type": "account-select",
                 "required": True,
-                "placeholder": "e.g. Account #1234",
+                "hint": "No accounts found? Contact your administrator or select N/A.",
             },
             {
-                "name": "from_subaccount",
-                "label": "From Subaccount",
-                "type": "text",
+                "name": "to_sub_account",
+                "label": "To Sub-Account",
+                "type": "sub-account-select",
                 "required": False,
-                "placeholder": "e.g. Grant #1234-01 (if same account)",
+                "parentField": "to_account",
             },
             {
-                "name": "to_subaccount",
-                "label": "To Subaccount",
-                "type": "text",
-                "required": False,
-                "placeholder": "e.g. Grant #1234-02 (if same account)",
+                "name": "total_amount",
+                "label": "Transfer Amount",
+                "type": "number",
+                "required": True,
+                "placeholder": "e.g. 2000.00",
             },
             {
                 "name": "justification",
@@ -415,6 +523,15 @@ FORM_CONFIGS = {
                 "required": True,
                 "placeholder": "Please provide a detailed explanation for your transfer",
                 "rows": 5,
+            },
+            {
+                "name": "supporting_documents",
+                "label": "Transfer Documentation",
+                "type": "file-upload",
+                "required": False,
+                "hint": "Upload transfer documentation if required",
+                "accept": ".pdf,.jpg,.jpeg,.png",
+                "multiple": True,
             },
         ],
     },

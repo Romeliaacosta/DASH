@@ -6,7 +6,6 @@ import {db, auth} from '../config/firebaseConfig';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
-import { uploadSupportingDoc } from '../utils/UploadDoc';
 
 const { Text} = Typography;
 const {useToken} = theme;
@@ -33,6 +32,9 @@ const AIChat = () => {
 
     //user accounts
     const [userAccounts, setUserAccounts] = useState([]);
+
+    //text extracted from document
+    const [documentContext, setDocumentContext] = useState(null);
 
     useEffect(() => {
         const fetchAccounts = async () => {
@@ -120,22 +122,19 @@ const AIChat = () => {
 
 
         try {
-            //upload the file to storage first
+            //track raw file object for display and future upload
             if (fileToSend) {
-                try {
-                    const storageRef = await uploadSupportingDoc(fileToSend.file, 'ai_chat', user.uid);
-                    fileToSend.storageRef = storageRef;
-                    setUploadedRefs(prev => [...prev, storageRef]);
-                } catch (err) {
-                    console.error('Storage upload failed:', err);
-                    message.warning('File could not be saved to storage.');
-                }
+                setUploadedRefs(prev => [...prev, fileToSend.file]);
             }
     
 
             const body = {
-                messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
+                messages: updatedMessages.map(m => ({ 
+                    role: m.role, 
+                    content: m.content, 
+                    request_type: m.request_type ?? null })),
                 user_accounts: userAccounts, //pass user accountd to Gemini
+                document_context: documentContext,
             };
 
             //attach a doc if one was selected
@@ -156,6 +155,10 @@ const AIChat = () => {
             if (!res.ok) throw new Error('Backend returned an error');
             const data = await res.json();
 
+            if (data.document_context) {
+                setDocumentContext(data.document_context);
+            }
+
             if (data.request_type) {
                 setFormData(prev => ({
                     request_type:     data.request_type,
@@ -163,8 +166,8 @@ const AIChat = () => {
                     extracted_fields: {
                         ...(prev?.extracted_fields ?? {}),  //start with all prev info
                         ...Object.fromEntries(              //overwrite with new non-empty values if gemini returns any
-                            Object.entries(data.extracted_fields ?? {}).filter( 
-                                ([_, v]) => v !== '' && v !== null && v !== undefined
+                            Object.entries(data.extracted_fields ?? {}).filter(
+                                ([, v]) => v !== '' && v !== null && v !== undefined
                             )
                         ),
                     },
@@ -176,8 +179,9 @@ const AIChat = () => {
                 key: Date.now() + 1,
                 role: 'assistant',
                 content: data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.',
+                request_type: data.request_type ?? null,
             }]);
-        } catch (err) {
+        } catch {
             setMessages(prev => [...prev, {
                 key: Date.now() + 1,
                 role: 'assistant',

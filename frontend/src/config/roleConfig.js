@@ -9,15 +9,15 @@ export const roleConfig = {
     //   - System settings page (/settings route)
     //   - Audit log viewer (/audit-log route)
     superuser: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/audit-log'],
-        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/audit-log','/reconciliation'],
+        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log', 'reconciliation'],
         dashboardWidgets: ['systemOverview', 'auditLog', 'stats', 'recentRequests', 'myTasks'],
     },
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
-        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress'],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/reconciliation'],
         // Management submenu items to render — empty array hides the whole submenu
-        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress'],
+        managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'reconciliation'],
         // Dashboard widget keys loaded by Dashboard.jsx (task 1.3)
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
@@ -27,8 +27,8 @@ export const roleConfig = {
         dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
     },
     faculty: {
-        allowedRoutes: ['/dashboard', '/new-request', '/requests','/financial'],
-        managementItems: [],
+        allowedRoutes: ['/dashboard', '/new-request', '/requests','/financial','/accounts'],
+        managementItems: ['accounts'],
         dashboardWidgets: ['stats', 'recentRequests', 'accountBalance'],
     },
     new_hire: {

@@ -3,6 +3,7 @@ import { theme } from 'antd';
 
 const ThemeContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components -- co-located hook is standard for context files
 export const useThemeMode = () => useContext(ThemeContext);
 
 // Dark theme — existing DASH tokens
@@ -54,6 +55,7 @@ const lightTokens = {
 
 // Status tag colors — centralized so components use the theme context
 // instead of scattering hex values through JSX.
+// eslint-disable-next-line react-refresh/only-export-components -- shared theme constant, not a component
 export const STATUS_COLORS = {
     light: {
         submitted: "blue",
@@ -80,9 +82,29 @@ export const STATUS_COLORS = {
 };
 
 // Due-date urgency colors — keyed by urgency level
+// eslint-disable-next-line react-refresh/only-export-components -- shared theme constant, not a component
 export const DUE_DATE_COLORS = {
     light: { safe: "#52c41a", soon: "gold", overdue: "red", resolved: "default" },
     dark:  { safe: "#4ADE80", soon: "#FBBF24", overdue: "#F87171", resolved: "#9CA3AF" },
+};
+
+// Activity-log action colors — keyed by action type
+// eslint-disable-next-line react-refresh/only-export-components -- shared theme constant, not a component
+export const ACTION_COLORS = {
+    light: {
+        created:  "#52c41a",
+        updated:  "blue",
+        deleted:  "volcano",
+        comment:  "purple",
+        _default: "default",
+    },
+    dark: {
+        created:  "#4ADE80",
+        updated:  "#38BDF8",
+        deleted:  "#FF7A45",
+        comment:  "#C084FC",
+        _default: undefined,
+    },
 };
 
 const STORAGE_KEY = 'dash-theme-dark';

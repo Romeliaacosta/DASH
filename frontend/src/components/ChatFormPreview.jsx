@@ -59,7 +59,7 @@ const ChatFormPreview = ({formData, uploadedRefs= []}) => {
         );
     }
 
-    const missingFields = formData.missing_fields??[];
+    const missingFields = (formData.missing_fields ?? []).filter(f => f !== 'supporting_documents');
     const extractFields = formData.extracted_fields??{};
 
     const handleOpenForm = () => {
@@ -96,9 +96,7 @@ const ChatFormPreview = ({formData, uploadedRefs= []}) => {
                             color="blue"
                             style={{ marginBottom: 4, fontSize: 12 }}
                         >
-                            <a href={ref.url} target="_blank" rel="noreferrer">
-                                {ref.name}
-                            </a>
+                            {ref.name} {/* use direct name, not storage link*/}
                         </Tag>
                     ))}
                 </div>

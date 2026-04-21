@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- entry point, never hot-reloaded in isolation */
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
