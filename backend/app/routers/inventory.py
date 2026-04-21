@@ -1,25 +1,45 @@
-from fastapi import APIRouter, HTTPException, Header, status
-from pydantic import BaseModel, Field
+from datetime import datetime, timezone
 from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Header
 from firebase_admin import auth as firebase_auth
-from app.firebase import get_firestore_client
 from app.activity import log_activity
+from app.firebase import get_firestore_client
+from app.schemas.inventory import (
+    InventoryItemCreate,
+    InventoryItemUpdate,
+    CheckoutRequest,
+    CheckinRequest,
+    DeviceAssetCreate,
+    AssetCheckoutRequest,
+    AssetCheckinRequest,
+)
 
-router = APIRouter(prefix="/api", tags=["inventory"])
+router = APIRouter(prefix="/api/inventory", tags=["Inventory"])
+db = get_firestore_client()
 
-ALLOWED_ROLES = ["superuser", "admin", "front_desk"]
+ASSET_TRACKED_CATEGORIES = {"Laptop", "iPad"}
+ALLOWED_ROLES = {"superuser", "admin", "front_desk"}
 
 
-def get_current_user(authorization: Optional[str] = Header(default=None)):
+def utc_now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def tracking_type_for_category(category: str) -> str:
+    return "asset" if category in ASSET_TRACKED_CATEGORIES else "quantity"
+
+
+def get_current_user(authorization: Optional[str] = None):
     """
     Expects an Authorization header from the React frontend:
-        Authorization: Bearer <firebase_id_token>
-    Returns the decoded Firebase token (contains uid, email, custom claims, etc.)
+    Returns the decoded Firebase token.
     """
     if not authorization:
         raise HTTPException(status_code=401, detail="Authorization header missing.")
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Invalid authorization header format.")
+
     token = authorization.split("Bearer ")[1]
     try:
         decoded_token = firebase_auth.verify_id_token(token)
@@ -28,242 +48,614 @@ def get_current_user(authorization: Optional[str] = Header(default=None)):
         raise HTTPException(status_code=401, detail="Invalid or expired token.")
 
 
-def require_inventory_role(authorization: Optional[str] = Header(default=None)):
-    """Verify the user is authenticated and has an inventory-allowed role."""
-    user = get_current_user(authorization)
-    uid = user.get("uid")
-
-    if not uid:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-        )
-
-    db = get_firestore_client()
+def _get_user_role(uid: str) -> str:
+    """Look up a user's role from the users collection."""
     user_doc = db.collection("users").document(uid).get()
+    if user_doc.exists:
+        return (user_doc.to_dict() or {}).get("role", "")
+    return ""
 
-    if not user_doc.exists:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User not found",
-        )
 
-    role = (user_doc.to_dict() or {}).get("role")
+def require_inventory_access(authorization: Optional[str]):
+    user = get_current_user(authorization)
+    role = _get_user_role(user["uid"])
 
     if role not in ALLOWED_ROLES:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Forbidden",
-        )
+        raise HTTPException(status_code=403, detail="Forbidden")
 
-    return user
+    return user, role
 
 
-def compute_status(quantity: int) -> str:
-    if quantity <= 0:
-        return "Out of Stock"
-    if quantity <= 5:
-        return "Low Stock"
-    return "In Stock"
+def actor_name_from_user(user: dict) -> str:
+    return (
+        user.get("name")
+        or user.get("display_name")
+        or user.get("email")
+        or user.get("uid")
+        or "Unknown User"
+    )
 
 
-class InventoryItemCreate(BaseModel):
-    itemName: str = Field(..., min_length=1)
-    category: str = Field(..., min_length=1)
-    quantity: int = Field(..., ge=0)
-    location: str = Field(..., min_length=1)
+@router.get("")
+async def get_inventory(authorization: Optional[str] = Header(default=None)):
+    require_inventory_access(authorization)
 
-
-class InventoryItemUpdate(BaseModel):
-    itemName: Optional[str] = Field(default=None, min_length=1)
-    category: Optional[str] = Field(default=None, min_length=1)
-    quantity: Optional[int] = Field(default=None, ge=0)
-    status: Optional[str] = None
-    location: Optional[str] = Field(default=None, min_length=1)
-
-
-@router.get("/inventory")
-def get_inventory(authorization: Optional[str] = Header(default=None)):
-    user = require_inventory_role(authorization)
     try:
-        db = get_firestore_client()
         docs = db.collection("inventory").stream()
+        items = []
 
-        inventory_list = []
         for doc in docs:
-            item = doc.to_dict() or {}
-            item["id"] = doc.id
-            item["status"] = compute_status(int(item.get("quantity", 0)))
-            inventory_list.append(item)
+            raw = doc.to_dict() or {}
 
-        return {"status": "success", "data": inventory_list}
-    except HTTPException:
-        raise
+            quantity = int(raw.get("quantity", raw.get("total_quantity", 0)))
+            checked_out = int(raw.get("checked_out_quantity", 0))
+            available = int(raw.get("available_quantity", max(quantity - checked_out, 0)))
+
+            items.append({
+                "id": doc.id,
+                "itemName": raw.get("itemName") or raw.get("name") or "Unnamed Item",
+                "category": raw.get("category", "Miscellaneous"),
+                "quantity": quantity,
+                "total_quantity": int(raw.get("total_quantity", quantity)),
+                "available_quantity": available,
+                "checked_out_quantity": checked_out,
+                "location": raw.get("location", "Unknown"),
+                "tracking_type": raw.get("tracking_type") or tracking_type_for_category(raw.get("category", "")),
+                "status": raw.get("status"),
+            })
+
+        return {"data": items}
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch inventory: {str(e)}",
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to load inventory: {str(e)}")
 
 
-@router.post("/inventory", status_code=status.HTTP_201_CREATED)
-def add_inventory_item(
-    item: InventoryItemCreate,
+@router.post("")
+async def create_inventory_item(
+    payload: InventoryItemCreate,
     authorization: Optional[str] = Header(default=None),
 ):
-    user = require_inventory_role(authorization)
-    try:
-        db = get_firestore_client()
+    user, _ = require_inventory_access(authorization)
 
-        new_item = {
-            "itemName": item.itemName.strip(),
-            "category": item.category.strip(),
-            "quantity": item.quantity,
-            "status": compute_status(item.quantity),
-            "location": item.location.strip(),
+    try:
+        tracking_type = tracking_type_for_category(payload.category)
+
+        item_data = {
+            "itemName": payload.itemName.strip(),
+            "category": payload.category.strip(),
+            "quantity": payload.quantity,
+            "total_quantity": payload.quantity,
+            "available_quantity": payload.quantity,
+            "checked_out_quantity": 0,
+            "location": payload.location.strip(),
+            "tracking_type": tracking_type,
+            "created_at": utc_now_iso(),
         }
 
-        _, doc_ref = db.collection("inventory").add(new_item)
+        doc_ref = db.collection("inventory").document()
+        doc_ref.set(item_data)
 
         log_activity(
-            "inventory_item_added",
+            "inventory_item_created",
             target_uid=doc_ref.id,
-            target_name=new_item["itemName"],
-            details=f"category: {new_item['category']}, qty: {new_item['quantity']}",
-            actor_uid=user.get("uid"),
+            target_name=payload.itemName.strip(),
+            details=(
+                f'category: {payload.category.strip()}, '
+                f'location: {payload.location.strip()}, '
+                f'quantity: {payload.quantity}, '
+                f'tracking_type: {tracking_type}'
+            ),
+            actor_uid=user["uid"],
         )
 
-        return {
-            "status": "success",
-            "message": "Inventory item added successfully",
-            "data": {
-                "id": doc_ref.id,
-                **new_item,
-            },
-        }
+        return {"message": "Item created successfully", "id": doc_ref.id, "data": item_data}
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to add inventory item: {str(e)}",
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to add item: {str(e)}")
 
 
-@router.patch("/inventory/{item_id}")
-def update_inventory_item(
-    item_id: str,
-    updates: InventoryItemUpdate,
+@router.get("/assets")
+async def get_device_assets(authorization: Optional[str] = Header(default=None)):
+    require_inventory_access(authorization)
+
+    try:
+        docs = db.collection("device_assets").stream()
+        assets = []
+
+        for doc in docs:
+            row = doc.to_dict() or {}
+            row["id"] = doc.id
+            assets.append(row)
+
+        return {"data": assets}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load assets: {str(e)}")
+
+
+@router.post("/assets")
+async def create_device_asset(
+    payload: DeviceAssetCreate,
     authorization: Optional[str] = Header(default=None),
 ):
-    user = require_inventory_role(authorization)
+    user, _ = require_inventory_access(authorization)
+
     try:
-        db = get_firestore_client()
-        doc_ref = db.collection("inventory").document(item_id)
-        doc = doc_ref.get()
+        item_ref = db.collection("inventory").document(payload.inventory_id)
+        item_doc = item_ref.get()
 
-        if not doc.exists:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Inventory item not found",
-            )
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Parent inventory item not found")
 
-        update_data = updates.model_dump(exclude_unset=True)
+        item = item_doc.to_dict() or {}
+
+        if item.get("tracking_type") != "asset":
+            raise HTTPException(status_code=400, detail="Only Laptop and iPad items can have asset tags")
+
+        existing_tag = list(
+            db.collection("device_assets")
+            .where("asset_tag", "==", payload.asset_tag.strip())
+            .limit(1)
+            .stream()
+        )
+        if existing_tag:
+            raise HTTPException(status_code=400, detail="Asset tag already exists")
+
+        existing_barcode = list(
+            db.collection("device_assets")
+            .where("barcode", "==", payload.barcode.strip())
+            .limit(1)
+            .stream()
+        )
+        if existing_barcode:
+            raise HTTPException(status_code=400, detail="Barcode already exists")
+
+        asset_ref = db.collection("device_assets").document()
+        asset_ref.set({
+            "inventory_id": payload.inventory_id,
+            "item_name": item.get("itemName", "Unknown Item"),
+            "category": item.get("category", "Unknown"),
+            "asset_tag": payload.asset_tag.strip(),
+            "barcode": payload.barcode.strip(),
+            "serial_number": payload.serial_number.strip() if payload.serial_number else "",
+            "notes": payload.notes.strip() if payload.notes else "",
+            "status": "available",
+            "checked_out_by": None,
+            "checked_out_at": None,
+            "checked_in_by": None,
+            "checked_in_at": None,
+            "created_at": utc_now_iso(),
+        })
+
+        log_activity(
+            "inventory_asset_created",
+            target_uid=asset_ref.id,
+            target_name=payload.asset_tag.strip(),
+            details=(
+                f'item: {item.get("itemName", "Unknown Item")}, '
+                f'category: {item.get("category", "Unknown")}, '
+                f'barcode: {payload.barcode.strip()}'
+            ),
+            actor_uid=user["uid"],
+        )
+
+        return {"message": "Asset created successfully", "id": asset_ref.id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create asset: {str(e)}")
+
+
+@router.patch("/assets/checkout")
+async def checkout_asset(
+    payload: AssetCheckoutRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        asset_docs = list(
+            db.collection("device_assets")
+            .where("asset_tag", "==", payload.asset_tag)
+            .limit(1)
+            .stream()
+        )
+
+        if not asset_docs:
+            raise HTTPException(status_code=404, detail="Asset not found")
+
+        asset_doc = asset_docs[0]
+        asset = asset_doc.to_dict() or {}
+
+        if asset.get("status") == "checked_out":
+            raise HTTPException(status_code=400, detail="Asset is already checked out")
+
+        inventory_id = asset.get("inventory_id")
+        item_ref = db.collection("inventory").document(inventory_id)
+        item_doc = item_ref.get()
+
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Parent inventory item not found")
+
+        item = item_doc.to_dict() or {}
+        available = int(item.get("available_quantity", item.get("quantity", 0)))
+        checked_out = int(item.get("checked_out_quantity", 0))
+
+        if available <= 0:
+            raise HTTPException(status_code=400, detail="No available stock left")
+
+        asset_doc.reference.update({
+            "status": "checked_out",
+            "checked_out_by": payload.checked_out_by,
+            "checked_out_at": utc_now_iso(),
+            "checked_in_by": None,
+            "checked_in_at": None,
+        })
+
+        item_ref.update({
+            "available_quantity": available - 1,
+            "checked_out_quantity": checked_out + 1,
+        })
+
+        log_activity(
+            "inventory_asset_checked_out",
+            target_uid=asset_doc.id,
+            target_name=payload.asset_tag,
+            details=(
+                f'item: {item.get("itemName", "Unknown Item")}, '
+                f'checked_out_by: {payload.checked_out_by}'
+            ),
+            actor_uid=user["uid"],
+        )
+
+        return {"message": "Asset checked out successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Asset checkout failed: {str(e)}")
+
+
+@router.patch("/assets/checkin")
+async def checkin_asset(
+    payload: AssetCheckinRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        asset_docs = list(
+            db.collection("device_assets")
+            .where("asset_tag", "==", payload.asset_tag)
+            .limit(1)
+            .stream()
+        )
+
+        if not asset_docs:
+            raise HTTPException(status_code=404, detail="Asset not found")
+
+        asset_doc = asset_docs[0]
+        asset = asset_doc.to_dict() or {}
+
+        if asset.get("status") != "checked_out":
+            raise HTTPException(status_code=400, detail="Asset is not currently checked out")
+
+        inventory_id = asset.get("inventory_id")
+        item_ref = db.collection("inventory").document(inventory_id)
+        item_doc = item_ref.get()
+
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Parent inventory item not found")
+
+        item = item_doc.to_dict() or {}
+        available = int(item.get("available_quantity", item.get("quantity", 0)))
+        checked_out = int(item.get("checked_out_quantity", 0))
+
+        asset_doc.reference.update({
+            "status": "available",
+            "checked_in_by": payload.checked_in_by,
+            "checked_in_at": utc_now_iso(),
+            "checked_out_by": None,
+            "checked_out_at": None,
+        })
+
+        item_ref.update({
+            "available_quantity": available + 1,
+            "checked_out_quantity": max(checked_out - 1, 0),
+        })
+
+        log_activity(
+            "inventory_asset_checked_in",
+            target_uid=asset_doc.id,
+            target_name=payload.asset_tag,
+            details=(
+                f'item: {item.get("itemName", "Unknown Item")}, '
+                f'checked_in_by: {payload.checked_in_by}'
+            ),
+            actor_uid=user["uid"],
+        )
+
+        return {"message": "Asset checked in successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Asset check-in failed: {str(e)}")
+
+
+@router.get("/checkout-history")
+async def get_checkout_history(authorization: Optional[str] = Header(default=None)):
+    require_inventory_access(authorization)
+
+    try:
+        docs = db.collection("inventory_checkout_history").order_by("timestamp", direction="DESCENDING").stream()
+        history = []
+
+        for doc in docs:
+            row = doc.to_dict() or {}
+            row["id"] = doc.id
+            history.append(row)
+
+        return {"data": history}
+    except Exception:
+        docs = db.collection("inventory_checkout_history").stream()
+        history = []
+
+        for doc in docs:
+            row = doc.to_dict() or {}
+            row["id"] = doc.id
+            history.append(row)
+
+        history.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)
+        return {"data": history}
+
+
+@router.patch("/{item_id}")
+async def update_inventory_item(
+    item_id: str,
+    payload: InventoryItemUpdate,
+    authorization: Optional[str] = Header(default=None),
+):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        item_ref = db.collection("inventory").document(item_id)
+        item_doc = item_ref.get()
+
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Inventory item not found")
+
+        current = item_doc.to_dict() or {}
+        update_data = {}
+        change_details = []
+
+        if payload.itemName is not None:
+            new_name = payload.itemName.strip()
+            if new_name != current.get("itemName", ""):
+                update_data["itemName"] = new_name
+                change_details.append(f'itemName: "{current.get("itemName", "")}" -> "{new_name}"')
+
+        if payload.category is not None:
+            new_category = payload.category.strip()
+            new_tracking_type = tracking_type_for_category(new_category)
+            if new_category != current.get("category", ""):
+                update_data["category"] = new_category
+                update_data["tracking_type"] = new_tracking_type
+                change_details.append(f'category: "{current.get("category", "")}" -> "{new_category}"')
+                change_details.append(
+                    f'tracking_type: "{current.get("tracking_type", "")}" -> "{new_tracking_type}"'
+                )
+
+        if payload.location is not None:
+            new_location = payload.location.strip()
+            if new_location != current.get("location", ""):
+                update_data["location"] = new_location
+                change_details.append(f'location: "{current.get("location", "")}" -> "{new_location}"')
+
+        if payload.quantity is not None:
+            checked_out = int(current.get("checked_out_quantity", 0))
+            if payload.quantity < checked_out:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Quantity cannot be less than checked out quantity"
+                )
+
+            old_quantity = int(current.get("quantity", current.get("total_quantity", 0)))
+            old_available = int(current.get("available_quantity", max(old_quantity - checked_out, 0)))
+            new_available = payload.quantity - checked_out
+
+            if payload.quantity != old_quantity:
+                update_data["quantity"] = payload.quantity
+                update_data["total_quantity"] = payload.quantity
+                update_data["available_quantity"] = new_available
+                change_details.append(f'quantity: "{old_quantity}" -> "{payload.quantity}"')
+                change_details.append(f'available_quantity: "{old_available}" -> "{new_available}"')
 
         if not update_data:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="No fields provided for update",
-            )
+            return {"message": "No changes were provided"}
 
-        if "itemName" in update_data and update_data["itemName"] is not None:
-            update_data["itemName"] = update_data["itemName"].strip()
+        item_ref.update(update_data)
 
-        if "category" in update_data and update_data["category"] is not None:
-            update_data["category"] = update_data["category"].strip()
-
-        if "location" in update_data and update_data["location"] is not None:
-            update_data["location"] = update_data["location"].strip()
-
-        if "quantity" in update_data:
-            update_data["status"] = compute_status(update_data["quantity"])
-
-        old_data = doc.to_dict() or {}
-        item_name = old_data.get("itemName", item_id)
-
-        doc_ref.update(update_data)
-
-        # log only fields that actually changed, with old → new values
-        changes = []
-        for k, v in update_data.items():
-            if k == "status":
-                continue
-            old_val = old_data.get(k)
-            if old_val != v:
-                changes.append(f"{k}: {old_val} → {v}")
         log_activity(
             "inventory_item_updated",
             target_uid=item_id,
-            target_name=item_name,
-            details=", ".join(changes) if changes else "no field changes",
-            actor_uid=user.get("uid"),
+            target_name=update_data.get("itemName") or current.get("itemName") or item_id,
+            details="; ".join(change_details),
+            actor_uid=user["uid"],
         )
 
-        updated_doc = doc_ref.get()
-        updated_item = updated_doc.to_dict() or {}
-        updated_item["id"] = updated_doc.id
-        updated_item["status"] = compute_status(int(updated_item.get("quantity", 0)))
-
-        return {
-            "status": "success",
-            "message": "Inventory item updated successfully",
-            "data": updated_item,
-        }
+        return {"message": "Item updated successfully"}
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update inventory item: {str(e)}",
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to update item: {str(e)}")
 
 
-@router.delete("/inventory/{item_id}")
-def delete_inventory_item(
-    item_id: str,
-    authorization: Optional[str] = Header(default=None),
-):
-    user = require_inventory_role(authorization)
+@router.delete("/{item_id}")
+async def delete_inventory_item(item_id: str, authorization: Optional[str] = Header(default=None)):
+    user, _ = require_inventory_access(authorization)
+
     try:
-        db = get_firestore_client()
-        doc_ref = db.collection("inventory").document(item_id)
-        doc = doc_ref.get()
+        item_ref = db.collection("inventory").document(item_id)
+        item_doc = item_ref.get()
 
-        if not doc.exists:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Inventory item not found",
-            )
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Inventory item not found")
 
-        item_name = (doc.to_dict() or {}).get("itemName", item_id)
-        doc_ref.delete()
+        item = item_doc.to_dict() or {}
+        item_name = item.get("itemName", "Unknown Item")
+
+        asset_docs = db.collection("device_assets").where("inventory_id", "==", item_id).stream()
+        deleted_assets = 0
+        for asset_doc in asset_docs:
+            asset_doc.reference.delete()
+            deleted_assets += 1
+
+        item_ref.delete()
 
         log_activity(
             "inventory_item_deleted",
             target_uid=item_id,
             target_name=item_name,
-            details="inventory item deleted",
-            actor_uid=user.get("uid"),
+            details=f"deleted_assets: {deleted_assets}",
+            actor_uid=user["uid"],
+        )
+
+        return {"message": "Item deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete item: {str(e)}")
+
+
+@router.patch("/{item_id}/checkout")
+async def checkout_inventory_item(
+    item_id: str,
+    payload: CheckoutRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        item_ref = db.collection("inventory").document(item_id)
+        item_doc = item_ref.get()
+
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Inventory item not found")
+
+        item = item_doc.to_dict() or {}
+
+        if item.get("tracking_type") == "asset":
+            raise HTTPException(status_code=400, detail="Use asset checkout for Laptop and iPad items")
+
+        available = int(item.get("available_quantity", item.get("quantity", 0)))
+        checked_out = int(item.get("checked_out_quantity", 0))
+        total = int(item.get("total_quantity", item.get("quantity", 0)))
+
+        if payload.quantity > available:
+            raise HTTPException(status_code=400, detail="Cannot checkout more than available stock")
+
+        new_available = available - payload.quantity
+        new_checked_out = checked_out + payload.quantity
+
+        item_ref.update({
+            "available_quantity": new_available,
+            "checked_out_quantity": new_checked_out,
+            "quantity": total,
+            "last_checked_out_by": payload.checkedOutBy,
+            "last_checked_out_at": utc_now_iso(),
+        })
+
+        history_ref = db.collection("inventory_checkout_history").document()
+        history_ref.set({
+            "item_id": item_id,
+            "itemName": item.get("itemName", "Unknown Item"),
+            "quantity": payload.quantity,
+            "checkedOutBy": payload.checkedOutBy,
+            "notes": payload.notes or "",
+            "timestamp": utc_now_iso(),
+        })
+
+        log_activity(
+            "inventory_quantity_checked_out",
+            target_uid=item_id,
+            target_name=item.get("itemName", "Unknown Item"),
+            details=(
+                f'quantity: {payload.quantity}, '
+                f'checkedOutBy: {payload.checkedOutBy}, '
+                f'available: {available} -> {new_available}, '
+                f'checked_out: {checked_out} -> {new_checked_out}'
+            ),
+            actor_uid=user["uid"],
         )
 
         return {
-            "status": "success",
-            "message": "Inventory item deleted successfully",
+            "message": "Checkout successful",
+            "data": {
+                "available_quantity": new_available,
+                "checked_out_quantity": new_checked_out,
+            },
         }
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to delete inventory item: {str(e)}",
+        raise HTTPException(status_code=500, detail=f"Checkout failed: {str(e)}")
+
+
+@router.patch("/{item_id}/checkin")
+async def checkin_inventory_item(
+    item_id: str,
+    payload: CheckinRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        item_ref = db.collection("inventory").document(item_id)
+        item_doc = item_ref.get()
+
+        if not item_doc.exists:
+            raise HTTPException(status_code=404, detail="Inventory item not found")
+
+        item = item_doc.to_dict() or {}
+
+        if item.get("tracking_type") == "asset":
+            raise HTTPException(status_code=400, detail="Use asset check-in for Laptop and iPad items")
+
+        available = int(item.get("available_quantity", item.get("quantity", 0)))
+        checked_out = int(item.get("checked_out_quantity", 0))
+
+        if payload.quantity > checked_out:
+            raise HTTPException(status_code=400, detail="Cannot check in more than checked out")
+
+        new_available = available + payload.quantity
+        new_checked_out = checked_out - payload.quantity
+
+        item_ref.update({
+            "available_quantity": new_available,
+            "checked_out_quantity": new_checked_out,
+            "last_checked_in_by": payload.checkedInBy,
+            "last_checked_in_at": utc_now_iso(),
+        })
+
+        log_activity(
+            "inventory_quantity_checked_in",
+            target_uid=item_id,
+            target_name=item.get("itemName", "Unknown Item"),
+            details=(
+                f'quantity: {payload.quantity}, '
+                f'checkedInBy: {payload.checkedInBy}, '
+                f'available: {available} -> {new_available}, '
+                f'checked_out: {checked_out} -> {new_checked_out}'
+            ),
+            actor_uid=user["uid"],
         )
+
+        return {
+            "message": "Check-in successful",
+            "data": {
+                "available_quantity": new_available,
+                "checked_out_quantity": new_checked_out,
+            },
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Check-in failed: {str(e)}")
