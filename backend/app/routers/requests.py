@@ -75,7 +75,7 @@ def compute_change_details(old_data: dict, new_data: dict, db=None) -> str:
 router = APIRouter(prefix="/api/requests", tags=["Requests"])
 
 
-def get_current_user(authorization: Optional[str] = Header(default=None)):
+def get_current_user(authorization:Optional[str] = None):
     """
     Expects an Authorization header from the React frontend:
     Returns the decoded Firebase tocken

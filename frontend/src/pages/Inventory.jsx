@@ -276,6 +276,7 @@ export default function Inventory() {
     fetchInventory();
     fetchCheckoutHistory();
     fetchDeviceAssets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch functions depend on user which is already in deps
   }, [authLoading, user]);
 
   const lowStockItems = useMemo(() => {

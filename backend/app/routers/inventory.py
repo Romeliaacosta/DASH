@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/inventory", tags=["Inventory"])
 db = get_firestore_client()
 
 ASSET_TRACKED_CATEGORIES = {"Laptop", "iPad"}
-ALLOWED_ROLES = {"admin", "front_desk"}
+ALLOWED_ROLES = {"superuser", "admin", "front_desk"}
 
 
 def utc_now_iso():
@@ -428,23 +428,26 @@ async def update_inventory_item(
 
         if payload.itemName is not None:
             new_name = payload.itemName.strip()
-            update_data["itemName"] = new_name
-            change_details.append(f'itemName: "{current.get("itemName", "")}" -> "{new_name}"')
+            if new_name != current.get("itemName", ""):
+                update_data["itemName"] = new_name
+                change_details.append(f'itemName: "{current.get("itemName", "")}" -> "{new_name}"')
 
         if payload.category is not None:
             new_category = payload.category.strip()
             new_tracking_type = tracking_type_for_category(new_category)
-            update_data["category"] = new_category
-            update_data["tracking_type"] = new_tracking_type
-            change_details.append(f'category: "{current.get("category", "")}" -> "{new_category}"')
-            change_details.append(
-                f'tracking_type: "{current.get("tracking_type", "")}" -> "{new_tracking_type}"'
-            )
+            if new_category != current.get("category", ""):
+                update_data["category"] = new_category
+                update_data["tracking_type"] = new_tracking_type
+                change_details.append(f'category: "{current.get("category", "")}" -> "{new_category}"')
+                change_details.append(
+                    f'tracking_type: "{current.get("tracking_type", "")}" -> "{new_tracking_type}"'
+                )
 
         if payload.location is not None:
             new_location = payload.location.strip()
-            update_data["location"] = new_location
-            change_details.append(f'location: "{current.get("location", "")}" -> "{new_location}"')
+            if new_location != current.get("location", ""):
+                update_data["location"] = new_location
+                change_details.append(f'location: "{current.get("location", "")}" -> "{new_location}"')
 
         if payload.quantity is not None:
             checked_out = int(current.get("checked_out_quantity", 0))
@@ -458,12 +461,12 @@ async def update_inventory_item(
             old_available = int(current.get("available_quantity", max(old_quantity - checked_out, 0)))
             new_available = payload.quantity - checked_out
 
-            update_data["quantity"] = payload.quantity
-            update_data["total_quantity"] = payload.quantity
-            update_data["available_quantity"] = new_available
-
-            change_details.append(f'quantity: "{old_quantity}" -> "{payload.quantity}"')
-            change_details.append(f'available_quantity: "{old_available}" -> "{new_available}"')
+            if payload.quantity != old_quantity:
+                update_data["quantity"] = payload.quantity
+                update_data["total_quantity"] = payload.quantity
+                update_data["available_quantity"] = new_available
+                change_details.append(f'quantity: "{old_quantity}" -> "{payload.quantity}"')
+                change_details.append(f'available_quantity: "{old_available}" -> "{new_available}"')
 
         if not update_data:
             return {"message": "No changes were provided"}
