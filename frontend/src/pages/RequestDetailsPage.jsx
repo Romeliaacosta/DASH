@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload } from 'antd';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined } from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext.jsx';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
+import {uploadSupportingDocs} from '../utils/UploadDoc';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -46,6 +47,8 @@ const RequestDetailsPage = () => {
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
+    const [newDocs, setNewDocs] = useState([]);
+
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -177,8 +180,20 @@ const RequestDetailsPage = () => {
         try {
             setLoading(true);
             const token = await auth.currentUser.getIdToken();
+
+            //upload any newly added supporting documents to firebase storage
+            let updatedDocs = editedRequest.supporting_documents || [];
+            if (newDocs.length > 0) {
+                const uploaded= await uploadSupportingDocs(newDocs, request.request_type, auth.currentUser.uid);
+                updatedDocs = [...updatedDocs, ...uploaded];
+            }
+
             //strip internal fields the backend should not overwrite
-            const { id: _id, field_comments: _fc, originCollection: _oc, key: _k, ...dataToSave } = editedRequest;
+            const { id: _id, field_comments: _fc, originCollection: _oc, key: _k, ...dataToSave } = {
+                ...editedRequest,
+                supporting_documents: updatedDocs,
+            };
+
 
             const response = await fetch(`/api/requests/${requestId}`, {
                 method: 'PATCH',
@@ -193,8 +208,10 @@ const RequestDetailsPage = () => {
                 throw new Error('Failed to update request');
             }
 
-            setRequest({ ...editedRequest, updated_at: new Date() });
-            setEditedRequest({ ...editedRequest, updated_at: new Date() });
+            const merged = { ...editedRequest, supporting_documents: updatedDocs, updated_at: new Date() };
+            setRequest(merged);
+            setEditedRequest(merged);
+            setNewDocs([]);
             setIsEditing(false);
             setActiveCommentField(null); //close any open bubbles
         } catch (error) {
@@ -409,7 +426,7 @@ const RequestDetailsPage = () => {
                         {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
-                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); setNewDocs([]); }}>
                                         Cancel
                                     </Button>
                                     <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
@@ -558,15 +575,46 @@ const RequestDetailsPage = () => {
                                             ACCOUNT_FIELDS.has(key) ? (value === 'N/A' ? 'N/A' : resolveAccountName(value)) :
                                             key in SUB_ACCOUNT_FIELDS ? resolveSubAccountName(editedRequest?.[SUB_ACCOUNT_FIELDS[key]], value) :
                                             key === 'supporting_documents' ? (
-                                                value?.length > 0 ? (
-                                                    <Space direction="vertical" size={2}>
-                                                        {value.map((doc, i) => (
-                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
-                                                                <PaperClipOutlined style={{ marginRight: 6 }} /> {doc.name}
-                                                            </a>
-                                                        ))}
-                                                    </Space>
-                                                ) : '—'
+                                                isEditing ? (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                        {value?.length > 0 && (
+                                                            <Space direction="vertical" size={2}>
+                                                                {value.map((doc, i) => (
+                                                                    <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                        <PaperClipOutlined style={{ marginRight: 6 }} />{doc.name}
+                                                                    </a>
+                                                                ))}
+                                                            </Space>
+                                                        )}
+                                                        {newDocs.length > 0 && (
+                                                            <Space direction="vertical" size={2}>
+                                                                {newDocs.map((file, i) => (
+                                                                    <Space key={i}>
+                                                                        <PaperClipOutlined />
+                                                                        <Text style={{ fontSize: 13 }}>{file.name}</Text>
+                                                                        <Button type="text" size="small" danger
+                                                                            onClick={() => setNewDocs(prev => prev.filter((_, j) => j !== i))}>
+                                                                            Remove
+                                                                        </Button>
+                                                                    </Space>
+                                                                ))}
+                                                            </Space>
+                                                        )}
+                                                        <Upload multiple beforeUpload={(file) => { setNewDocs(prev => [...prev, file]); return false; }} showUploadList={false}>
+                                                            <Button icon={<UploadOutlined />} size="small">Add Documents</Button>
+                                                        </Upload>
+                                                    </div>
+                                                ) : (
+                                                    value?.length > 0 ? (
+                                                        <Space direction="vertical" size={2}>
+                                                            {value.map((doc, i) => (
+                                                                <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                    <PaperClipOutlined style={{ marginRight: 6 }} /> {doc.name}
+                                                                </a>
+                                                            ))}
+                                                        </Space>
+                                                    ) : '—'
+                                                )
                                             ) : String(value ?? '—')
                                         )}
                                     </div>
