@@ -33,13 +33,24 @@ const { TextArea } = Input;
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 const CATEGORY_OPTIONS = [
+  // Common supply types
+  "Pens",
+  "Notebooks",
+  "Paper",
+  "Markers",
+  "Folders",
+
+  // Broader groupings
   "Office Supplies",
   "Electronics",
   "Furniture",
   "Cleaning",
-  "Miscellaneous",
+
+  // Asset-tracked
   "Laptop",
   "iPad",
+
+  "Miscellaneous",
   "Other",
 ];
 
