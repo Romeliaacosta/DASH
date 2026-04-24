@@ -25,7 +25,7 @@ _IGNORED_DIFF_FIELDS = {
     "updated_at", "id", "field_comments", "originCollection", "key",
     # system-managed / readonly fields the frontend sends but shouldn't diff
     "submitted_at", "dueDate", "request_id", "request_type", "requester",
-    "status", "status_message", "supporting_documents", "supporting_documents_preloaded",
+    "status", "status_message", "supporting_documents_preloaded",
 }
 
 
@@ -58,6 +58,17 @@ def compute_change_details(old_data: dict, new_data: dict, db=None) -> str:
     for key, new_val in new_data.items():
         if key in _IGNORED_DIFF_FIELDS:
             continue
+
+        #log newly added documents by name instead of raw array
+        if key == 'supporting_documents':
+            old_docs = old_data.get('supporting_documents') or []
+            new_docs = new_val or []
+            old_names = {d.get('name') for d in old_docs if isinstance(d, dict)}
+            added = [d.get('name') for d in new_docs if isinstance(d, dict) and d.get('name') not in old_names]
+            if added:
+                changes.append(f'Added supporting document(s): {", ".join(added)}')
+            continue
+
         old_val = old_data.get(key)
         # normalize timestamps so Firestore DatetimeWithNanoseconds == ISO string
         if _normalize(old_val) == _normalize(new_val):
