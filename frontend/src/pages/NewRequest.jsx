@@ -90,6 +90,10 @@ const NewRequest = () => {
             // make final payload
             const payload = { ...values };
 
+            if (location.state?.extractedFields) {
+                payload.ai_assisted = true;
+            }
+
             //merge uploaded refs with preloaded refs
             for (const field of uploadFields) {
                 payload[field.name] = uploadedRefs[field.name] ?? [];

@@ -107,6 +107,12 @@ export const ACTION_COLORS = {
     },
 };
 
+// AI- assited tag colors
+export const AI_ASSISTED_COLORS = {
+    light: 'purple',
+    dark: '#C084FC',
+};
+
 const STORAGE_KEY = 'dash-theme-dark';
 
 const ThemeProvider = ({ children }) => {

@@ -6,9 +6,10 @@ import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS} from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
+import DotRobotIcon from '../components/DotRobotIcon.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -368,6 +369,22 @@ const RequestDetailsPage = () => {
                                 ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
                                 : <Tag color={color}>{formatStatus(request.status)}</Tag>;
                         })()}
+                        {request.ai_assisted && (
+                            <Tag
+                                icon={<DotRobotIcon isDark={isDark} />}
+                                style={{
+                                    color: isDark ? AI_ASSISTED_COLORS.dark : undefined,
+                                    borderColor: isDark ? AI_ASSISTED_COLORS.dark : undefined,
+                                    background: 'transparent',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                }}
+                                color={isDark ? undefined : AI_ASSISTED_COLORS.light}
+                            >
+                                AI Assisted
+                            </Tag>
+                        )}
                     </Space>
                 }
                 extra={
