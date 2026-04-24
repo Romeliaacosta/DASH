@@ -40,6 +40,7 @@ const CATEGORY_OPTIONS = [
   "Miscellaneous",
   "Laptop",
   "iPad",
+  "Other",
 ];
 
 const LOCATION_OPTIONS = [
@@ -51,6 +52,8 @@ const LOCATION_OPTIONS = [
 ];
 
 const ASSET_TRACKED_CATEGORIES = ["Laptop", "iPad"];
+
+const LOW_STOCK_PERCENTAGE = 0.2; // 20%
 
 export default function Inventory() {
   const { token } = theme.useToken();
@@ -80,6 +83,9 @@ export default function Inventory() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkinLoading, setCheckinLoading] = useState(false);
 
+  const [addCategory, setAddCategory] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+
   const [addForm] = Form.useForm();
   const [editForm] = Form.useForm();
   const [checkoutForm] = Form.useForm();
@@ -104,12 +110,15 @@ export default function Inventory() {
     };
   };
 
-  const normalizeFormValues = (values) => ({
-    itemName: values.itemName?.trim(),
-    category: values.category,
-    quantity: Number(values.quantity),
-    location: values.location,
-  });
+ const normalizeFormValues = (values) => ({
+  itemName: values.itemName?.trim(),
+  category:
+    values.category === "Other"
+      ? values.customCategory?.trim()
+      : values.category,
+  quantity: Number(values.quantity),
+  location: values.location,
+});
 
   const normalizeInventoryItem = (item) => {
     const quantity = Number(
@@ -133,13 +142,20 @@ export default function Inventory() {
     };
   };
 
-  const getItemStatus = (item) => {
-    const quantity = Number(item.available_quantity ?? item.quantity ?? 0);
+const getItemStatus = (item) => {
+  const available = Number(item.available_quantity ?? item.quantity ?? 0);
+  const total = Number(item.total_quantity ?? item.quantity ?? 0);
 
-    if (quantity <= 0 || item.status === "Out of Stock") return "Out of Stock";
-    if (quantity <= 5 || item.status === "Low Stock") return "Low Stock";
-    return "In Stock";
-  };
+  if (available <= 0 || item.status === "Out of Stock") return "Out of Stock";
+
+  const lowStockLimit = Math.ceil(total * LOW_STOCK_PERCENTAGE);
+
+  if (available <= lowStockLimit || item.status === "Low Stock") {
+    return "Low Stock";
+  }
+
+  return "In Stock";
+};
 
   const getRowStyle = (record) => {
     const status = getItemStatus(record);
@@ -347,6 +363,7 @@ export default function Inventory() {
 
       message.success("Item added");
       addForm.resetFields();
+      setAddCategory("");
       setIsAddModalOpen(false);
       await fetchInventory();
     } catch (error) {
@@ -357,16 +374,22 @@ export default function Inventory() {
     }
   };
 
-  const openEditModal = (item) => {
-    setEditingItem(item);
-    editForm.setFieldsValue({
-      itemName: item.itemName,
-      category: item.category,
-      quantity: item.total_quantity ?? item.quantity,
-      location: item.location,
-    });
-    setIsEditModalOpen(true);
-  };
+ const openEditModal = (item) => {
+  setEditingItem(item);
+
+  const isKnownCategory = CATEGORY_OPTIONS.includes(item.category);
+  setEditCategory(isKnownCategory ? item.category : "Other");
+
+  editForm.setFieldsValue({
+    itemName: item.itemName,
+    category: isKnownCategory ? item.category : "Other",
+    customCategory: isKnownCategory ? "" : item.category,
+    quantity: item.total_quantity ?? item.quantity,
+    location: item.location,
+  });
+
+  setIsEditModalOpen(true);
+};
 
   const handleEditItem = async (values) => {
     if (!editingItem) return;
@@ -392,6 +415,7 @@ export default function Inventory() {
 
       message.success("Item updated");
       editForm.resetFields();
+      setEditCategory("");
       setEditingItem(null);
       setIsEditModalOpen(false);
       await fetchInventory();
@@ -439,6 +463,7 @@ export default function Inventory() {
     checkoutForm.setFieldsValue({
       quantity: 1,
       checkedOutBy: user?.email || "",
+      checkedOutTo: "",
       notes: "",
     });
     setCheckoutDrawerOpen(true);
@@ -478,6 +503,7 @@ export default function Inventory() {
           body: JSON.stringify({
             quantity,
             checkedOutBy: values.checkedOutBy?.trim() || user?.email || "Unknown",
+            checkedOutTo: values.checkedOutTo?.trim() || "Unknown",
             notes: values.notes?.trim() || "",
           }),
         }
@@ -641,6 +667,7 @@ export default function Inventory() {
         body: JSON.stringify({
           asset_tag: record.asset_tag,
           checked_out_by: user?.email || "Unknown",
+          checked_out_to: window.prompt("Who is this asset checked out to?") || "Unknown",
         }),
       });
 
@@ -654,6 +681,7 @@ export default function Inventory() {
       message.success(`Checked out asset ${record.asset_tag}`);
       await fetchInventory();
       await fetchDeviceAssets();
+      await fetchCheckoutHistory();
     } catch (error) {
       console.error("Asset checkout failed:", error);
       message.error(error.message || "Asset checkout failed");
@@ -799,6 +827,12 @@ export default function Inventory() {
       key: "itemName",
     },
     {
+      title: "Asset Tag",
+      dataIndex: "assetTag",
+      key: "assetTag",
+      render: (value) => value || "—",
+   },
+    {
       title: "Qty",
       dataIndex: "quantity",
       key: "quantity",
@@ -808,6 +842,18 @@ export default function Inventory() {
       dataIndex: "checkedOutBy",
       key: "checkedOutBy",
       render: (value) => value || "Unknown",
+    },
+    {
+      title: "Checked Out To",
+      dataIndex: "checked_out_to",
+      key: "checked_out_to",
+       render: (value) => value || "—",
+     },
+    {
+      title: "Checked Out To",
+      dataIndex: "checkedOutTo",
+      key: "checkedOutTo",
+      render: (value) => value || "—",
     },
     {
       title: "Notes",
@@ -865,6 +911,12 @@ export default function Inventory() {
       title: "Checked Out By",
       dataIndex: "checked_out_by",
       key: "checked_out_by",
+      render: (value) => value || "—",
+    },
+    {
+      title: "Checked Out To",
+      dataIndex: "checked_out_to",
+      key: "checked_out_to",
       render: (value) => value || "—",
     },
     {
@@ -1044,6 +1096,7 @@ export default function Inventory() {
               initialValues={{
                 quantity: 1,
                 checkedOutBy: user?.email || "",
+                checkedOutTo: "",
                 notes: "",
               }}
             >
@@ -1068,6 +1121,17 @@ export default function Inventory() {
                 ]}
               >
                 <Input />
+              </Form.Item>
+
+              <Form.Item
+                name="checkedOutTo"
+                label="Checked Out To"
+                rules={[
+                  { required: true, message: "Please enter who received the item" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input placeholder="Example: Student name or staff member" />
               </Form.Item>
 
               <Form.Item name="notes" label="Notes">
@@ -1233,6 +1297,7 @@ export default function Inventory() {
         open={isAddModalOpen}
         onCancel={() => {
           setIsAddModalOpen(false);
+          setAddCategory("");
           addForm.resetFields();
         }}
         footer={null}
@@ -1256,7 +1321,10 @@ export default function Inventory() {
             label="Category"
             rules={[{ required: true, message: "Please select a category" }]}
           >
-            <Select placeholder="Select category">
+            <Select
+              placeholder="Select category"
+              onChange={(value) => setAddCategory(value)}
+            >
               {CATEGORY_OPTIONS.map((cat) => (
                 <Select.Option key={cat} value={cat}>
                   {cat}
@@ -1264,6 +1332,19 @@ export default function Inventory() {
               ))}
             </Select>
           </Form.Item>
+
+          {addCategory === "Other" && (
+            <Form.Item
+              name="customCategory"
+              label="New Item Type"
+              rules={[
+                { required: true, message: "Please enter the new item type" },
+                { whitespace: true, message: "Item type cannot be empty" },
+              ]}
+            >
+              <Input placeholder="Example: Pens, Notebooks, Chargers" />
+            </Form.Item>
+          )}
 
           <Form.Item
             name="quantity"
@@ -1297,6 +1378,7 @@ export default function Inventory() {
         open={isEditModalOpen}
         onCancel={() => {
           setIsEditModalOpen(false);
+          setEditCategory("");
           setEditingItem(null);
           editForm.resetFields();
         }}
@@ -1321,7 +1403,10 @@ export default function Inventory() {
             label="Category"
             rules={[{ required: true, message: "Please select a category" }]}
           >
-            <Select placeholder="Select category">
+            <Select
+              placeholder="Select category"
+              onChange={(value) => setEditCategory(value)}
+            >
               {CATEGORY_OPTIONS.map((cat) => (
                 <Select.Option key={cat} value={cat}>
                   {cat}
@@ -1329,6 +1414,19 @@ export default function Inventory() {
               ))}
             </Select>
           </Form.Item>
+
+          {editCategory === "Other" && (
+            <Form.Item
+              name="customCategory"
+              label="New Item Type"
+              rules={[
+                { required: true, message: "Please enter the new item type" },
+                { whitespace: true, message: "Item type cannot be empty" },
+              ]}
+            >
+              <Input placeholder="Example: Pens, Notebooks, Chargers" />
+            </Form.Item>
+          )}
 
           <Form.Item
             name="quantity"

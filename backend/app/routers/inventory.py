@@ -220,6 +220,7 @@ async def create_device_asset(
             "notes": payload.notes.strip() if payload.notes else "",
             "status": "available",
             "checked_out_by": None,
+            "checked_out_to": None,
             "checked_out_at": None,
             "checked_in_by": None,
             "checked_in_at": None,
@@ -286,6 +287,7 @@ async def checkout_asset(
         asset_doc.reference.update({
             "status": "checked_out",
             "checked_out_by": payload.checked_out_by,
+            "checked_out_to": payload.checked_out_to,
             "checked_out_at": utc_now_iso(),
             "checked_in_by": None,
             "checked_in_at": None,
@@ -296,13 +298,26 @@ async def checkout_asset(
             "checked_out_quantity": checked_out + 1,
         })
 
+        history_ref = db.collection("inventory_checkout_history").document()
+        history_ref.set({
+            "item_id": inventory_id,
+            "itemName": item.get("itemName", "Unknown Item"),
+            "quantity": 1,
+            "checkedOutBy": payload.checked_out_by,
+            "checkedOutTo": payload.checked_out_to,
+            "assetTag": payload.asset_tag,
+            "checkoutType": "asset",
+            "notes": "",
+            "timestamp": utc_now_iso(),
+        })
         log_activity(
             "inventory_asset_checked_out",
             target_uid=asset_doc.id,
             target_name=payload.asset_tag,
             details=(
                 f'item: {item.get("itemName", "Unknown Item")}, '
-                f'checked_out_by: {payload.checked_out_by}'
+                f'checked_out_by: {payload.checked_out_by}, '
+                f'checked_out_to: {payload.checked_out_to}'
             ),
             actor_uid=user["uid"],
         )
@@ -354,6 +369,7 @@ async def checkin_asset(
             "checked_in_by": payload.checked_in_by,
             "checked_in_at": utc_now_iso(),
             "checked_out_by": None,
+            "checked_out_to": None,
             "checked_out_at": None,
         })
 
@@ -560,6 +576,7 @@ async def checkout_inventory_item(
             "checked_out_quantity": new_checked_out,
             "quantity": total,
             "last_checked_out_by": payload.checkedOutBy,
+            "last_checked_out_to": payload.checkedOutTo,
             "last_checked_out_at": utc_now_iso(),
         })
 
@@ -569,6 +586,7 @@ async def checkout_inventory_item(
             "itemName": item.get("itemName", "Unknown Item"),
             "quantity": payload.quantity,
             "checkedOutBy": payload.checkedOutBy,
+            "checkedOutTo": payload.checkedOutTo,
             "notes": payload.notes or "",
             "timestamp": utc_now_iso(),
         })
@@ -580,6 +598,7 @@ async def checkout_inventory_item(
             details=(
                 f'quantity: {payload.quantity}, '
                 f'checkedOutBy: {payload.checkedOutBy}, '
+                f'checkedOutTo: {payload.checkedOutTo}, '
                 f'available: {available} -> {new_available}, '
                 f'checked_out: {checked_out} -> {new_checked_out}'
             ),

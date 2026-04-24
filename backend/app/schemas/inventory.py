@@ -20,6 +20,7 @@ class CheckoutRequest(BaseModel):
     quantity: int = Field(..., ge=1)
     checkedOutBy: str
     notes: Optional[str] = ""
+    checkedOutTo: str
 
 
 class CheckinRequest(BaseModel):
@@ -39,6 +40,7 @@ class DeviceAssetCreate(BaseModel):
 class AssetCheckoutRequest(BaseModel):
     asset_tag: str
     checked_out_by: str
+    checked_out_to: str
 
 
 class AssetCheckinRequest(BaseModel):
