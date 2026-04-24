@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect} from 'react';
 import { Bubble, Sender} from '@ant-design/x';
 import { Tag, Typography, Avatar, theme, message} from 'antd';
-import { FormOutlined, PaperClipOutlined, RobotOutlined} from '@ant-design/icons';
+import { FormOutlined, PaperClipOutlined} from '@ant-design/icons';
 import {db, auth} from '../config/firebaseConfig';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
+import DotRobotIcon from '../components/DotRobotIcon.jsx';
 
 const { Text} = Typography;
 const {useToken} = theme;
@@ -205,9 +206,10 @@ const AIChat = () => {
             avatar: (
                 <Avatar
                     size={32}
-                    style={{ background: token.colorPrimary }}
-                    icon={<RobotOutlined />}
-                />
+                    style={{ background: token.colorPrimary, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                    <DotRobotIcon isDark={true} />
+                </Avatar>
             ),
         },
         user: {
@@ -249,9 +251,10 @@ const AIChat = () => {
                 }}>
                     <Avatar
                         size={36}
-                        style={{ background: token.colorPrimary, flexShrink: 0 }}
-                        icon={<RobotOutlined style={{ fontSize: 18 }} />}
-                    />
+                        style={{ background: token.colorPrimary, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                        <DotRobotIcon isDark={true} />
+                    </Avatar>
                     <div>
                         <Text strong style={{ fontSize: 14, color: token.colorText, display: 'block' }}>
                             Request Assistant
