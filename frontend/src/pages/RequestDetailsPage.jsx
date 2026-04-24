@@ -46,6 +46,10 @@ const RequestDetailsPage = () => {
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
+    //checks for changes
+    const hasUnsavedChanges = () => {
+        return JSON.stringify(request) !== JSON.stringify(editedRequest);
+    }
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -409,9 +413,28 @@ const RequestDetailsPage = () => {
                         {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
-                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                    {/* cancel button */}
+                                    <Button onClick={() => {
+                                        if (hasUnsavedChanges()) {
+                                            Modal.confirm({
+                                                title: 'Are you sure you want to cancel?',
+                                                content: 'You have unsaved edits that will be lost.',
+                                                okText: 'Yes, Cancel',
+                                                okType: 'danger',
+                                                cancelText: 'No, Keep Editing',
+                                                onOk() {
+                                                    setIsEditing(false);
+                                                    setEditedRequest(request);
+                                                },
+                                            });
+                                        } else {
+                                            setIsEditing(false);
+                                            setEditedRequest(request);
+                                        }
+                                    }}>
                                         Cancel
                                     </Button>
+                                    {/* save button */}
                                     <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
                                         Save All Changes
                                     </Button>

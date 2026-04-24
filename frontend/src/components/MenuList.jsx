@@ -41,13 +41,14 @@ const MenuList = () => {
             icon: <DollarOutlined />,
             label: 'Financial',
             children: [
-                { key: '/requests/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> },
+                { key: '/accounts', label: <Link to="/accounts">Accounts</Link> },
                 { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
+                { key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> },
                 { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
-                { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
+                { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
                 { key: '/requests/stipend', label: <Link to="/requests/stipend">Stipends</Link> },
                 { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
-                { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
+                { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
             ],
         });
     }
@@ -60,7 +61,6 @@ const MenuList = () => {
             label: 'Administrative',
             children: [
                 { key: 'appointments', label: <Link to="/requests/appointment">Appointments</Link>},
-                { key: 'offer-letters', label: <Link to="/requests/offer_letter">Offer Letters</Link> },
                 { key: '/requests/travel_authorization', label: <Link to="/requests/travel_authorization">Travel Authorization</Link> },
             ],
         });
@@ -72,20 +72,11 @@ const MenuList = () => {
         if (managementItems.includes('users')) {
             mgtChildren.push({ key: '/users', label: <Link to="/users">Users</Link> });
         }
-        if (managementItems.includes('schedules')) {
-            mgtChildren.push({ key: 'schedules', label: 'Schedules' });
-        }
         if (managementItems.includes('inventory')) {
             mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
         }
         if (managementItems.includes('new hire progress')) {
             mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
-        }
-        if (managementItems.includes('reconciliation')) {
-            mgtChildren.push({ key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> });
-        }
-        if (managementItems.includes('accounts')) {
-            mgtChildren.push({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
         }
         if (managementItems.includes('audit log')) {
             mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
