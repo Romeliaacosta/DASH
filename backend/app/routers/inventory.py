@@ -76,6 +76,21 @@ def actor_name_from_user(user: dict) -> str:
     )
 
 
+def optional_payload_value(payload, *field_names, default=""):
+    """Safely read optional fields without breaking older schema versions."""
+    for field_name in field_names:
+        value = getattr(payload, field_name, None)
+        if value is not None:
+            return value
+    return default
+
+
+def normalize_text(value, default="") -> str:
+    if value is None:
+        return default
+    return str(value).strip()
+
+
 @router.get("")
 async def get_inventory(authorization: Optional[str] = Header(default=None)):
     require_inventory_access(authorization)
@@ -102,6 +117,12 @@ async def get_inventory(authorization: Optional[str] = Header(default=None)):
                 "location": raw.get("location", "Unknown"),
                 "tracking_type": raw.get("tracking_type") or tracking_type_for_category(raw.get("category", "")),
                 "status": raw.get("status"),
+                "expected_return_date": raw.get("expected_return_date"),
+                "last_checked_out_by": raw.get("last_checked_out_by"),
+                "last_checked_out_to": raw.get("last_checked_out_to"),
+                "last_checked_in_by": raw.get("last_checked_in_by"),
+                "last_return_condition": raw.get("last_return_condition"),
+                "last_checkin_notes": raw.get("last_checkin_notes"),
             })
 
         return {"data": items}
@@ -221,9 +242,12 @@ async def create_device_asset(
             "status": "available",
             "checked_out_by": None,
             "checked_out_to": None,
+            "expected_return_date": None,
             "checked_out_at": None,
             "checked_in_by": None,
             "checked_in_at": None,
+            "condition": None,
+            "checkin_notes": "",
             "created_at": utc_now_iso(),
         })
 
@@ -284,18 +308,33 @@ async def checkout_asset(
         if available <= 0:
             raise HTTPException(status_code=400, detail="No available stock left")
 
+        checkout_time = utc_now_iso()
+        checked_out_by = normalize_text(payload.checked_out_by, "Unknown")
+        checked_out_to = normalize_text(payload.checked_out_to, "Unknown")
+        expected_return_date = normalize_text(payload.expected_return_date)
+        checkout_notes = normalize_text(optional_payload_value(payload, "notes", "comments"))
+
         asset_doc.reference.update({
             "status": "checked_out",
-            "checked_out_by": payload.checked_out_by,
-            "checked_out_to": payload.checked_out_to,
-            "checked_out_at": utc_now_iso(),
+            "checked_out_by": checked_out_by,
+            "checked_out_to": checked_out_to,
+            "expected_return_date": expected_return_date,
+            "checkout_notes": checkout_notes,
+            "checked_out_at": checkout_time,
             "checked_in_by": None,
             "checked_in_at": None,
+            "condition": None,
+            "checkin_notes": "",
         })
 
         item_ref.update({
             "available_quantity": available - 1,
             "checked_out_quantity": checked_out + 1,
+            "last_checked_out_by": checked_out_by,
+            "last_checked_out_to": checked_out_to,
+            "expected_return_date": expected_return_date,
+            "last_checkout_notes": checkout_notes,
+            "last_checked_out_at": checkout_time,
         })
 
         history_ref = db.collection("inventory_checkout_history").document()
@@ -303,13 +342,16 @@ async def checkout_asset(
             "item_id": inventory_id,
             "itemName": item.get("itemName", "Unknown Item"),
             "quantity": 1,
-            "checkedOutBy": payload.checked_out_by,
-            "checkedOutTo": payload.checked_out_to,
+            "checkedOutBy": checked_out_by,
+            "checkedOutTo": checked_out_to,
             "assetTag": payload.asset_tag,
             "checkoutType": "asset",
-            "notes": "",
-            "timestamp": utc_now_iso(),
+            "expectedReturnDate": expected_return_date,
+            "checkedIn": False,
+            "notes": checkout_notes,
+            "timestamp": checkout_time,
         })
+
         log_activity(
             "inventory_asset_checked_out",
             target_uid=asset_doc.id,
@@ -317,7 +359,8 @@ async def checkout_asset(
             details=(
                 f'item: {item.get("itemName", "Unknown Item")}, '
                 f'checked_out_by: {payload.checked_out_by}, '
-                f'checked_out_to: {payload.checked_out_to}'
+                f'checked_out_to: {payload.checked_out_to}, '
+                f'expected_return_date: {payload.expected_return_date or ""}'
             ),
             actor_uid=user["uid"],
         )
@@ -364,19 +407,48 @@ async def checkin_asset(
         available = int(item.get("available_quantity", item.get("quantity", 0)))
         checked_out = int(item.get("checked_out_quantity", 0))
 
+        checkin_time = utc_now_iso()
+        checked_in_by = normalize_text(payload.checked_in_by, "Unknown")
+        return_condition = normalize_text(payload.condition)
+        checkin_notes = normalize_text(payload.notes)
+
         asset_doc.reference.update({
             "status": "available",
-            "checked_in_by": payload.checked_in_by,
-            "checked_in_at": utc_now_iso(),
+            "checked_in_by": checked_in_by,
+            "checked_in_at": checkin_time,
+            "condition": return_condition,
+            "checkin_notes": checkin_notes,
             "checked_out_by": None,
             "checked_out_to": None,
+            "expected_return_date": None,
             "checked_out_at": None,
         })
 
         item_ref.update({
             "available_quantity": available + 1,
             "checked_out_quantity": max(checked_out - 1, 0),
+            "last_checked_in_by": checked_in_by,
+            "last_checked_in_at": checkin_time,
+            "last_return_condition": return_condition,
+            "last_checkin_notes": checkin_notes,
         })
+
+        checkout_history_docs = list(
+            db.collection("inventory_checkout_history")
+            .where("assetTag", "==", payload.asset_tag)
+            .where("checkedIn", "==", False)
+            .limit(1)
+            .stream()
+        )
+
+        for history_doc in checkout_history_docs:
+            history_doc.reference.update({
+                "checkedIn": True,
+                "checkedInBy": checked_in_by,
+                "checkedInAt": checkin_time,
+                "condition": return_condition,
+                "checkinNotes": checkin_notes,
+            })
 
         log_activity(
             "inventory_asset_checked_in",
@@ -384,7 +456,8 @@ async def checkin_asset(
             target_name=payload.asset_tag,
             details=(
                 f'item: {item.get("itemName", "Unknown Item")}, '
-                f'checked_in_by: {payload.checked_in_by}'
+                f'checked_in_by: {payload.checked_in_by}, '
+                f'condition: {payload.condition or ""}'
             ),
             actor_uid=user["uid"],
         )
@@ -517,10 +590,24 @@ async def delete_inventory_item(item_id: str, authorization: Optional[str] = Hea
 
         item = item_doc.to_dict() or {}
         item_name = item.get("itemName", "Unknown Item")
+        checked_out = int(item.get("checked_out_quantity", 0))
+
+        if checked_out > 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot delete item while it is checked out"
+            )
 
         asset_docs = db.collection("device_assets").where("inventory_id", "==", item_id).stream()
         deleted_assets = 0
         for asset_doc in asset_docs:
+            asset = asset_doc.to_dict() or {}
+            if asset.get("status") == "checked_out":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot delete item while one or more assets are checked out"
+                )
+
             asset_doc.reference.delete()
             deleted_assets += 1
 
@@ -571,13 +658,21 @@ async def checkout_inventory_item(
         new_available = available - payload.quantity
         new_checked_out = checked_out + payload.quantity
 
+        checkout_time = utc_now_iso()
+        checked_out_by = normalize_text(payload.checkedOutBy, "Unknown")
+        checked_out_to = normalize_text(payload.checkedOutTo, "Unknown")
+        expected_return_date = normalize_text(payload.expectedReturnDate)
+        checkout_notes = normalize_text(payload.notes)
+
         item_ref.update({
             "available_quantity": new_available,
             "checked_out_quantity": new_checked_out,
             "quantity": total,
-            "last_checked_out_by": payload.checkedOutBy,
-            "last_checked_out_to": payload.checkedOutTo,
-            "last_checked_out_at": utc_now_iso(),
+            "last_checked_out_by": checked_out_by,
+            "last_checked_out_to": checked_out_to,
+            "expected_return_date": expected_return_date,
+            "last_checkout_notes": checkout_notes,
+            "last_checked_out_at": checkout_time,
         })
 
         history_ref = db.collection("inventory_checkout_history").document()
@@ -585,10 +680,13 @@ async def checkout_inventory_item(
             "item_id": item_id,
             "itemName": item.get("itemName", "Unknown Item"),
             "quantity": payload.quantity,
-            "checkedOutBy": payload.checkedOutBy,
-            "checkedOutTo": payload.checkedOutTo,
-            "notes": payload.notes or "",
-            "timestamp": utc_now_iso(),
+            "checkedOutBy": checked_out_by,
+            "checkedOutTo": checked_out_to,
+            "expectedReturnDate": expected_return_date,
+            "checkoutType": "quantity",
+            "checkedIn": False,
+            "notes": checkout_notes,
+            "timestamp": checkout_time,
         })
 
         log_activity(
@@ -599,6 +697,7 @@ async def checkout_inventory_item(
                 f'quantity: {payload.quantity}, '
                 f'checkedOutBy: {payload.checkedOutBy}, '
                 f'checkedOutTo: {payload.checkedOutTo}, '
+                f'expectedReturnDate: {payload.expectedReturnDate or ""}, '
                 f'available: {available} -> {new_available}, '
                 f'checked_out: {checked_out} -> {new_checked_out}'
             ),
@@ -647,12 +746,36 @@ async def checkin_inventory_item(
         new_available = available + payload.quantity
         new_checked_out = checked_out - payload.quantity
 
+        checkin_time = utc_now_iso()
+        checked_in_by = normalize_text(payload.checkedInBy, "Unknown")
+        return_condition = normalize_text(payload.condition)
+        checkin_notes = normalize_text(payload.notes)
+
         item_ref.update({
             "available_quantity": new_available,
             "checked_out_quantity": new_checked_out,
-            "last_checked_in_by": payload.checkedInBy,
-            "last_checked_in_at": utc_now_iso(),
+            "last_checked_in_by": checked_in_by,
+            "last_checked_in_at": checkin_time,
+            "last_return_condition": return_condition,
+            "last_checkin_notes": checkin_notes,
         })
+
+        checkout_history_docs = list(
+            db.collection("inventory_checkout_history")
+            .where("item_id", "==", item_id)
+            .where("checkedIn", "==", False)
+            .limit(1)
+            .stream()
+        )
+
+        for history_doc in checkout_history_docs:
+            history_doc.reference.update({
+                "checkedIn": True,
+                "checkedInBy": checked_in_by,
+                "checkedInAt": checkin_time,
+                "condition": return_condition,
+                "checkinNotes": checkin_notes,
+            })
 
         log_activity(
             "inventory_quantity_checked_in",
@@ -661,6 +784,7 @@ async def checkin_inventory_item(
             details=(
                 f'quantity: {payload.quantity}, '
                 f'checkedInBy: {payload.checkedInBy}, '
+                f'condition: {payload.condition or ""}, '
                 f'available: {available} -> {new_available}, '
                 f'checked_out: {checked_out} -> {new_checked_out}'
             ),

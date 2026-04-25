@@ -19,6 +19,7 @@ import {
   Select,
   Drawer,
   Descriptions,
+  DatePicker,
 } from "antd";
 import {
   SearchOutlined,
@@ -33,23 +34,17 @@ const { TextArea } = Input;
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 const CATEGORY_OPTIONS = [
-  // Common supply types
   "Pens",
   "Notebooks",
   "Paper",
   "Markers",
   "Folders",
-
-  // Broader groupings
   "Office Supplies",
   "Electronics",
   "Furniture",
   "Cleaning",
-
-  // Asset-tracked
   "Laptop",
   "iPad",
-
   "Miscellaneous",
   "Other",
 ];
@@ -63,8 +58,7 @@ const LOCATION_OPTIONS = [
 ];
 
 const ASSET_TRACKED_CATEGORIES = ["Laptop", "iPad"];
-
-const LOW_STOCK_PERCENTAGE = 0.2; // 20%
+const LOW_STOCK_PERCENTAGE = 0.2;
 
 export default function Inventory() {
   const { token } = theme.useToken();
@@ -85,14 +79,18 @@ export default function Inventory() {
   const [checkoutDrawerOpen, setCheckoutDrawerOpen] = useState(false);
   const [checkinDrawerOpen, setCheckinDrawerOpen] = useState(false);
   const [assetModalOpen, setAssetModalOpen] = useState(false);
+  const [assetCheckoutModalOpen, setAssetCheckoutModalOpen] = useState(false);
+  const [assetCheckinModalOpen, setAssetCheckinModalOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [selectedAssetParent, setSelectedAssetParent] = useState(null);
+  const [selectedAsset, setSelectedAsset] = useState(null);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkinLoading, setCheckinLoading] = useState(false);
+  const [assetActionLoading, setAssetActionLoading] = useState(false);
 
   const [addCategory, setAddCategory] = useState("");
   const [editCategory, setEditCategory] = useState("");
@@ -102,11 +100,25 @@ export default function Inventory() {
   const [checkoutForm] = Form.useForm();
   const [checkinForm] = Form.useForm();
   const [assetForm] = Form.useForm();
+  const [assetCheckoutForm] = Form.useForm();
+  const [assetCheckinForm] = Form.useForm();
 
   const buildUrl = (path) => `${API_BASE_URL}${path}`;
 
+  const allCategoryOptions = useMemo(() => {
+    const existingCategories = inventoryData
+      .map((item) => item.category)
+      .filter(Boolean);
+
+    return [...new Set([...CATEGORY_OPTIONS, ...existingCategories])];
+  }, [inventoryData]);
+
   const isAssetTrackedCategory = (category) =>
     ASSET_TRACKED_CATEGORIES.includes(category);
+
+  const getDisplayName = () => {
+    return user?.displayName || user?.email || "Unknown";
+  };
 
   const getAuthHeaders = async (includeJson = false) => {
     if (!user) {
@@ -121,20 +133,18 @@ export default function Inventory() {
     };
   };
 
- const normalizeFormValues = (values) => ({
-  itemName: values.itemName?.trim(),
-  category:
-    values.category === "Other"
-      ? values.customCategory?.trim()
-      : values.category,
-  quantity: Number(values.quantity),
-  location: values.location,
-});
+  const normalizeFormValues = (values) => ({
+    itemName: values.itemName?.trim(),
+    category:
+      values.category === "Other"
+        ? values.customCategory?.trim()
+        : values.category,
+    quantity: Number(values.quantity),
+    location: values.location,
+  });
 
   const normalizeInventoryItem = (item) => {
-    const quantity = Number(
-      item.quantity ?? item.total_quantity ?? 0
-    );
+    const quantity = Number(item.quantity ?? item.total_quantity ?? 0);
     const checkedOut = Number(item.checked_out_quantity ?? 0);
     const available = Number(
       item.available_quantity ?? Math.max(quantity - checkedOut, 0)
@@ -153,20 +163,36 @@ export default function Inventory() {
     };
   };
 
-const getItemStatus = (item) => {
-  const available = Number(item.available_quantity ?? item.quantity ?? 0);
-  const total = Number(item.total_quantity ?? item.quantity ?? 0);
+  const normalizeCheckoutHistoryItem = (record) => ({
+    ...record,
+    itemName: record.itemName || record.item_name || record.name || "Unnamed Item",
+    assetTag: record.assetTag || record.asset_tag || "",
+    quantity: Number(record.quantity ?? 1),
+    checkedOutBy:
+      record.checkedOutBy || record.checked_out_by || record.checked_out_by_name || "Unknown",
+    checkedOutTo: record.checkedOutTo || record.checked_out_to || "",
+    expectedReturnDate:
+      record.expectedReturnDate || record.expected_return_date || "",
+    checkedIn: Boolean(record.checkedIn ?? record.checked_in ?? false),
+    notes: record.notes || record.comments || "",
+    condition: record.condition || "",
+    timestamp: record.timestamp || record.checked_out_at || record.created_at || "",
+  });
 
-  if (available <= 0 || item.status === "Out of Stock") return "Out of Stock";
+  const getItemStatus = (item) => {
+    const available = Number(item.available_quantity ?? item.quantity ?? 0);
+    const total = Number(item.total_quantity ?? item.quantity ?? 0);
 
-  const lowStockLimit = Math.ceil(total * LOW_STOCK_PERCENTAGE);
+    if (available <= 0 || item.status === "Out of Stock") return "Out of Stock";
 
-  if (available <= lowStockLimit || item.status === "Low Stock") {
-    return "Low Stock";
-  }
+    const lowStockLimit = Math.ceil(total * LOW_STOCK_PERCENTAGE);
 
-  return "In Stock";
-};
+    if (available <= lowStockLimit || item.status === "Low Stock") {
+      return "Low Stock";
+    }
+
+    return "In Stock";
+  };
 
   const getRowStyle = (record) => {
     const status = getItemStatus(record);
@@ -201,6 +227,26 @@ const getItemStatus = (item) => {
     }
 
     return "Unknown";
+  };
+
+  const formatPersonName = (value) => {
+    if (!value) return "Unknown";
+    const text = String(value);
+    if (!text.includes("@")) return text;
+    return text.split("@")[0];
+  };
+
+  const isOverdueDate = (value) => {
+    if (!value) return false;
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed < new Date();
+  };
+
+  const formatStatusLabel = (value) => {
+    if (value === "checked_out") return "Checked Out";
+    if (value === "available") return "Available";
+    return value || "Available";
   };
 
   const fetchInventory = async () => {
@@ -252,7 +298,8 @@ const getItemStatus = (item) => {
         return;
       }
 
-      setCheckoutHistory(Array.isArray(data.data) ? data.data : []);
+      const rows = Array.isArray(data.data) ? data.data : [];
+      setCheckoutHistory(rows.map(normalizeCheckoutHistoryItem));
     } catch (error) {
       console.error("Fetch checkout history failed:", error);
       message.error(error.message || "Failed to load checkout history");
@@ -385,22 +432,22 @@ const getItemStatus = (item) => {
     }
   };
 
- const openEditModal = (item) => {
-  setEditingItem(item);
+  const openEditModal = (item) => {
+    setEditingItem(item);
 
-  const isKnownCategory = CATEGORY_OPTIONS.includes(item.category);
-  setEditCategory(isKnownCategory ? item.category : "Other");
+    const isKnownCategory = allCategoryOptions.includes(item.category);
+    setEditCategory(isKnownCategory ? item.category : "Other");
 
-  editForm.setFieldsValue({
-    itemName: item.itemName,
-    category: isKnownCategory ? item.category : "Other",
-    customCategory: isKnownCategory ? "" : item.category,
-    quantity: item.total_quantity ?? item.quantity,
-    location: item.location,
-  });
+    editForm.setFieldsValue({
+      itemName: item.itemName,
+      category: isKnownCategory ? item.category : "Other",
+      customCategory: isKnownCategory ? "" : item.category,
+      quantity: item.total_quantity ?? item.quantity,
+      location: item.location,
+    });
 
-  setIsEditModalOpen(true);
-};
+    setIsEditModalOpen(true);
+  };
 
   const handleEditItem = async (values) => {
     if (!editingItem) return;
@@ -473,8 +520,9 @@ const getItemStatus = (item) => {
     setSelectedItem(item);
     checkoutForm.setFieldsValue({
       quantity: 1,
-      checkedOutBy: user?.email || "",
+      checkedOutBy: getDisplayName(),
       checkedOutTo: "",
+      expectedReturnDate: null,
       notes: "",
     });
     setCheckoutDrawerOpen(true);
@@ -513,8 +561,9 @@ const getItemStatus = (item) => {
           headers,
           body: JSON.stringify({
             quantity,
-            checkedOutBy: values.checkedOutBy?.trim() || user?.email || "Unknown",
+            checkedOutBy: values.checkedOutBy?.trim() || getDisplayName(),
             checkedOutTo: values.checkedOutTo?.trim() || "Unknown",
+            expectedReturnDate: values.expectedReturnDate?.toISOString() || "",
             notes: values.notes?.trim() || "",
           }),
         }
@@ -550,7 +599,8 @@ const getItemStatus = (item) => {
     setSelectedItem(item);
     checkinForm.setFieldsValue({
       quantity: 1,
-      checkedInBy: user?.email || "",
+      checkedInBy: getDisplayName(),
+      condition: "",
       notes: "",
     });
     setCheckinDrawerOpen(true);
@@ -589,7 +639,8 @@ const getItemStatus = (item) => {
           headers,
           body: JSON.stringify({
             quantity,
-            checkedInBy: values.checkedInBy?.trim() || user?.email || "Unknown",
+            checkedInBy: values.checkedInBy?.trim() || getDisplayName(),
+            condition: values.condition || "",
             notes: values.notes?.trim() || "",
           }),
         }
@@ -605,6 +656,7 @@ const getItemStatus = (item) => {
       message.success(`Checked in ${quantity} ${selectedItem.itemName}.`);
       closeCheckinDrawer();
       await fetchInventory();
+      await fetchCheckoutHistory();
     } catch (error) {
       console.error("Check-in failed:", error);
       message.error(error.message || "Check-in failed");
@@ -668,17 +720,40 @@ const getItemStatus = (item) => {
     }
   };
 
-  const handleAssetCheckout = async (record) => {
+  const openAssetCheckoutModal = (record) => {
+    setSelectedAsset(record);
+    assetCheckoutForm.setFieldsValue({
+      checkedOutBy: getDisplayName(),
+      checkedOutTo: "",
+      expectedReturnDate: null,
+      notes: "",
+    });
+    setAssetCheckoutModalOpen(true);
+  };
+
+  const closeAssetCheckoutModal = () => {
+    setAssetCheckoutModalOpen(false);
+    setSelectedAsset(null);
+    assetCheckoutForm.resetFields();
+  };
+
+  const handleAssetCheckout = async (values) => {
+    if (!selectedAsset) return;
+
     try {
+      setAssetActionLoading(true);
+
       const headers = await getAuthHeaders(true);
 
       const response = await fetch(buildUrl("/api/inventory/assets/checkout"), {
         method: "PATCH",
         headers,
         body: JSON.stringify({
-          asset_tag: record.asset_tag,
-          checked_out_by: user?.email || "Unknown",
-          checked_out_to: window.prompt("Who is this asset checked out to?") || "Unknown",
+          asset_tag: selectedAsset.asset_tag,
+          checked_out_by: values.checkedOutBy?.trim() || getDisplayName(),
+          checked_out_to: values.checkedOutTo?.trim() || "Unknown",
+          expected_return_date: values.expectedReturnDate?.toISOString() || "",
+          notes: values.notes?.trim() || "",
         }),
       });
 
@@ -689,26 +764,51 @@ const getItemStatus = (item) => {
         return;
       }
 
-      message.success(`Checked out asset ${record.asset_tag}`);
+      message.success(`Checked out asset ${selectedAsset.asset_tag}`);
+      closeAssetCheckoutModal();
       await fetchInventory();
       await fetchDeviceAssets();
       await fetchCheckoutHistory();
     } catch (error) {
       console.error("Asset checkout failed:", error);
       message.error(error.message || "Asset checkout failed");
+    } finally {
+      setAssetActionLoading(false);
     }
   };
 
-  const handleAssetCheckin = async (record) => {
+  const openAssetCheckinModal = (record) => {
+    setSelectedAsset(record);
+    assetCheckinForm.setFieldsValue({
+      checkedInBy: getDisplayName(),
+      condition: "",
+      notes: "",
+    });
+    setAssetCheckinModalOpen(true);
+  };
+
+  const closeAssetCheckinModal = () => {
+    setAssetCheckinModalOpen(false);
+    setSelectedAsset(null);
+    assetCheckinForm.resetFields();
+  };
+
+  const handleAssetCheckin = async (values) => {
+    if (!selectedAsset) return;
+
     try {
+      setAssetActionLoading(true);
+
       const headers = await getAuthHeaders(true);
 
       const response = await fetch(buildUrl("/api/inventory/assets/checkin"), {
         method: "PATCH",
         headers,
         body: JSON.stringify({
-          asset_tag: record.asset_tag,
-          checked_in_by: user?.email || "Unknown",
+          asset_tag: selectedAsset.asset_tag,
+          checked_in_by: values.checkedInBy?.trim() || getDisplayName(),
+          condition: values.condition || "",
+          notes: values.notes?.trim() || "",
         }),
       });
 
@@ -719,30 +819,81 @@ const getItemStatus = (item) => {
         return;
       }
 
-      message.success(`Checked in asset ${record.asset_tag}`);
+      message.success(`Checked in asset ${selectedAsset.asset_tag}`);
+      closeAssetCheckinModal();
       await fetchInventory();
       await fetchDeviceAssets();
+      await fetchCheckoutHistory();
     } catch (error) {
       console.error("Asset check-in failed:", error);
       message.error(error.message || "Asset check-in failed");
+    } finally {
+      setAssetActionLoading(false);
     }
   };
+
+  const getColumnSearchProps = (dataIndex, label) => ({
+    filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
+      <div style={{ padding: 8 }}>
+        <Input
+          placeholder={`Search ${label || dataIndex}`}
+          value={selectedKeys[0]}
+          onChange={(e) =>
+            setSelectedKeys(e.target.value ? [e.target.value] : [])
+          }
+          onPressEnter={() => confirm()}
+          style={{ marginBottom: 8, display: "block" }}
+        />
+        <Space>
+          <Button type="primary" size="small" onClick={() => confirm()}>
+            Search
+          </Button>
+          <Button
+            size="small"
+            onClick={() => {
+              clearFilters?.();
+              confirm();
+            }}
+          >
+            Reset
+          </Button>
+        </Space>
+      </div>
+    ),
+    filterIcon: (filtered) => (
+      <SearchOutlined style={{ color: filtered ? token.colorPrimary : undefined }} />
+    ),
+    onFilter: (value, record) =>
+      String(record[dataIndex] || "")
+        .toLowerCase()
+        .includes(String(value).toLowerCase()),
+  });
 
   const columns = [
     {
       title: "Item",
       dataIndex: "itemName",
       key: "itemName",
+      sorter: (a, b) => String(a.itemName).localeCompare(String(b.itemName)),
+      ...getColumnSearchProps("itemName", "Item"),
     },
     {
       title: "Category",
       dataIndex: "category",
       key: "category",
+      filters: allCategoryOptions.map((cat) => ({ text: cat, value: cat })),
+      onFilter: (value, record) => record.category === value,
+      sorter: (a, b) => String(a.category).localeCompare(String(b.category)),
     },
     {
       title: "Tracking",
       dataIndex: "tracking_type",
       key: "tracking_type",
+      filters: [
+        { text: "Asset", value: "asset" },
+        { text: "Quantity", value: "quantity" },
+      ],
+      onFilter: (value, record) => record.tracking_type === value,
       render: (value) => (
         <Tag color={value === "asset" ? "blue" : "green"}>
           {value === "asset" ? "Asset" : "Quantity"}
@@ -770,6 +921,12 @@ const getItemStatus = (item) => {
     {
       title: "Status",
       key: "status",
+      filters: [
+        { text: "In Stock", value: "In Stock" },
+        { text: "Low Stock", value: "Low Stock" },
+        { text: "Out of Stock", value: "Out of Stock" },
+      ],
+      onFilter: (value, record) => getItemStatus(record) === value,
       render: (_, record) => {
         const status = getItemStatus(record);
         const color =
@@ -786,12 +943,16 @@ const getItemStatus = (item) => {
       title: "Location",
       dataIndex: "location",
       key: "location",
+      filters: LOCATION_OPTIONS.map((loc) => ({ text: loc, value: loc })),
+      onFilter: (value, record) => record.location === value,
+      sorter: (a, b) => String(a.location).localeCompare(String(b.location)),
     },
     {
       title: "Actions",
       key: "actions",
       render: (_, record) => {
         const isAssetItem = record.tracking_type === "asset";
+        const isCheckedOut = Number(record.checked_out_quantity || 0) > 0;
 
         return (
           <Space wrap>
@@ -810,21 +971,36 @@ const getItemStatus = (item) => {
               <Button onClick={() => openAssetModal(record)}>Add Asset</Button>
             )}
 
-            <Popconfirm
-              title="Delete item?"
-              description={`Are you sure you want to delete ${record.itemName}?`}
-              onConfirm={() => handleDeleteItem(record.id)}
-              okText="Yes"
-              cancelText="No"
-            >
+            {isCheckedOut ? (
               <Button
                 danger
                 icon={<DeleteOutlined />}
                 loading={deletingId === record.id}
+                onClick={() =>
+                  message.warning(
+                    "This item cannot be deleted while it is currently checked out. Check it in first, then delete it."
+                  )
+                }
               >
                 Delete
               </Button>
-            </Popconfirm>
+            ) : (
+              <Popconfirm
+                title="Delete item?"
+                description={`Are you sure you want to delete ${record.itemName}?`}
+                onConfirm={() => handleDeleteItem(record.id)}
+                okText="Yes"
+                cancelText="No"
+              >
+                <Button
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={deletingId === record.id}
+                >
+                  Delete
+                </Button>
+              </Popconfirm>
+            )}
           </Space>
         );
       },
@@ -836,35 +1012,67 @@ const getItemStatus = (item) => {
       title: "Item",
       dataIndex: "itemName",
       key: "itemName",
+      sorter: (a, b) => String(a.itemName).localeCompare(String(b.itemName)),
+      ...getColumnSearchProps("itemName", "Item"),
     },
     {
       title: "Asset Tag",
       dataIndex: "assetTag",
       key: "assetTag",
       render: (value) => value || "—",
-   },
+      sorter: (a, b) => String(a.assetTag || "").localeCompare(String(b.assetTag || "")),
+      ...getColumnSearchProps("assetTag", "Asset Tag"),
+    },
     {
       title: "Qty",
       dataIndex: "quantity",
       key: "quantity",
+      sorter: (a, b) => Number(a.quantity) - Number(b.quantity),
     },
     {
       title: "Checked Out By",
       dataIndex: "checkedOutBy",
       key: "checkedOutBy",
-      render: (value) => value || "Unknown",
+      render: (value) => formatPersonName(value),
     },
-    {
-      title: "Checked Out To",
-      dataIndex: "checked_out_to",
-      key: "checked_out_to",
-       render: (value) => value || "—",
-     },
     {
       title: "Checked Out To",
       dataIndex: "checkedOutTo",
       key: "checkedOutTo",
       render: (value) => value || "—",
+    },
+    {
+      title: "Expected Return",
+      dataIndex: "expectedReturnDate",
+      key: "expectedReturnDate",
+      render: (value) =>
+        value ? (
+          <Tag color={isOverdueDate(value) ? "red" : "blue"}>
+            {formatTimestamp(value)}
+          </Tag>
+        ) : "—",
+    },
+    {
+      title: "Status",
+      key: "checkedIn",
+      filters: [
+        { text: "Returned", value: "returned" },
+        { text: "Checked Out", value: "checked_out" },
+        { text: "Overdue", value: "overdue" },
+      ],
+      onFilter: (value, record) => {
+        if (value === "returned") return Boolean(record.checkedIn);
+        if (value === "overdue") return !record.checkedIn && isOverdueDate(record.expectedReturnDate);
+        return !record.checkedIn && !isOverdueDate(record.expectedReturnDate);
+      },
+      render: (_, record) =>
+        record.checkedIn ? (
+          <Tag color="green">Returned</Tag>
+        ) : isOverdueDate(record.expectedReturnDate) ? (
+          <Tag color="red">Overdue</Tag>
+        ) : (
+          <Tag color="orange">Checked Out</Tag>
+        ),
     },
     {
       title: "Notes",
@@ -877,6 +1085,7 @@ const getItemStatus = (item) => {
       dataIndex: "timestamp",
       key: "timestamp",
       render: (value) => formatTimestamp(value),
+      sorter: (a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0),
     },
   ];
 
@@ -885,16 +1094,20 @@ const getItemStatus = (item) => {
       title: "Item",
       dataIndex: "item_name",
       key: "item_name",
+      sorter: (a, b) => String(a.item_name).localeCompare(String(b.item_name)),
     },
     {
       title: "Category",
       dataIndex: "category",
       key: "category",
+      filters: allCategoryOptions.map((cat) => ({ text: cat, value: cat })),
+      onFilter: (value, record) => record.category === value,
     },
     {
       title: "Asset Tag",
       dataIndex: "asset_tag",
       key: "asset_tag",
+      sorter: (a, b) => String(a.asset_tag).localeCompare(String(b.asset_tag)),
     },
     {
       title: "Barcode",
@@ -912,9 +1125,14 @@ const getItemStatus = (item) => {
       title: "Status",
       dataIndex: "status",
       key: "status",
+      filters: [
+        { text: "Available", value: "available" },
+        { text: "Checked Out", value: "checked_out" },
+      ],
+      onFilter: (value, record) => record.status === value,
       render: (value) => (
         <Tag color={value === "checked_out" ? "red" : "green"}>
-          {value || "available"}
+          {formatStatusLabel(value)}
         </Tag>
       ),
     },
@@ -922,7 +1140,7 @@ const getItemStatus = (item) => {
       title: "Checked Out By",
       dataIndex: "checked_out_by",
       key: "checked_out_by",
-      render: (value) => value || "—",
+      render: (value) => formatPersonName(value),
     },
     {
       title: "Checked Out To",
@@ -931,13 +1149,24 @@ const getItemStatus = (item) => {
       render: (value) => value || "—",
     },
     {
+      title: "Expected Return",
+      dataIndex: "expected_return_date",
+      key: "expected_return_date",
+      render: (value) =>
+        value ? (
+          <Tag color={isOverdueDate(value) ? "red" : "blue"}>
+            {formatTimestamp(value)}
+          </Tag>
+        ) : "—",
+    },
+    {
       title: "Actions",
       key: "actions",
       render: (_, record) =>
         record.status === "checked_out" ? (
-          <Button onClick={() => handleAssetCheckin(record)}>Check In</Button>
+          <Button onClick={() => openAssetCheckinModal(record)}>Check In</Button>
         ) : (
-          <Button onClick={() => handleAssetCheckout(record)}>Checkout</Button>
+          <Button onClick={() => openAssetCheckoutModal(record)}>Checkout</Button>
         ),
     },
   ];
@@ -974,40 +1203,26 @@ const getItemStatus = (item) => {
             style={{ width: 180 }}
           >
             <Select.Option value="All">All Categories</Select.Option>
-            {CATEGORY_OPTIONS.map((cat) => (
+            {allCategoryOptions.map((cat) => (
               <Select.Option key={cat} value={cat}>
                 {cat}
               </Select.Option>
             ))}
           </Select>
 
-          <Button
-            type={statusFilter === "All" ? "primary" : "default"}
-            onClick={() => setStatusFilter("All")}
-          >
+          <Button type={statusFilter === "All" ? "primary" : "default"} onClick={() => setStatusFilter("All")}>
             All
           </Button>
 
-          <Button
-            type={statusFilter === "Low Stock" ? "primary" : "default"}
-            onClick={() => setStatusFilter("Low Stock")}
-          >
+          <Button type={statusFilter === "Low Stock" ? "primary" : "default"} onClick={() => setStatusFilter("Low Stock")}>
             Low
           </Button>
 
-          <Button
-            type={statusFilter === "Out of Stock" ? "primary" : "default"}
-            onClick={() => setStatusFilter("Out of Stock")}
-          >
+          <Button type={statusFilter === "Out of Stock" ? "primary" : "default"} onClick={() => setStatusFilter("Out of Stock")}>
             Out
           </Button>
 
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setIsAddModalOpen(true)}
-            disabled={!user}
-          >
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setIsAddModalOpen(true)} disabled={!user}>
             Add
           </Button>
         </Space>
@@ -1073,15 +1288,9 @@ const getItemStatus = (item) => {
         {selectedItem && (
           <>
             <Descriptions column={1} size="small" bordered style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Category">
-                {selectedItem.category}
-              </Descriptions.Item>
-              <Descriptions.Item label="Location">
-                {selectedItem.location}
-              </Descriptions.Item>
-              <Descriptions.Item label="Current Available">
-                {selectedItem.available_quantity}
-              </Descriptions.Item>
+              <Descriptions.Item label="Category">{selectedItem.category}</Descriptions.Item>
+              <Descriptions.Item label="Location">{selectedItem.location}</Descriptions.Item>
+              <Descriptions.Item label="Current Available">{selectedItem.available_quantity}</Descriptions.Item>
               <Descriptions.Item label="Stock After Checkout">
                 {projectedRemaining ?? selectedItem.available_quantity}
               </Descriptions.Item>
@@ -1106,21 +1315,14 @@ const getItemStatus = (item) => {
               onFinish={handleCheckout}
               initialValues={{
                 quantity: 1,
-                checkedOutBy: user?.email || "",
+                checkedOutBy: getDisplayName(),
                 checkedOutTo: "",
+                expectedReturnDate: null,
                 notes: "",
               }}
             >
-              <Form.Item
-                name="quantity"
-                label="Quantity"
-                rules={[{ required: true, message: "Please enter a quantity" }]}
-              >
-                <InputNumber
-                  min={1}
-                  max={Number(selectedItem.available_quantity)}
-                  style={{ width: "100%" }}
-                />
+              <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter a quantity" }]}>
+                <InputNumber min={1} max={Number(selectedItem.available_quantity)} style={{ width: "100%" }} />
               </Form.Item>
 
               <Form.Item
@@ -1145,25 +1347,23 @@ const getItemStatus = (item) => {
                 <Input placeholder="Example: Student name or staff member" />
               </Form.Item>
 
+              <Form.Item
+                name="expectedReturnDate"
+                label="Expected Return Date"
+                rules={[{ required: true, message: "Please select an expected return date" }]}
+              >
+                <DatePicker style={{ width: "100%" }} />
+              </Form.Item>
+
               <Form.Item name="notes" label="Notes">
                 <TextArea rows={4} placeholder="Optional notes" />
               </Form.Item>
 
               <Space direction="vertical" style={{ width: "100%" }}>
-                <Text>
-                  Current available: <strong>{selectedItem.available_quantity}</strong>
-                </Text>
-                <Text>
-                  After checkout: <strong>{projectedRemaining ?? selectedItem.available_quantity}</strong>
-                </Text>
+                <Text>Current available: <strong>{selectedItem.available_quantity}</strong></Text>
+                <Text>After checkout: <strong>{projectedRemaining ?? selectedItem.available_quantity}</strong></Text>
 
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={checkoutLoading}
-                  disabled={isCheckoutInvalid}
-                  block
-                >
+                <Button type="primary" htmlType="submit" loading={checkoutLoading} disabled={isCheckoutInvalid} block>
                   Confirm Checkout
                 </Button>
               </Space>
@@ -1182,15 +1382,9 @@ const getItemStatus = (item) => {
         {selectedItem && (
           <>
             <Descriptions column={1} size="small" bordered style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Category">
-                {selectedItem.category}
-              </Descriptions.Item>
-              <Descriptions.Item label="Location">
-                {selectedItem.location}
-              </Descriptions.Item>
-              <Descriptions.Item label="Currently Checked Out">
-                {selectedItem.checked_out_quantity}
-              </Descriptions.Item>
+              <Descriptions.Item label="Category">{selectedItem.category}</Descriptions.Item>
+              <Descriptions.Item label="Location">{selectedItem.location}</Descriptions.Item>
+              <Descriptions.Item label="Currently Checked Out">{selectedItem.checked_out_quantity}</Descriptions.Item>
               <Descriptions.Item label="Available After Check-In">
                 {projectedAfterCheckin ?? selectedItem.available_quantity}
               </Descriptions.Item>
@@ -1215,20 +1409,13 @@ const getItemStatus = (item) => {
               onFinish={handleCheckin}
               initialValues={{
                 quantity: 1,
-                checkedInBy: user?.email || "",
+                checkedInBy: getDisplayName(),
+                condition: "",
                 notes: "",
               }}
             >
-              <Form.Item
-                name="quantity"
-                label="Quantity"
-                rules={[{ required: true, message: "Please enter a quantity" }]}
-              >
-                <InputNumber
-                  min={1}
-                  max={Number(selectedItem.checked_out_quantity || 0)}
-                  style={{ width: "100%" }}
-                />
+              <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter a quantity" }]}>
+                <InputNumber min={1} max={Number(selectedItem.checked_out_quantity || 0)} style={{ width: "100%" }} />
               </Form.Item>
 
               <Form.Item
@@ -1242,17 +1429,19 @@ const getItemStatus = (item) => {
                 <Input />
               </Form.Item>
 
-              <Form.Item name="notes" label="Notes">
-                <TextArea rows={4} placeholder="Optional notes" />
+              <Form.Item name="condition" label="Returned Condition">
+                <Select placeholder="Select condition">
+                  <Select.Option value="Good">Good</Select.Option>
+                  <Select.Option value="Damaged">Damaged</Select.Option>
+                  <Select.Option value="Needs Repair">Needs Repair</Select.Option>
+                </Select>
               </Form.Item>
 
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={checkinLoading}
-                disabled={isCheckinInvalid}
-                block
-              >
+              <Form.Item name="notes" label="Notes / Comments">
+                <TextArea rows={4} placeholder="Condition notes or comments" />
+              </Form.Item>
+
+              <Button type="primary" htmlType="submit" loading={checkinLoading} disabled={isCheckinInvalid} block>
                 Confirm Check-In
               </Button>
             </Form>
@@ -1261,12 +1450,138 @@ const getItemStatus = (item) => {
       </Drawer>
 
       <Modal
-        open={assetModalOpen}
-        onCancel={closeAssetModal}
+        open={assetCheckoutModalOpen}
+        onCancel={closeAssetCheckoutModal}
         footer={null}
-        title={`Add Asset${selectedAssetParent ? ` - ${selectedAssetParent.itemName}` : ""}`}
+        title={`Asset Checkout${selectedAsset ? ` - ${selectedAsset.asset_tag}` : ""}`}
         destroyOnClose
       >
+        {selectedAsset && (
+          <>
+            <Descriptions column={1} size="small" bordered style={{ marginBottom: 16 }}>
+              <Descriptions.Item label="Item">{selectedAsset.item_name}</Descriptions.Item>
+              <Descriptions.Item label="Asset Tag">{selectedAsset.asset_tag}</Descriptions.Item>
+              <Descriptions.Item label="Barcode">{selectedAsset.barcode || "—"}</Descriptions.Item>
+              <Descriptions.Item label="Current Status">{formatStatusLabel(selectedAsset.status)}</Descriptions.Item>
+            </Descriptions>
+
+            <Form
+              form={assetCheckoutForm}
+              layout="vertical"
+              onFinish={handleAssetCheckout}
+              initialValues={{
+                checkedOutBy: getDisplayName(),
+                checkedOutTo: "",
+                expectedReturnDate: null,
+                notes: "",
+              }}
+            >
+              <Form.Item
+                name="checkedOutBy"
+                label="Checked Out By"
+                rules={[
+                  { required: true, message: "Please enter who checked out the asset" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+
+              <Form.Item
+                name="checkedOutTo"
+                label="Checked Out To"
+                rules={[
+                  { required: true, message: "Please enter who received the asset" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input placeholder="Example: Student name or staff member" />
+              </Form.Item>
+
+              <Form.Item
+                name="expectedReturnDate"
+                label="Expected Return Date"
+                rules={[{ required: true, message: "Please select an expected return date" }]}
+              >
+                <DatePicker style={{ width: "100%" }} />
+              </Form.Item>
+
+              <Form.Item name="notes" label="Comments">
+                <TextArea rows={4} placeholder="Optional checkout comments" />
+              </Form.Item>
+
+              <Button type="primary" htmlType="submit" loading={assetActionLoading} block>
+                Confirm Asset Checkout
+              </Button>
+            </Form>
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={assetCheckinModalOpen}
+        onCancel={closeAssetCheckinModal}
+        footer={null}
+        title={`Asset Check-In${selectedAsset ? ` - ${selectedAsset.asset_tag}` : ""}`}
+        destroyOnClose
+      >
+        {selectedAsset && (
+          <>
+            <Descriptions column={1} size="small" bordered style={{ marginBottom: 16 }}>
+              <Descriptions.Item label="Item">{selectedAsset.item_name}</Descriptions.Item>
+              <Descriptions.Item label="Asset Tag">{selectedAsset.asset_tag}</Descriptions.Item>
+              <Descriptions.Item label="Checked Out To">{selectedAsset.checked_out_to || "—"}</Descriptions.Item>
+              <Descriptions.Item label="Expected Return">
+                {selectedAsset.expected_return_date ? formatTimestamp(selectedAsset.expected_return_date) : "—"}
+              </Descriptions.Item>
+            </Descriptions>
+
+            <Form
+              form={assetCheckinForm}
+              layout="vertical"
+              onFinish={handleAssetCheckin}
+              initialValues={{
+                checkedInBy: getDisplayName(),
+                condition: "",
+                notes: "",
+              }}
+            >
+              <Form.Item
+                name="checkedInBy"
+                label="Checked In By"
+                rules={[
+                  { required: true, message: "Please enter who checked in the asset" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input />
+              </Form.Item>
+
+              <Form.Item
+                name="condition"
+                label="Returned Condition"
+                rules={[{ required: true, message: "Please select the returned condition" }]}
+              >
+                <Select placeholder="Select condition">
+                  <Select.Option value="Good">Good</Select.Option>
+                  <Select.Option value="Damaged">Damaged</Select.Option>
+                  <Select.Option value="Needs Repair">Needs Repair</Select.Option>
+                </Select>
+              </Form.Item>
+
+              <Form.Item name="notes" label="Comments">
+                <TextArea rows={4} placeholder="Condition notes or comments" />
+              </Form.Item>
+
+              <Button type="primary" htmlType="submit" loading={assetActionLoading} block>
+                Confirm Asset Check-In
+              </Button>
+            </Form>
+          </>
+        )}
+      </Modal>
+
+      <Modal open={assetModalOpen} onCancel={closeAssetModal} footer={null} title={`Add Asset${selectedAssetParent ? ` - ${selectedAssetParent.itemName}` : ""}`} destroyOnClose>
         <Form form={assetForm} layout="vertical" onFinish={handleCreateAsset}>
           <Form.Item
             name="assetTag"
@@ -1327,19 +1642,10 @@ const getItemStatus = (item) => {
             <Input />
           </Form.Item>
 
-          <Form.Item
-            name="category"
-            label="Category"
-            rules={[{ required: true, message: "Please select a category" }]}
-          >
-            <Select
-              placeholder="Select category"
-              onChange={(value) => setAddCategory(value)}
-            >
-              {CATEGORY_OPTIONS.map((cat) => (
-                <Select.Option key={cat} value={cat}>
-                  {cat}
-                </Select.Option>
+          <Form.Item name="category" label="Category" rules={[{ required: true, message: "Please select a category" }]}>
+            <Select placeholder="Select category" onChange={(value) => setAddCategory(value)}>
+              {allCategoryOptions.map((cat) => (
+                <Select.Option key={cat} value={cat}>{cat}</Select.Option>
               ))}
             </Select>
           </Form.Item>
@@ -1357,24 +1663,14 @@ const getItemStatus = (item) => {
             </Form.Item>
           )}
 
-          <Form.Item
-            name="quantity"
-            label="Quantity"
-            rules={[{ required: true, message: "Please enter the quantity" }]}
-          >
+          <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter the quantity" }]}>
             <InputNumber min={0} style={{ width: "100%" }} />
           </Form.Item>
 
-          <Form.Item
-            name="location"
-            label="Location"
-            rules={[{ required: true, message: "Please select a location" }]}
-          >
+          <Form.Item name="location" label="Location" rules={[{ required: true, message: "Please select a location" }]}>
             <Select placeholder="Select location">
               {LOCATION_OPTIONS.map((loc) => (
-                <Select.Option key={loc} value={loc}>
-                  {loc}
-                </Select.Option>
+                <Select.Option key={loc} value={loc}>{loc}</Select.Option>
               ))}
             </Select>
           </Form.Item>
@@ -1409,19 +1705,10 @@ const getItemStatus = (item) => {
             <Input />
           </Form.Item>
 
-          <Form.Item
-            name="category"
-            label="Category"
-            rules={[{ required: true, message: "Please select a category" }]}
-          >
-            <Select
-              placeholder="Select category"
-              onChange={(value) => setEditCategory(value)}
-            >
-              {CATEGORY_OPTIONS.map((cat) => (
-                <Select.Option key={cat} value={cat}>
-                  {cat}
-                </Select.Option>
+          <Form.Item name="category" label="Category" rules={[{ required: true, message: "Please select a category" }]}>
+            <Select placeholder="Select category" onChange={(value) => setEditCategory(value)}>
+              {allCategoryOptions.map((cat) => (
+                <Select.Option key={cat} value={cat}>{cat}</Select.Option>
               ))}
             </Select>
           </Form.Item>
@@ -1439,24 +1726,14 @@ const getItemStatus = (item) => {
             </Form.Item>
           )}
 
-          <Form.Item
-            name="quantity"
-            label="Quantity"
-            rules={[{ required: true, message: "Please enter the quantity" }]}
-          >
+          <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter the quantity" }]}>
             <InputNumber min={0} style={{ width: "100%" }} />
           </Form.Item>
 
-          <Form.Item
-            name="location"
-            label="Location"
-            rules={[{ required: true, message: "Please select a location" }]}
-          >
+          <Form.Item name="location" label="Location" rules={[{ required: true, message: "Please select a location" }]}>
             <Select placeholder="Select location">
               {LOCATION_OPTIONS.map((loc) => (
-                <Select.Option key={loc} value={loc}>
-                  {loc}
-                </Select.Option>
+                <Select.Option key={loc} value={loc}>{loc}</Select.Option>
               ))}
             </Select>
           </Form.Item>

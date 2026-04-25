@@ -17,15 +17,17 @@ class InventoryItemUpdate(BaseModel):
 
 
 class CheckoutRequest(BaseModel):
-    quantity: int = Field(..., ge=1)
+    quantity: int
     checkedOutBy: str
-    notes: Optional[str] = ""
     checkedOutTo: str
+    expectedReturnDate: Optional[str] = ""
+    notes: Optional[str] = ""
 
 
 class CheckinRequest(BaseModel):
     quantity: int = Field(..., ge=1)
     checkedInBy: str
+    condition: Optional[str] = ""
     notes: Optional[str] = ""
 
 
@@ -41,8 +43,11 @@ class AssetCheckoutRequest(BaseModel):
     asset_tag: str
     checked_out_by: str
     checked_out_to: str
+    expected_return_date: Optional[str] = ""
 
 
 class AssetCheckinRequest(BaseModel):
     asset_tag: str
     checked_in_by: str
+    condition: Optional[str] = ""
+    notes: Optional[str] = ""
