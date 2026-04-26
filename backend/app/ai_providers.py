@@ -19,7 +19,10 @@ AI_RESPONSE_SCHEMA = types.Schema(
     properties={
         "reply_to_user": types.Schema(type=types.Type.STRING),
         "request_type":  types.Schema(type=types.Type.STRING, nullable=True),
-        "extracted_fields": types.Schema(type=types.Type.OBJECT),
+        "extracted_fields": types.Schema(
+            type=types.Type.OBJECT,
+            additional_properties=types.Schema(type=types.Type.STRING),
+        ),
         "missing_fields": types.Schema(
             type=types.Type.ARRAY,
             items=types.Schema(type=types.Type.STRING),
@@ -104,7 +107,6 @@ class Document(BaseModel):
 class ChatRequest(BaseModel):
     messages: list[Message]
     document: Optional[Document] = None #for uploading documents later    
-    user_accounts: list[str] = []
     document_context: Optional[str] = None
   
 #### Message Builders
