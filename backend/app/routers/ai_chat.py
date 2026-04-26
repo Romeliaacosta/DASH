@@ -3,9 +3,12 @@ import json
 import logging
 import base64
 import asyncio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
+from typing import Optional
+from ..firebase import get_firestore_client
 from google.genai import types
 from ..config.form_configs import FORM_CONFIGS
+from ..routers.requests import get_current_user
 from ..ai_providers import (
     gemini_client,
     openrouter_client,
@@ -115,66 +118,82 @@ async def _extract_document_text(document: Document) -> str:
             )
             await asyncio.sleep(wait)
 
+async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[str]]:
+    """
+    Fetches uses accounts from Firestore and builds prompt with acccounts and document text.
+    Returns (system_prompt, document_text)
+    """
+    #fetch accounts
+    db = get_firestore_client()
+    accounts_snap = db.collection("accounts").where("ownerID", "==", uid).stream()
+    user_accounts = [
+        {
+            "name": doc.to_dict().get("accountName"),
+            "subAccounts": [sa.get("name") for sa in doc.to_dict().get("subAccounts", [])]
+        }
+        for doc in accounts_snap
+    ]
 
-
-#endpoint
-@router.post("/api/ai-chat")
-async def chat(body: ChatRequest):
-    #prepare the messages list for gemini API
-    try: 
-        #get most recent request type
-        current_type = next(
-            (m.request_type for m in reversed(body.messages) if m.request_type),
-            None
-        )
-        is_first_message = len(body.messages) == 1
-
-        if is_first_message or not current_type:
-            # full prompt (all form configs + complete instructions)
-            #add user accounts to system prompt
-            if body.user_accounts:
-                accounts_str = ', '.join(body.user_accounts)
-                accounts_note = f"\n    The user's available funding accounts are: {accounts_str}"
-            else:
-                accounts_note = "\n    The user has no funding accounts (list is empty). Set funding_source to 'N/A' and let them know."
+    #build accounts note
+    if user_accounts:
+        accounts_lines = [
+            f"- {a['name']}" + (f" (sub-accounts: {', '.join(a['subAccounts'])})" if a['subAccounts'] else "")
+            for a in user_accounts
+        ]
+        accounts_note = "\n    The user's available funding accounts are:\n    " + "\n    ".join(accounts_lines)
+        accounts_note += "\n    For funding_source use the exact account name. For funding_sub_account pick from that account's sub-accounts."
+    else:
+        accounts_note = "\n    The user has no funding accounts. Set funding_source to 'N/A' and inform the user."
     
-            system_prompt = BASE_PROMPT + accounts_note
-        else:
-            # slim prompt (only rquest type config)
-            relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
-            if body.user_accounts:
-                accounts_note = f"\n    Funding accounts: {', '.join(body.user_accounts)}"
-            else:
-                accounts_note = "\n    No funding accounts — use N/A."
-            system_prompt = (
-                BASE_PROMPT_SLIM
-                + f"\n    Current request type: {current_type}"
-                + f"\n    Fields for this type:\n{json.dumps(relevant_config, indent=2)}"
-                + accounts_note
-            )
+
+    #build prompt with most recent request type
+    current_type = next(
+        (m.request_type for m in reversed(body.messages) if m.request_type),
+        None
+    )
+    is_first_message = len(body.messages) == 1
+
+    if is_first_message or not current_type:
+        system_prompt = BASE_PROMPT + accounts_note
+    else:
+        relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
+        system_prompt = (
+            BASE_PROMPT_SLIM
+            + f"\n    Current request type: {current_type}"
+            + f"\n    Fields for this type:\n{json.dumps(relevant_config, indent=2)}"
+            + accounts_note
+        )
+    
+    #extract document text if present
+    document_text = None
+    if body.document:
+        try:
+            document_text = await _extract_document_text(body.document)
+        except Exception as e:
+            logger.warning("Document extraction failed: %s", e)
+    elif body.document_context:
+        document_text = body.document_context
+
+    return system_prompt, document_text
 
 
-        #extract document text if present
-        document_text = None
-        if body.document:
-            try:
-                document_text = await _extract_document_text(body.document)
-            except Exception as e:
-                logger.warning("Document extraction failed: %s", e)
-        elif body.document_context:
-            document_text = body.document_context #use the context from previous call
+#endpoit
+@router.post("/api/ai-chat")
+async def chat(body: ChatRequest, authorization: Optional[str] = Header(default=None)):
 
-        #build Gemini history
+    user = get_current_user(authorization)
+    uid = user["uid"]
+
+    try:
+        system_prompt, document_text = await _prep_chat_context(uid, body)
+
         history = _build_gemini_history(body.messages, document_text=document_text)
-
-        #all messages except the last go in history
-        # last message sent via send_message()
-        past    = history[:-1]
-        last    = history[-1].parts
+        past = history[:-1]
+        last = history[-1].parts
 
         chat_session = gemini_client.chats.create(
-                model="gemini-2.5-flash-lite",
-                config=types.GenerateContentConfig(
+            model="gemini-2.5-flash-lite",
+            config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
                 response_mime_type="application/json",
                 response_schema=AI_RESPONSE_SCHEMA,
