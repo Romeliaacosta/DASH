@@ -1,9 +1,7 @@
-import { useState, useRef, useEffect} from 'react';
+import { useState, useRef} from 'react';
 import { Bubble, Sender} from '@ant-design/x';
 import { Tag, Typography, Avatar, theme, message} from 'antd';
 import { FormOutlined, PaperClipOutlined} from '@ant-design/icons';
-import {db, auth} from '../config/firebaseConfig';
-import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ChatFormPreview from '../components/ChatFormPreview';
 import DotRobotIcon from '../components/DotRobotIcon.jsx';
@@ -31,29 +29,8 @@ const AIChat = () => {
     //storage ref for files uploaded
     const [uploadedRefs, setUploadedRefs] = useState([]);
 
-    //user accounts
-    const [userAccounts, setUserAccounts] = useState([]);
-
     //text extracted from document
     const [documentContext, setDocumentContext] = useState(null);
-
-    useEffect(() => {
-        const fetchAccounts = async () => {
-            try {
-                const uid = auth.currentUser?.uid;
-                if (!uid) return;
-                const q = query(
-                    collection(db, 'accounts'),
-                    where('ownerID', '==', uid)
-                );
-                const snapshot = await getDocs(q);
-                setUserAccounts(snapshot.docs.map(d => d.data().accountName));
-            } catch (err) {
-                console.error('Failed to fetch accounts for AI chat:', err);
-            }
-        };
-        fetchAccounts();
-    }, []);
 
     //get user initials for bubble avatar
     const firstName = userProfile?.firstName || user?.displayName?.split(' ')[0] || '';
@@ -120,9 +97,10 @@ const AIChat = () => {
         //clear the pending file before the async call
         const fileToSend = pendingFile;
         setPendingFile(null);
-
-
         try {
+
+            const token = await user.getIdToken();
+
             //track raw file object for display and future upload
             if (fileToSend) {
                 setUploadedRefs(prev => [...prev, fileToSend.file]);
@@ -134,7 +112,6 @@ const AIChat = () => {
                     role: m.role, 
                     content: m.content, 
                     request_type: m.request_type ?? null })),
-                user_accounts: userAccounts, //pass user accountd to Gemini
                 document_context: documentContext,
             };
 
@@ -149,7 +126,10 @@ const AIChat = () => {
 
             const res = await fetch('/api/ai-chat', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
                 body: JSON.stringify(body),
             });
 
@@ -161,6 +141,7 @@ const AIChat = () => {
             }
 
             if (data.request_type) {
+                console.log('extracted_fields from Gemini:', data.extracted_fields);
                 setFormData(prev => ({
                     request_type:     data.request_type,
                     //prevents overwriting existing info with empty values
