@@ -153,6 +153,10 @@ const AIChat = () => {
                             )
                         ),
                     },
+                    field_confidence: {
+                        ...(prev?.field_confidence ?? {}),
+                        ...(data.field_confidence ?? {}),
+                    },
                     missing_fields:   data.missing_fields   ?? [],
                 }));
             }

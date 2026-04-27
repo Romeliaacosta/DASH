@@ -26,6 +26,7 @@ AI_RESPONSE_SCHEMA = types.Schema(
                 properties={
                     "key":   types.Schema(type=types.Type.STRING),
                     "value": types.Schema(type=types.Type.STRING),
+                    "confidence": types.Schema(type=types.Type.STRING),  # "high", "medium", "low"
                 },
                 required=["key", "value"],
             ),
@@ -48,9 +49,18 @@ OR_RESPONSE_SCHEMA = {
             "properties": {
                 "reply_to_user":    {"type": "string"},
                 "request_type":     {"type": ["string", "null"]},
-                 "extracted_fields": {
-                    "type": "object",
-                    "additionalProperties": {"type": "string"},
+                "extracted_fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "key":        {"type": "string"},
+                            "value":      {"type": "string"},
+                            "confidence": {"type": "string"},
+                        },
+                        "required": ["key", "value", "confidence"],
+                        "additionalProperties": False,
+                    }
                 },
                 "missing_fields":   {"type": "array", "items": {"type": "string"}},
             },

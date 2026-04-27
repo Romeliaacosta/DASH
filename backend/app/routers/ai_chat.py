@@ -64,9 +64,14 @@ BASE_PROMPT = f"""
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key (e.g. snoa, travel_authorization) or null",
-        "extracted_fields": [{{"key": "field_name", "value": "value"}}],
+        "extracted_fields": [{{"key": "field_name", "value": "value", "confidence": "high|medium|low"}}],
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
+
+    For each extracted field, set confidence to:
+    - "high" if the value was explicitly stated in the document or message
+    - "medium" if inferred or partially stated  
+    - "low" if guessed or uncertain
 
     Do not include any other text or comments outside the JSON object.
     """
@@ -85,7 +90,7 @@ BASE_PROMPT_SLIM = """
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key or null",
-        "extracted_fields": [{{"key": "field_name", "value": "value"}}],
+        "extracted_fields": [{{"key": "field_name", "value": "value", "confidence": "high|medium|low"}}],
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
     Do not include any other text or comments outside the JSON object.
@@ -141,7 +146,7 @@ async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[
             for a in user_accounts
         ]
         accounts_note = "\n    The user's available funding accounts are:\n    " + "\n    ".join(accounts_lines)
-        accounts_note += "\n    CRITICAL: For funding_source you MUST use the exact account name as listed above, character for character. Do not abbreviate, shorten, or paraphrase the account name."
+        accounts_note += "\n    CRITICAL: For funding_source and sub_account you MUST use the exact account name as listed above, character for character. Do not abbreviate, shorten, or paraphrase the account name."
     else:
         accounts_note = "\n    The user has no funding accounts. Set funding_source to 'N/A' and inform the user."
     
@@ -214,10 +219,14 @@ async def chat(body: ChatRequest, authorization: Optional[str] = Header(default=
                 )
             data = json.loads(raw)
 
-            data["extracted_fields"] = {
-            item["key"]: item["value"]
-            for item in data.get("extracted_fields", [])
-            }
+            extracted_fields = {}
+            field_confidence = {}
+            for item in data.get("extracted_fields", []):
+                extracted_fields[item["key"]] = item["value"]
+                field_confidence[item["key"]] = item.get("confidence", "high")
+
+            data["extracted_fields"] = extracted_fields
+            data["field_confidence"] = field_confidence
 
         except GeminiUnavailableError:
             logger.warning("Gemini unavailable after all retries - using OpenRouter fallback") #maybe do a message for each?
@@ -233,6 +242,10 @@ async def chat(body: ChatRequest, authorization: Optional[str] = Header(default=
                 or_response = await _call_openrouter_api(or_messages)
                 raw = or_response.choices[0].message.content.strip()
                 data = json.loads(raw)
+                # same conversion as Gemini path to keep consistency in prompt
+                field_confidence = {item["key"]: item.get("confidence", "high") for item in data.get("extracted_fields", [])}
+                data["extracted_fields"] = {item["key"]: item["value"] for item in data.get("extracted_fields", [])}
+                data["field_confidence"] = field_confidence
             except Exception as e:
                 logger.error("OpenRouter fallback also failed: %s", e)
                 raise HTTPException(

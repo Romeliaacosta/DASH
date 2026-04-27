@@ -135,4 +135,11 @@ const ThemeProvider = ({ children }) => {
     );
 };
 
+//colors for AI confidence levels
+export const CONFIDENCE_COLORS = {
+    high:   { light: '#16a34a', dark: '#4ADE80' },
+    medium: { light: '#d97706', dark: '#FBBF24' },
+    low:    { light: '#dc2626', dark: '#F87171' },
+};
+
 export default ThemeProvider;
