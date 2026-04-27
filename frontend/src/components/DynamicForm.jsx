@@ -214,6 +214,25 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
 
     //get rules for fields 
     const getRules = (field) => {
+        // number fields
+        if (field.type === 'number') {
+            const rules = [{ required: field.required, message: `Please enter ${field.label}` }];
+            rules.push({
+                validator(_, value) {
+                    if (value === null || value === undefined || value === '') {
+                        return field.required
+                            ? Promise.reject(new Error(`Please enter ${field.label}`))
+                            : Promise.resolve();
+                    }
+                    if (value <= 0) {
+                        return Promise.reject(new Error(`${field.label} must be greater than $0`));
+                    }
+                    return Promise.resolve();
+                },
+            });
+            return rules;
+        }
+        
         if (field.type !== 'date') return [{ required: field.required, message: `Please enter ${field.label}` }];
 
         const rules = [{ required: field.required, message: `Please enter ${field.label}` }];
