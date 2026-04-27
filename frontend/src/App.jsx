@@ -33,14 +33,14 @@ const RoleRoute = ({ children, roles }) => {
 };
 
 const MainLayout = () => {
-  const { user } = useAuth();
-
-if (!user) {
-  return <Navigate to="/login" replace />;
-}
+    const { user } = useAuth();
     const [collapsed, setCollapsed] = useState(false);
     const { showWarning, secondsLeft, dismissWarning, handleLogout } = useSessionTimeout();
     const { isDark } = useThemeMode();
+
+    if (!user) {
+        return <Navigate to="/login" replace />;
+    }
 
     return (
         <Layout style={{ minHeight: '100vh' }}>

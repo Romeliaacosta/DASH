@@ -5,6 +5,7 @@ from app.main import app
 client = TestClient(app)
 
 
+@patch("app.routers.requests._debit_on_approval")
 @patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
 @patch("app.routers.requests.update_request_status")
@@ -14,6 +15,7 @@ def test_request_flow_submit_then_update_status(
     mock_update_request_status,
     mock_verify_token,
     mock_db,
+    mock_debit,
     valid_request_payload
 ):
     mock_verify_token.return_value = {"uid": "admin-123"}

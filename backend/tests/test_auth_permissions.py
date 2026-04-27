@@ -101,10 +101,11 @@ def test_non_admin_cannot_update_status(mock_verify_token, mock_db):
     assert response.status_code == 403
 
 
+@patch("app.routers.requests._debit_on_approval")
 @patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
 @patch("app.routers.requests.update_request_status")
-def test_admin_can_update_status(mock_update, mock_verify_token, mock_db):
+def test_admin_can_update_status(mock_update, mock_verify_token, mock_db, mock_debit):
     mock_verify_token.return_value = {"uid": "admin-123"}
 
     # mock Firestore document exists
