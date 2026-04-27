@@ -249,11 +249,47 @@ export default function Inventory() {
     return "Unknown";
   };
 
+  const getUserDisplayName = (u) => {
+    const fullName =
+      u?.firstName && u?.lastName ? `${u.firstName} ${u.lastName}` : "";
+
+    return (
+      u?.name ||
+      u?.displayName ||
+      u?.fullName ||
+      fullName ||
+      u?.email ||
+      "Unknown"
+    );
+  };
+
   const formatPersonName = (value) => {
     if (!value) return "Unknown";
-    const text = String(value);
-    if (!text.includes("@")) return text;
-    return text.split("@")[0];
+
+    const text = String(value).trim();
+    const normalizedText = text.toLowerCase();
+
+    const matchedUser = userOptions.find((u) => {
+      const possibleValues = [
+        u?.name,
+        u?.displayName,
+        u?.fullName,
+        u?.firstName && u?.lastName ? `${u.firstName} ${u.lastName}` : "",
+        u?.email,
+        u?.uid,
+        u?.id,
+      ]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toLowerCase());
+
+      return possibleValues.includes(normalizedText);
+    });
+
+    if (matchedUser) {
+      return getUserDisplayName(matchedUser);
+    }
+
+    return text;
   };
 
   const isOverdueDate = (value) => {
@@ -884,6 +920,7 @@ const duplicateItem = inventoryData.some(
     setSelectedAsset(record);
     assetCheckinForm.setFieldsValue({
       checkedInBy: getDisplayName(),
+      returnedBy: "",
       condition: "",
       notes: "",
     });
@@ -910,6 +947,7 @@ const duplicateItem = inventoryData.some(
         body: JSON.stringify({
           asset_tag: selectedAsset.asset_tag,
           checked_in_by: values.checkedInBy?.trim() || getDisplayName(),
+          returned_by: values.returnedBy?.trim() || "",
           condition: values.condition || "",
           notes: values.notes?.trim() || "",
         }),
@@ -1146,7 +1184,7 @@ const duplicateItem = inventoryData.some(
       title: "Checked Out To",
       dataIndex: "checkedOutTo",
       key: "checkedOutTo",
-      render: (value) => value || "—",
+      render: (value) => (value ? formatPersonName(value) : "—"),
       sorter: (a, b) => String(a.checkedOutTo || "").localeCompare(String(b.checkedOutTo || "")),
       ...getColumnSearchProps("checkedOutTo", "Checked Out To"),
     },
@@ -1282,7 +1320,7 @@ const duplicateItem = inventoryData.some(
       title: "Checked Out To",
       dataIndex: "checked_out_to",
       key: "checked_out_to",
-      render: (value) => value || "—",
+      render: (value) => (value ? formatPersonName(value) : "—"),
       sorter: (a, b) => String(a.checked_out_to || "").localeCompare(String(b.checked_out_to || "")),
       ...getColumnSearchProps("checked_out_to", "Checked Out To"),
     },
@@ -1538,9 +1576,9 @@ const duplicateItem = inventoryData.some(
     {userOptions.map((u) => (
       <Select.Option
         key={u.uid || u.id || u.email}
-        value={u.name || u.displayName || u.email}
+        value={getUserDisplayName(u)}
       >
-        {u.name || u.displayName || u.email}
+        {getUserDisplayName(u)}
       </Select.Option>
     ))}
   </Select>
@@ -1711,9 +1749,9 @@ const duplicateItem = inventoryData.some(
     {userOptions.map((u) => (
       <Select.Option
         key={u.uid || u.id || u.email}
-        value={u.name || u.displayName || u.email}
+        value={getUserDisplayName(u)}
       >
-        {u.name || u.displayName || u.email}
+        {getUserDisplayName(u)}
       </Select.Option>
     ))}
   </Select>
@@ -1776,6 +1814,17 @@ const duplicateItem = inventoryData.some(
                 ]}
               >
                 <Input />
+              </Form.Item>
+
+              <Form.Item
+                name="returnedBy"
+                label="Returned By"
+                rules={[
+                  { required: true, message: "Please enter who returned the asset" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input placeholder="Person returning the asset" />
               </Form.Item>
 
               <Form.Item
