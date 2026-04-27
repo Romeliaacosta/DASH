@@ -49,6 +49,22 @@ const CATEGORY_OPTIONS = [
   "Other",
 ];
 
+const ITEM_NAME_OPTIONS = [
+  "Pens",
+  "Post-it Notes",
+  "Staplers",
+  "Laptop",
+  "iPad",
+  "Markers",
+  "Folders",
+  "Paper",
+  "Notebooks",
+  "Monitor",
+  "Keyboard",
+  "Mouse",
+  "Charger",
+];
+
 const LOCATION_OPTIONS = [
   "Front Desk",
   "Storage Room",
@@ -94,6 +110,7 @@ export default function Inventory() {
 
   const [addCategory, setAddCategory] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [userOptions, setUserOptions] = useState([]);
 
   const [addForm] = Form.useForm();
   const [editForm] = Form.useForm();
@@ -106,12 +123,15 @@ export default function Inventory() {
   const buildUrl = (path) => `${API_BASE_URL}${path}`;
 
   const allCategoryOptions = useMemo(() => {
-    const existingCategories = inventoryData
-      .map((item) => item.category)
-      .filter(Boolean);
+  const normalizeCategory = (cat) =>
+    String(cat || "").trim();
 
-    return [...new Set([...CATEGORY_OPTIONS, ...existingCategories])];
-  }, [inventoryData]);
+  const existingCategories = inventoryData
+    .map((item) => normalizeCategory(item.category))
+    .filter((cat) => cat.length > 0);
+
+  return [...new Set([...CATEGORY_OPTIONS, ...existingCategories])];
+}, [inventoryData]);
 
   const isAssetTrackedCategory = (category) =>
     ASSET_TRACKED_CATEGORIES.includes(category);
@@ -308,6 +328,35 @@ export default function Inventory() {
       setHistoryLoading(false);
     }
   };
+  const fetchUserOptions = async () => {
+  try {
+    const headers = await getAuthHeaders();
+
+   const response = await fetch(buildUrl("/api/users"), {
+      method: "GET",
+      headers,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setUserOptions([]);
+      return;
+    }
+
+    const rows = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
+const staffFacultyUsers = rows.filter((u) =>
+  ["staff", "faculty", "front_desk", "front desk", "admin", "superuser"].includes(
+    String(u.role || "").toLowerCase()
+  )
+);
+
+setUserOptions(staffFacultyUsers.length ? staffFacultyUsers : rows);
+  } catch (error) {
+    console.error("Fetch users failed:", error);
+    setUserOptions([]);
+  }
+};
 
   const fetchDeviceAssets = async () => {
     try {
@@ -346,10 +395,12 @@ export default function Inventory() {
       setLoading(false);
       return;
     }
+    
 
     fetchInventory();
     fetchCheckoutHistory();
     fetchDeviceAssets();
+    fetchUserOptions();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch functions depend on user which is already in deps
   }, [authLoading, user]);
 
@@ -404,6 +455,27 @@ export default function Inventory() {
       setSubmitting(true);
 
       const payload = normalizeFormValues(values);
+    
+  const normalizeItemName = (name) => {
+  let n = String(name || "").trim().toLowerCase();
+
+  // handle common plural endings
+  if (n.endsWith("ies")) return n.slice(0, -3) + "y";   // batteries → battery
+  if (n.endsWith("es")) return n.slice(0, -2);          // boxes → box
+  if (n.endsWith("s")) return n.slice(0, -1);           // pens → pen
+
+  return n;
+};
+
+const duplicateItem = inventoryData.some(
+  (item) => normalizeItemName(item.itemName) === normalizeItemName(payload.itemName)
+);
+
+      if (duplicateItem) {
+        message.error("Item already exists. Please use the existing item or choose a different name.");
+        return;
+      }
+
       const headers = await getAuthHeaders(true);
 
       const response = await fetch(buildUrl("/api/inventory"), {
@@ -600,6 +672,7 @@ export default function Inventory() {
     checkinForm.setFieldsValue({
       quantity: 1,
       checkedInBy: getDisplayName(),
+      returnedBy: "",
       condition: "",
       notes: "",
     });
@@ -640,6 +713,7 @@ export default function Inventory() {
           body: JSON.stringify({
             quantity,
             checkedInBy: values.checkedInBy?.trim() || getDisplayName(),
+            returnedBy: values.returnedBy?.trim() || "",
             condition: values.condition || "",
             notes: values.notes?.trim() || "",
           }),
@@ -717,6 +791,35 @@ export default function Inventory() {
       message.error(error.message || "Failed to create asset");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAsset = async (assetId) => {
+    try {
+      setAssetActionLoading(true);
+
+      const headers = await getAuthHeaders();
+
+      const response = await fetch(buildUrl(`/api/inventory/assets/${assetId}`), {
+        method: "DELETE",
+        headers,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        message.error(data.detail || data.message || "Failed to delete asset");
+        return;
+      }
+
+      message.success("Asset deleted");
+      await fetchInventory();
+      await fetchDeviceAssets();
+    } catch (error) {
+      console.error("Delete asset failed:", error);
+      message.error(error.message || "Failed to delete asset");
+    } finally {
+      setAssetActionLoading(false);
     }
   };
 
@@ -881,6 +984,7 @@ export default function Inventory() {
       title: "Category",
       dataIndex: "category",
       key: "category",
+      ...getColumnSearchProps("category", "Category"),
       filters: allCategoryOptions.map((cat) => ({ text: cat, value: cat })),
       onFilter: (value, record) => record.category === value,
       sorter: (a, b) => String(a.category).localeCompare(String(b.category)),
@@ -943,6 +1047,7 @@ export default function Inventory() {
       title: "Location",
       dataIndex: "location",
       key: "location",
+      ...getColumnSearchProps("location", "Location"),
       filters: LOCATION_OPTIONS.map((loc) => ({ text: loc, value: loc })),
       onFilter: (value, record) => record.location === value,
       sorter: (a, b) => String(a.location).localeCompare(String(b.location)),
@@ -1034,12 +1139,24 @@ export default function Inventory() {
       dataIndex: "checkedOutBy",
       key: "checkedOutBy",
       render: (value) => formatPersonName(value),
+      sorter: (a, b) => String(a.checkedOutBy || "").localeCompare(String(b.checkedOutBy || "")),
+      ...getColumnSearchProps("checkedOutBy", "Checked Out By"),
     },
     {
       title: "Checked Out To",
       dataIndex: "checkedOutTo",
       key: "checkedOutTo",
       render: (value) => value || "—",
+      sorter: (a, b) => String(a.checkedOutTo || "").localeCompare(String(b.checkedOutTo || "")),
+      ...getColumnSearchProps("checkedOutTo", "Checked Out To"),
+    },
+    {
+      title: "Returned By",
+      dataIndex: "returnedBy",
+      key: "returnedBy",
+      render: (value) => value || "—",
+      sorter: (a, b) => String(a.returnedBy || "").localeCompare(String(b.returnedBy || "")),
+      ...getColumnSearchProps("returnedBy", "Returned By"),
     },
     {
       title: "Expected Return",
@@ -1075,10 +1192,20 @@ export default function Inventory() {
         ),
     },
     {
+      title: "Condition",
+      dataIndex: "condition",
+      key: "condition",
+      render: (value) => value || "—",
+      sorter: (a, b) => String(a.condition || "").localeCompare(String(b.condition || "")),
+      ...getColumnSearchProps("condition", "Condition"),
+    },
+    {
       title: "Notes",
       dataIndex: "notes",
       key: "notes",
       render: (value) => value || "—",
+      sorter: (a, b) => String(a.notes || "").localeCompare(String(b.notes || "")),
+      ...getColumnSearchProps("notes", "Notes"),
     },
     {
       title: "When",
@@ -1095,11 +1222,13 @@ export default function Inventory() {
       dataIndex: "item_name",
       key: "item_name",
       sorter: (a, b) => String(a.item_name).localeCompare(String(b.item_name)),
+      ...getColumnSearchProps("item_name", "Item"),
     },
     {
       title: "Category",
       dataIndex: "category",
       key: "category",
+      ...getColumnSearchProps("category", "Category"),
       filters: allCategoryOptions.map((cat) => ({ text: cat, value: cat })),
       onFilter: (value, record) => record.category === value,
     },
@@ -1108,18 +1237,23 @@ export default function Inventory() {
       dataIndex: "asset_tag",
       key: "asset_tag",
       sorter: (a, b) => String(a.asset_tag).localeCompare(String(b.asset_tag)),
+      ...getColumnSearchProps("asset_tag", "Asset Tag"),
     },
     {
       title: "Barcode",
       dataIndex: "barcode",
       key: "barcode",
       render: (value) => value || "—",
+      sorter: (a, b) => String(a.barcode || "").localeCompare(String(b.barcode || "")),
+      ...getColumnSearchProps("barcode", "Barcode"),
     },
     {
       title: "Serial Number",
       dataIndex: "serial_number",
       key: "serial_number",
       render: (value) => value || "—",
+      sorter: (a, b) => String(a.serial_number || "").localeCompare(String(b.serial_number || "")),
+      ...getColumnSearchProps("serial_number", "Serial Number"),
     },
     {
       title: "Status",
@@ -1141,12 +1275,16 @@ export default function Inventory() {
       dataIndex: "checked_out_by",
       key: "checked_out_by",
       render: (value) => formatPersonName(value),
+      sorter: (a, b) => String(a.checked_out_by || "").localeCompare(String(b.checked_out_by || "")),
+      ...getColumnSearchProps("checked_out_by", "Checked Out By"),
     },
     {
       title: "Checked Out To",
       dataIndex: "checked_out_to",
       key: "checked_out_to",
       render: (value) => value || "—",
+      sorter: (a, b) => String(a.checked_out_to || "").localeCompare(String(b.checked_out_to || "")),
+      ...getColumnSearchProps("checked_out_to", "Checked Out To"),
     },
     {
       title: "Expected Return",
@@ -1160,14 +1298,63 @@ export default function Inventory() {
         ) : "—",
     },
     {
+      title: "Condition",
+      dataIndex: "condition",
+      key: "condition",
+      render: (value) => value || "—",
+      sorter: (a, b) => String(a.condition || "").localeCompare(String(b.condition || "")),
+      ...getColumnSearchProps("condition", "Condition"),
+    },
+    {
+      title: "Checkout Notes",
+      dataIndex: "checkout_notes",
+      key: "checkout_notes",
+      render: (value) => value || "—",
+      sorter: (a, b) => String(a.checkout_notes || "").localeCompare(String(b.checkout_notes || "")),
+      ...getColumnSearchProps("checkout_notes", "Checkout Notes"),
+    },
+    {
+      title: "Check-In Notes",
+      dataIndex: "checkin_notes",
+      key: "checkin_notes",
+      render: (value) => value || "—",
+      sorter: (a, b) => String(a.checkin_notes || "").localeCompare(String(b.checkin_notes || "")),
+      ...getColumnSearchProps("checkin_notes", "Check-In Notes"),
+    },
+    {
       title: "Actions",
       key: "actions",
-      render: (_, record) =>
-        record.status === "checked_out" ? (
-          <Button onClick={() => openAssetCheckinModal(record)}>Check In</Button>
-        ) : (
-          <Button onClick={() => openAssetCheckoutModal(record)}>Checkout</Button>
-        ),
+      render: (_, record) => (
+        <Space wrap>
+          {record.status === "checked_out" ? (
+            <Button onClick={() => openAssetCheckinModal(record)}>Check In</Button>
+          ) : (
+            <Button onClick={() => openAssetCheckoutModal(record)}>Checkout</Button>
+          )}
+
+          {record.status === "checked_out" ? (
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              onClick={() => message.warning("This asset cannot be deleted while it is checked out. Check it in first, then delete it.")}
+            >
+              Delete
+            </Button>
+          ) : (
+            <Popconfirm
+              title="Delete asset?"
+              description={`Are you sure you want to delete ${record.asset_tag}?`}
+              onConfirm={() => handleDeleteAsset(record.id)}
+              okText="Yes"
+              cancelText="No"
+            >
+              <Button danger icon={<DeleteOutlined />} loading={assetActionLoading}>
+                Delete
+              </Button>
+            </Popconfirm>
+          )}
+        </Space>
+      ),
     },
   ];
 
@@ -1265,6 +1452,7 @@ export default function Inventory() {
           rowKey="id"
           loading={assetLoading}
           pagination={{ pageSize: 5 }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
 
@@ -1275,6 +1463,7 @@ export default function Inventory() {
           rowKey="id"
           loading={historyLoading}
           pagination={{ pageSize: 5 }}
+          scroll={{ x: "max-content" }}
         />
       </Card>
 
@@ -1336,23 +1525,33 @@ export default function Inventory() {
                 <Input />
               </Form.Item>
 
-              <Form.Item
-                name="checkedOutTo"
-                label="Checked Out To"
-                rules={[
-                  { required: true, message: "Please enter who received the item" },
-                  { whitespace: true, message: "This field cannot be empty" },
-                ]}
-              >
-                <Input placeholder="Example: Student name or staff member" />
-              </Form.Item>
+             <Form.Item
+  name="checkedOutTo"
+  label="Checked Out To"
+  rules={[{ required: true, message: "Please select who received the item" }]}
+>
+  <Select
+    showSearch
+    placeholder="Select staff/faculty"
+    optionFilterProp="children"
+  >
+    {userOptions.map((u) => (
+      <Select.Option
+        key={u.uid || u.id || u.email}
+        value={u.name || u.displayName || u.email}
+      >
+        {u.name || u.displayName || u.email}
+      </Select.Option>
+    ))}
+  </Select>
+</Form.Item>
 
               <Form.Item
                 name="expectedReturnDate"
                 label="Expected Return Date"
                 rules={[{ required: true, message: "Please select an expected return date" }]}
               >
-                <DatePicker style={{ width: "100%" }} />
+                <DatePicker style={{ width: "100%" }} disabledDate={(current) => current && current.valueOf() < new Date().setHours(0, 0, 0, 0)} />
               </Form.Item>
 
               <Form.Item name="notes" label="Notes">
@@ -1410,6 +1609,7 @@ export default function Inventory() {
               initialValues={{
                 quantity: 1,
                 checkedInBy: getDisplayName(),
+                returnedBy: "",
                 condition: "",
                 notes: "",
               }}
@@ -1427,6 +1627,17 @@ export default function Inventory() {
                 ]}
               >
                 <Input />
+              </Form.Item>
+
+              <Form.Item
+                name="returnedBy"
+                label="Returned By"
+                rules={[
+                  { required: true, message: "Please enter who returned the item" },
+                  { whitespace: true, message: "This field cannot be empty" },
+                ]}
+              >
+                <Input placeholder="Person returning the item" />
               </Form.Item>
 
               <Form.Item name="condition" label="Returned Condition">
@@ -1487,23 +1698,33 @@ export default function Inventory() {
                 <Input />
               </Form.Item>
 
-              <Form.Item
-                name="checkedOutTo"
-                label="Checked Out To"
-                rules={[
-                  { required: true, message: "Please enter who received the asset" },
-                  { whitespace: true, message: "This field cannot be empty" },
-                ]}
-              >
-                <Input placeholder="Example: Student name or staff member" />
-              </Form.Item>
+             <Form.Item
+  name="checkedOutTo"
+  label="Checked Out To"
+  rules={[{ required: true, message: "Please select who received the asset" }]}
+>
+  <Select
+    showSearch
+    placeholder="Select staff/faculty"
+    optionFilterProp="children"
+  >
+    {userOptions.map((u) => (
+      <Select.Option
+        key={u.uid || u.id || u.email}
+        value={u.name || u.displayName || u.email}
+      >
+        {u.name || u.displayName || u.email}
+      </Select.Option>
+    ))}
+  </Select>
+</Form.Item>
 
               <Form.Item
                 name="expectedReturnDate"
                 label="Expected Return Date"
                 rules={[{ required: true, message: "Please select an expected return date" }]}
               >
-                <DatePicker style={{ width: "100%" }} />
+                <DatePicker style={{ width: "100%" }} disabledDate={(current) => current && current.valueOf() < new Date().setHours(0, 0, 0, 0)} />
               </Form.Item>
 
               <Form.Item name="notes" label="Comments">
@@ -1631,16 +1852,29 @@ export default function Inventory() {
         destroyOnClose
       >
         <Form form={addForm} layout="vertical" onFinish={handleAddItem}>
-          <Form.Item
-            name="itemName"
-            label="Name"
-            rules={[
-              { required: true, message: "Please enter the item name" },
-              { whitespace: true, message: "Item name cannot be empty" },
-            ]}
-          >
-            <Input />
-          </Form.Item>
+         <Form.Item
+  name="itemName"
+  label="Name"
+  rules={[{ required: true, message: "Please select or enter the item name" }]}
+>
+  <Select
+    showSearch
+    allowClear
+    placeholder="Select existing item name"
+    optionFilterProp="children"
+  >
+    {[
+  ...new Set([
+    ...ITEM_NAME_OPTIONS,
+    ...inventoryData.map((item) => item.itemName).filter(Boolean),
+  ]),
+].map((name) => (
+      <Select.Option key={name} value={name}>
+        {name}
+      </Select.Option>
+    ))}
+  </Select>
+</Form.Item>
 
           <Form.Item name="category" label="Category" rules={[{ required: true, message: "Please select a category" }]}>
             <Select placeholder="Select category" onChange={(value) => setAddCategory(value)}>
@@ -1653,10 +1887,10 @@ export default function Inventory() {
           {addCategory === "Other" && (
             <Form.Item
               name="customCategory"
-              label="New Item Type"
+              label="New Category"
               rules={[
-                { required: true, message: "Please enter the new item type" },
-                { whitespace: true, message: "Item type cannot be empty" },
+                { required: true, message: "Please enter the new category" },
+                { whitespace: true, message: "Category cannot be empty" },
               ]}
             >
               <Input placeholder="Example: Pens, Notebooks, Chargers" />
@@ -1664,7 +1898,7 @@ export default function Inventory() {
           )}
 
           <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter the quantity" }]}>
-            <InputNumber min={0} style={{ width: "100%" }} />
+            <InputNumber min={1} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="location" label="Location" rules={[{ required: true, message: "Please select a location" }]}>
@@ -1695,15 +1929,28 @@ export default function Inventory() {
       >
         <Form form={editForm} layout="vertical" onFinish={handleEditItem}>
           <Form.Item
-            name="itemName"
-            label="Name"
-            rules={[
-              { required: true, message: "Please enter the item name" },
-              { whitespace: true, message: "Item name cannot be empty" },
-            ]}
-          >
-            <Input />
-          </Form.Item>
+  name="itemName"
+  label="Name"
+  rules={[{ required: true, message: "Please select or enter the item name" }]}
+>
+  <Select
+    showSearch
+    allowClear
+    placeholder="Select or type item name"
+    optionFilterProp="children"
+  >
+    {[
+      ...new Set([
+        ...ITEM_NAME_OPTIONS,
+        ...inventoryData.map((item) => item.itemName).filter(Boolean),
+      ]),
+    ].map((name) => (
+      <Select.Option key={name} value={name}>
+        {name}
+      </Select.Option>
+    ))}
+  </Select>
+</Form.Item>
 
           <Form.Item name="category" label="Category" rules={[{ required: true, message: "Please select a category" }]}>
             <Select placeholder="Select category" onChange={(value) => setEditCategory(value)}>
@@ -1716,10 +1963,10 @@ export default function Inventory() {
           {editCategory === "Other" && (
             <Form.Item
               name="customCategory"
-              label="New Item Type"
+              label="New Category"
               rules={[
-                { required: true, message: "Please enter the new item type" },
-                { whitespace: true, message: "Item type cannot be empty" },
+                { required: true, message: "Please enter the new category" },
+                { whitespace: true, message: "Category cannot be empty" },
               ]}
             >
               <Input placeholder="Example: Pens, Notebooks, Chargers" />
@@ -1727,7 +1974,7 @@ export default function Inventory() {
           )}
 
           <Form.Item name="quantity" label="Quantity" rules={[{ required: true, message: "Please enter the quantity" }]}>
-            <InputNumber min={0} style={{ width: "100%" }} />
+            <InputNumber min={1} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="location" label="Location" rules={[{ required: true, message: "Please select a location" }]}>

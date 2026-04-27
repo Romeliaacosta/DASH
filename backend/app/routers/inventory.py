@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header, Request
 from firebase_admin import auth as firebase_auth
 from app.activity import log_activity
 from app.firebase import get_firestore_client
@@ -273,6 +273,7 @@ async def create_device_asset(
 @router.patch("/assets/checkout")
 async def checkout_asset(
     payload: AssetCheckoutRequest,
+    request: Request,
     authorization: Optional[str] = Header(default=None),
 ):
     user, _ = require_inventory_access(authorization)
@@ -308,11 +309,12 @@ async def checkout_asset(
         if available <= 0:
             raise HTTPException(status_code=400, detail="No available stock left")
 
+        request_body = await request.json()
         checkout_time = utc_now_iso()
         checked_out_by = normalize_text(payload.checked_out_by, "Unknown")
         checked_out_to = normalize_text(payload.checked_out_to, "Unknown")
         expected_return_date = normalize_text(payload.expected_return_date)
-        checkout_notes = normalize_text(optional_payload_value(payload, "notes", "comments"))
+        checkout_notes = normalize_text(request_body.get("notes") or request_body.get("comments") or optional_payload_value(payload, "notes", "comments"))
 
         asset_doc.reference.update({
             "status": "checked_out",
@@ -321,6 +323,7 @@ async def checkout_asset(
             "expected_return_date": expected_return_date,
             "checkout_notes": checkout_notes,
             "checked_out_at": checkout_time,
+            "notes": payload.notes or "",
             "checked_in_by": None,
             "checked_in_at": None,
             "condition": None,
@@ -431,6 +434,7 @@ async def checkin_asset(
             "last_checked_in_at": checkin_time,
             "last_return_condition": return_condition,
             "last_checkin_notes": checkin_notes,
+            "last_returned_by": returned_by,
         })
 
         checkout_history_docs = list(
@@ -494,6 +498,39 @@ async def get_checkout_history(authorization: Optional[str] = Header(default=Non
 
         history.sort(key=lambda x: str(x.get("timestamp", "")), reverse=True)
         return {"data": history}
+
+
+@router.delete("/assets/{asset_id}")
+async def delete_device_asset(asset_id: str, authorization: Optional[str] = Header(default=None)):
+    user, _ = require_inventory_access(authorization)
+
+    try:
+        asset_ref = db.collection("device_assets").document(asset_id)
+        asset_doc = asset_ref.get()
+
+        if not asset_doc.exists:
+            raise HTTPException(status_code=404, detail="Asset not found")
+
+        asset = asset_doc.to_dict() or {}
+
+        if asset.get("status") == "checked_out":
+            raise HTTPException(status_code=400, detail="Cannot delete asset while it is checked out")
+
+        asset_ref.delete()
+
+        log_activity(
+            "inventory_asset_deleted",
+            target_uid=asset_id,
+            target_name=asset.get("asset_tag", asset_id),
+            details=f'item: {asset.get("item_name", "Unknown Item")}',
+            actor_uid=user["uid"],
+        )
+
+        return {"message": "Asset deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete asset: {str(e)}")
 
 
 @router.patch("/{item_id}")
@@ -721,6 +758,7 @@ async def checkout_inventory_item(
 async def checkin_inventory_item(
     item_id: str,
     payload: CheckinRequest,
+    request: Request,
     authorization: Optional[str] = Header(default=None),
 ):
     user, _ = require_inventory_access(authorization)
@@ -743,6 +781,9 @@ async def checkin_inventory_item(
         if payload.quantity > checked_out:
             raise HTTPException(status_code=400, detail="Cannot check in more than checked out")
 
+        request_body = await request.json()
+        returned_by = normalize_text(request_body.get("returnedBy") or optional_payload_value(payload, "returnedBy"))
+
         new_available = available + payload.quantity
         new_checked_out = checked_out - payload.quantity
 
@@ -758,6 +799,7 @@ async def checkin_inventory_item(
             "last_checked_in_at": checkin_time,
             "last_return_condition": return_condition,
             "last_checkin_notes": checkin_notes,
+            "last_returned_by": returned_by,
         })
 
         checkout_history_docs = list(
@@ -772,6 +814,7 @@ async def checkin_inventory_item(
             history_doc.reference.update({
                 "checkedIn": True,
                 "checkedInBy": checked_in_by,
+                "returnedBy": returned_by,
                 "checkedInAt": checkin_time,
                 "condition": return_condition,
                 "checkinNotes": checkin_notes,
