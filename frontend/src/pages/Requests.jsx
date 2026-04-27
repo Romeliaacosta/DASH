@@ -292,12 +292,20 @@ const Requests = () => {
       render: (status) => {
         const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
         const color = palette[status] || palette._default;
-
+        const tooltipMap = {
+          submitted: "Request has been submitted and is awaiting review",
+          under_review: "Request is currently being reviewed by an administrator",
+          pending_info: "Additional information requested from submitter",
+          approved: "Request has been approved",
+          rejected: "Request has been denied",
+          submitted_for_processing: "Request is being processed",
+          completed: "Request has been fully processed and closed",
+          updated_by_requester: "Request has been updated by the requester",
+        };
+        const tip = tooltipMap[status] ?? status;
         return isDark && color
-          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
-            {formatStatus(status)}
-          </Tag>
-        : <Tag color={color}>{formatStatus(status)}</Tag>;
+          ? <Tooltip title={tip}><Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(status)}</Tag></Tooltip>
+          : <Tooltip title={tip}><Tag color={color}>{formatStatus(status)}</Tag></Tooltip>;
       },
     },
     {
