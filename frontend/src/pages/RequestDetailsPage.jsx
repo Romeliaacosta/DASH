@@ -375,7 +375,7 @@ const RequestDetailsPage = () => {
             <Card
                 bordered={false}
                 title={
-                    <Space>
+                    <Space wrap align="center">
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
@@ -386,21 +386,14 @@ const RequestDetailsPage = () => {
                                 ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
                                 : <Tag color={color}>{formatStatus(request.status)}</Tag>;
                         })()}
-                        {request.ai_assisted && (
-                            <Tag
-                                icon={<DotRobotIcon isDark={isDark} />}
-                                style={{
-                                    color: isDark ? AI_ASSISTED_COLORS.dark : undefined,
-                                    borderColor: isDark ? AI_ASSISTED_COLORS.dark : undefined,
-                                    background: 'transparent',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 4,
-                                }}
-                                color={isDark ? undefined : AI_ASSISTED_COLORS.light}
-                            >
-                                AI Assisted
-                            </Tag>
+                       {request.ai_assisted && (
+                            isDark
+                                ? <Tag style={{ color: AI_ASSISTED_COLORS.dark, borderColor: AI_ASSISTED_COLORS.dark, background: 'transparent' }}>
+                                    AI-ASSISTED
+                                </Tag>
+                                : <Tag color={AI_ASSISTED_COLORS.light}>
+                                    AI-ASSISTED
+                                </Tag>
                         )}
                     </Space>
                 }
