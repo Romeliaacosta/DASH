@@ -20,8 +20,15 @@ AI_RESPONSE_SCHEMA = types.Schema(
         "reply_to_user": types.Schema(type=types.Type.STRING),
         "request_type":  types.Schema(type=types.Type.STRING, nullable=True),
         "extracted_fields": types.Schema(
-            type=types.Type.OBJECT,
-            additional_properties=types.Schema(type=types.Type.STRING),
+            type=types.Type.ARRAY,
+            items=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "key":   types.Schema(type=types.Type.STRING),
+                    "value": types.Schema(type=types.Type.STRING),
+                },
+                required=["key", "value"],
+            ),
         ),
         "missing_fields": types.Schema(
             type=types.Type.ARRAY,
