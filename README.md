@@ -90,6 +90,7 @@ project-root/
 │   │   └── main.jsx              # Entry point + ConfigProvider theme
 │   ├── package.json
 │   └── vite.config.js
+├── DEPLOYMENT.md                 # Local setup, production deployment, and troubleshooting
 ├── ROLES.md                      # Role hierarchy and permissions
 ├── SCALING.md                    # How to expand DASH to other departments
 ├── .gitignore
@@ -218,6 +219,7 @@ The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying
 
 | Document | Description |
 |----------|-------------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Full local setup, production deployment, env vars, and troubleshooting |
 | [ROLES.md](ROLES.md) | Role hierarchy and what each role can access |
 | [SCALING.md](SCALING.md) | How to add request types, roles, and departments |
 | [API Docs](http://localhost:8000/docs) | Auto-generated Swagger docs (run backend first) |
