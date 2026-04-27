@@ -49,6 +49,13 @@ const RequestDetailsPage = () => {
     const [requestTransactions, setRequestTransactions] = useState([]);
     const [newDocs, setNewDocs] = useState([]);
 
+    //checks if any edits or new documents exist
+    const hasUnsavedChanges = () => {
+        const hasFieldEdits = JSON.stringify(request) !== JSON.stringify(editedRequest);
+        const hasNewDocuments = newDocs.length > 0;
+        return hasFieldEdits || hasNewDocuments;
+    };
+
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -426,7 +433,26 @@ const RequestDetailsPage = () => {
                         {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
-                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); setNewDocs([]); }}>
+                                    <Button onClick={() => {
+                                        if (hasUnsavedChanges()) {
+                                            Modal.confirm({
+                                                title: 'Are you sure you want to cancel?',
+                                                content: 'You have unsaved edits or uploaded documents that will be lost.',
+                                                okText: 'Yes, Cancel',
+                                                okType: 'danger',
+                                                cancelText: 'No, Keep Editing',
+                                                onOk() {
+                                                    setIsEditing(false);
+                                                    setEditedRequest(request);
+                                                    setNewDocs([]); //clear any Stage/Unsaved docs
+                                                },
+                                            });
+                                        } else {
+                                            setIsEditing(false);
+                                            setEditedRequest(request);
+                                            setNewDocs([]);
+                                        }
+                                    }}>
                                         Cancel
                                     </Button>
                                     {/* save button */}
