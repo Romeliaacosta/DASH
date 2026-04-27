@@ -231,9 +231,15 @@ const Requests = () => {
       title: "Type",
       dataIndex: "request_type",
       key: "request_type",
-      render: (request_type, record) => (
+      filters: Object.keys(FORM_CONFIGS).map(key => ({
+        text: FORM_CONFIGS[key]?.label || key,
+        value: key
+      })),
+      onFilter: (value, record) => (record.request_type || "") === value,
+       render: (request_type, record) => (
         <div>
           <div>{FORM_CONFIGS[request_type]?.label || "Request"}</div>
+        {/* the AI summary with Tooltip */}
           {record.summary && (
             <Tooltip title={record.summary} placement="bottomLeft">
               <div style={{
@@ -253,7 +259,6 @@ const Requests = () => {
           )}
         </div>
       ),
-      ...makeSearchFilter("request_type", null, true),
     },
     {
       title: "Requester",
@@ -307,6 +312,11 @@ const Requests = () => {
       title: "Due By",
       dataIndex: "dueDate",
       key: "dueDate",
+      sorter: (a, b) => {
+        const dateA = a.dueDate?.toDate ? a.dueDate.toDate() : new Date(a.dueDate || 0);
+        const dateB = b.dueDate?.toDate ? b.dueDate.toDate() : new Date(b.dueDate || 0);
+        return dateA - dateB;
+      },
       render: (dueDate, record) => {
           if (!dueDate) return "No Date";
           const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);

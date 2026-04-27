@@ -53,7 +53,7 @@ async def update_user(uid: str, update_data: UserUpdate, authorization: Optional
         else:
             return {"message": "No changes were provided"}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Updat failed: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Update failed: {str(e)}")
     
 # --- GET Endpoint (Fetch all users from table) ---
 
