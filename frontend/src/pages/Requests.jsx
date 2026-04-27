@@ -231,16 +231,10 @@ const Requests = () => {
       title: "Type",
       dataIndex: "request_type",
       key: "request_type",
-      filters: [
-        { text: "Appointment", value: "appointment" },
-        { text: "Purchase Order", value: "purchase_order" },
-        { text: "Reimbursement", value: "reimbursement" },
-        { text: "SNOA", value: "snoa" },
-        { text: "Stipend", value: "stipend" },
-        { text: "Transfer", value: "transfer" },
-        { text: "Travel Authorization", value: "travel_authorization" },
-        { text: "Voucher", value: "voucher" },
-      ],
+      filters: Object.keys(FORM_CONFIGS).map(key => ({
+        text: FORM_CONFIGS[key]?.label || key,
+        value: key
+      })),
       onFilter: (value, record) => (record.request_type || "") === value,
        render: (request_type, record) => (
         <div>

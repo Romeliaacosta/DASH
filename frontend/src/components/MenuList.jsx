@@ -35,25 +35,37 @@ const MenuList = () => {
     }
 
     //only show Financial submenu if this role has access to /financial
+    const financialChildren = [
+        { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
+        { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
+        { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
+        { key: '/requests/stipend', label: <Link to="/requests/stipend">Stipends</Link> },
+        { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
+        { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
+    ];
+    //add Accounts only if allowed
+    if (allowedRoutes.includes('/accounts')) {
+        financialChildren.unshift({ key: '/accounts', label: <Link to="/accounts">Accounts</Link> });
+    }
+    //add Reconciliation only if allowed
+    if (allowedRoutes.includes('/reconciliation')) {
+        financialChildren.push({ key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> });
+    }
+    //sort alphabetically
+    financialChildren.sort((a, b) => {
+        const labelA = a.label.props.children.toLowerCase();
+        const labelB = b.label.props.children.toLowerCase();
+        
+        return labelA.localeCompare(labelB);
+    });
     if (allowedRoutes.includes('/financial')) {
         items.push({
             key: 'financial',
             icon: <DollarOutlined />,
             label: 'Financial',
-            children: [
-                { key: '/accounts', label: <Link to="/accounts">Accounts</Link> },
-                { key: '/requests/purchase_order', label: <Link to="/requests/purchase_order">Purchase Orders</Link> },
-                { key: '/reconciliation', label: <Link to="/reconciliation">Reconciliation</Link> },
-                { key: '/requests/reimbursement', label: <Link to="/requests/reimbursement">Reimbursements</Link> },
-                { key: '/requests/snoa', label: <Link to="/requests/snoa">SNOAs</Link> },
-                { key: '/requests/stipend', label: <Link to="/requests/stipend">Stipends</Link> },
-                { key: '/requests/transfer', label: <Link to="/requests/transfer">Transfers</Link> },
-                { key: '/requests/voucher', label: <Link to="/requests/voucher">Vouchers</Link> },
-            ],
+            children: financialChildren,
         });
     }
-
-    //administrative submenu is visible to everyone who can access requests
     if (allowedRoutes.includes('/requests')) {
         items.push({
             key: 'administrative',
@@ -69,8 +81,8 @@ const MenuList = () => {
     //management submenu only for admin
     if (managementItems.length > 0) {
         const mgtChildren = [];
-        if (managementItems.includes('users')) {
-            mgtChildren.push({ key: '/users', label: <Link to="/users">Users</Link> });
+        if (managementItems.includes('audit log')) {
+            mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
         }
         if (managementItems.includes('inventory')) {
             mgtChildren.push({ key: '/inventory', label: <Link to="/inventory">Inventory</Link> });
@@ -78,8 +90,8 @@ const MenuList = () => {
         if (managementItems.includes('new hire progress')) {
             mgtChildren.push({ key: '/newhireprogress', label: <Link to="/newhireprogress">New Hire Progress</Link> });
         }
-        if (managementItems.includes('audit log')) {
-            mgtChildren.push({ key: '/audit-log', label: <Link to="/audit-log">Audit Log</Link> });
+        if (managementItems.includes('users')) {
+            mgtChildren.push({ key: '/users', label: <Link to="/users">Users</Link> });
         }
 
         if (mgtChildren.length > 0) {
