@@ -2,12 +2,40 @@ import React, { useState, useEffect } from 'react';
 import { Table, Tag, Typography, Spin, Empty } from 'antd';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
+import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 
-const { Text } = Typography;
+const AUDIT_ACTION_MAP = {
+    request_created:        { label: 'Request Created', colorKey: 'submitted' },
+    request_updated:        { label: 'Request Updated', colorKey: 'updated_by_requester' },
+    request_approved:       { label: 'Request Approved', colorKey: 'approved' },
+    request_rejected:       { label: 'Request Rejected', colorKey: 'rejected' },
+    request_status_changed: { label: 'Status Changed',  colorKey: 'under_review' },
+    request_comment_added:  { label: 'Comment Added',   colorKey: 'pending_info' },
+};
 
 const RequestAuditLog = ({ requestId, userMap }) => {
+    const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
+
+    //styling
+    const getActionStyle = (action) => {
+        const themeKey = isDark ? 'dark' : 'light';
+        const palette = STATUS_COLORS[themeKey];
+        const config = AUDIT_ACTION_MAP[action];
+
+        if (!config) {
+            return { 
+                label: action?.replace(/_/g, ' ').toUpperCase() || 'UNKNOWN', 
+                color: palette._default 
+            };
+        }
+
+        return { 
+            label: config.label.toUpperCase(), 
+            color: palette[config.colorKey] 
+        };
+    };
 
     useEffect(() => {
         const fetchHistory = async () => {
@@ -37,20 +65,31 @@ const RequestAuditLog = ({ requestId, userMap }) => {
         fetchHistory();
     }, [requestId]);
 
+    //filters
+    const uniqueActors = [...new Set(logs.map(log => log.actorUid))];
+    const actorFilters = uniqueActors.map(uid => ({ 
+        text: userMap[uid] || "System", 
+        value: uid 
+    }));
+    const actionFilters = Object.entries(AUDIT_ACTION_MAP).map(([key, val]) => ({
+        text: val.label,
+        value: key
+    }));
+
     const columns = [
         {
             title: 'Action',
             dataIndex: 'action',
             key: 'action',
+            filters: actionFilters,
+            filterSearch: true,
+            onFilter: (value, record) => record.action === value,
             render: (action) => {
-                //replace all underscores with spaces
-                const displayAction = action.replace(/_/g, ' ').toUpperCase();
+                const { label, color } = getActionStyle(action);
 
-                return (
-                    <Tag color={action.includes('created') ? 'green' : action.includes('comment') ? 'orange' : 'blue'}>
-                        {displayAction}
-                    </Tag>
-                );
+                return isDark && color
+                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{config.label}</Tag>
+                    : <Tag color={color}>{config.label}</Tag>;
             },
         },
         {
@@ -71,12 +110,18 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             title: 'Performed By',
             dataIndex: 'actorUid',
             key: 'actorUid',
+            filters: actorFilters,
+            filterSearch: true,
+            onFilter: (value, record) => record.actorUid === value,
             render: (uid) => userMap[uid] || "System",
         },
         {
             title: 'Timestamp',
             dataIndex: 'timestamp',
             key: 'timestamp',
+            width: 200,
+            sorter: (a,b) => (a.timestamp?.toMillis() || 0) - b.timestamp?.toMillis(),
+            defaultSortOrder: 'descend',
             render: (ts) => ts?.toDate().toLocaleString('en-US', {
                 month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }) || '—',
