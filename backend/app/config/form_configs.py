@@ -91,9 +91,8 @@ FORM_CONFIGS = {
             {
                 "name": "travel_authorization_reference",
                 "label": "Travel Authorization Reference",
-                "type": "text",
+                "type": "ta-select",
                 "required": True,
-                "placeholder": "e.g. TA-123456",
             },
             {
                 "name": "expense_description",
