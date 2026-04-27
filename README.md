@@ -1,10 +1,10 @@
 # DASH - Departmental Admin System Hub
 
-## Project overview
+## Project Overview
 
 DASH is a web application for managing departmental administrative requests at the UTEP CS Department. It handles financial operations (reconciliation, purchase orders, reimbursements, vouchers, stipends, transfers, SNOAs) and administrative tasks (appointments, travel authorizations, new hire onboarding, inventory management).
 
-## Tech stack
+## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
@@ -17,7 +17,7 @@ DASH is a web application for managing departmental administrative requests at t
 | **Hosting** | Firebase Hosting (frontend), Google Cloud Run (backend) |
 | **Document Generation** | python-docx, ReportLab |
 
-## Project structure
+## Project Structure
 ```
 project-root/
 ├── backend/
@@ -97,7 +97,7 @@ project-root/
 └── README.md
 ```
 
-## Getting started
+## Getting Started
 
 **Testing credentials**
 
@@ -165,12 +165,12 @@ npm run dev
 
 ## Deployment
 
-### Architecture overview
+### Architecture Overview
 - **Frontend**: Firebase Hosting (serves the Vite/React SPA)
 - **Backend**: Google Cloud Run (FastAPI container)
 - **Routing**: Firebase Hosting rewrites `/api/**` requests to Cloud Run
 
-### Required environment variables (Cloud Run)
+### Required Environment Variables (Cloud Run)
 | Variable | Description |
 |----------|-------------|
 | `GEMINI_API_KEY` | Google Gemini API key for AI chat and document extraction |
@@ -179,7 +179,7 @@ npm run dev
 | `OPEN_SUMMARY_API_KEY` | OpenRouter API key for request summary generation (Gemini 2.0 Flash) |
 | `CORS_ORIGINS` | Comma-separated allowed origins, e.g. `https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com` |
 
-### Build the Frontend
+### Build The Frontend
 ```bash
 cd frontend
 npm install
