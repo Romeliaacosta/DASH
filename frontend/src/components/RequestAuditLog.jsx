@@ -85,11 +85,10 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             filterSearch: true,
             onFilter: (value, record) => record.action === value,
             render: (action) => {
-                const { label, color } = getActionStyle(action);
-
+                const { label, color } = getActionStyle(action); 
                 return isDark && color
-                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{config.label}</Tag>
-                    : <Tag color={color}>{config.label}</Tag>;
+                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{label}</Tag>
+                    : <Tag color={color}>{label}</Tag>;
             },
         },
         {
@@ -120,10 +119,10 @@ const RequestAuditLog = ({ requestId, userMap }) => {
             dataIndex: 'timestamp',
             key: 'timestamp',
             width: 200,
-            sorter: (a,b) => (a.timestamp?.toMillis() || 0) - b.timestamp?.toMillis(),
+            sorter: (a,b) => (a.timestamp?.toMillis() || 0) - (b.timestamp?.toMillis() || 0),
             defaultSortOrder: 'descend',
             render: (ts) => ts?.toDate().toLocaleString('en-US', {
-                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
             }) || '—',
         },
     ];

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { db } from "../config/firebaseConfig.js";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Table, Tag, Input, Button, Typography, Alert, Card } from "antd";
+import { Table, Tag, Input, Button, Typography, Alert, Card, Tooltip, theme } from "antd";
 import { SearchOutlined, PlusOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from "../contexts/AuthContext";
@@ -50,7 +50,7 @@ const Requests = () => {
   const navigate = useNavigate();
   const { role, user } = useAuth();
   const { isDark } = useThemeMode();
-
+  const { token } = theme.useToken();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tableParams, setTableParams] = useState({
@@ -231,7 +231,28 @@ const Requests = () => {
       title: "Type",
       dataIndex: "request_type",
       key: "request_type",
-      render: (request_type) => FORM_CONFIGS[request_type]?.label || "Request",
+      render: (request_type, record) => (
+        <div>
+          <div>{FORM_CONFIGS[request_type]?.label || "Request"}</div>
+          {record.summary && (
+            <Tooltip title={record.summary} placement="bottomLeft">
+              <div style={{
+                fontSize: "0.75rem",
+                color: token.colorTextTertiary,
+                marginTop: 2,
+                fontStyle: "italic",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                maxWidth: 320,
+                cursor: "default",
+              }}>
+                {record.summary}
+              </div>
+            </Tooltip>
+          )}
+        </div>
+      ),
       ...makeSearchFilter("request_type", null, true),
     },
     {
@@ -266,12 +287,20 @@ const Requests = () => {
       render: (status) => {
         const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
         const color = palette[status] || palette._default;
-
+        const tooltipMap = {
+          submitted: "Request has been submitted and is awaiting review",
+          under_review: "Request is currently being reviewed by an administrator",
+          pending_info: "Additional information requested from submitter",
+          approved: "Request has been approved",
+          rejected: "Request has been denied",
+          submitted_for_processing: "Request is being processed",
+          completed: "Request has been fully processed and closed",
+          updated_by_requester: "Request has been updated by the requester",
+        };
+        const tip = tooltipMap[status] ?? status;
         return isDark && color
-          ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
-            {formatStatus(status)}
-          </Tag>
-        : <Tag color={color}>{formatStatus(status)}</Tag>;
+          ? <Tooltip title={tip}><Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(status)}</Tag></Tooltip>
+          : <Tooltip title={tip}><Tag color={color}>{formatStatus(status)}</Tag></Tooltip>;
       },
     },
     {

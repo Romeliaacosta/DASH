@@ -17,6 +17,38 @@ STATUS_PENDING_REVIEW = 'pending_review'
 STATUS_APPROVED       = 'approved'
 STATUS_REJECTED       = 'rejected'
 
+# Valid status transitions for travel authorization requests
+TA_STATUS_TRANSITIONS = {
+    STATUS_DRAFT:          {STATUS_PENDING_REVIEW},
+    STATUS_PENDING_REVIEW: {STATUS_APPROVED, STATUS_REJECTED},
+    STATUS_APPROVED:       set(),
+    STATUS_REJECTED:       set(),
+}
+
+
+def validate_ta_transition(current_status: str, new_status: str) -> tuple:
+    """
+    Validate whether a travel authorization status transition is allowed.
+
+    Returns:
+        (True, "")  if valid
+        (False, error_message)  if invalid
+    """
+    if current_status == new_status:
+        return (True, "")
+
+    allowed_next = TA_STATUS_TRANSITIONS.get(current_status)
+    if allowed_next is None:
+        return (False, f"Unknown current status: '{current_status}'.")
+
+    if new_status not in allowed_next:
+        if not allowed_next:
+            return (False, f"Invalid status transition: '{current_status}' is a terminal status and cannot be changed.")
+        allowed_list = ", ".join(sorted(allowed_next))
+        return (False, f"Invalid status transition: cannot move from '{current_status}' to '{new_status}'. Allowed: {allowed_list}.")
+
+    return (True, "")
+
 class TravelAuthorizationRequest(BaseModel):
     destination:          str
     travel_start_date:    date

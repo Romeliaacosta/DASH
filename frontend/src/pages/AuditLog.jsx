@@ -1,20 +1,39 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
-// Sprint 6 TODO: add date range filter, action type filter, and export to CSV
+// Sprint 6 TODO: add date range filter and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Card, theme } from 'antd';
+import { Table, Tag, Typography, Card, Input, Button, theme } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
+import { useThemeMode, ACTION_COLORS } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
 const ACTION_CONFIG = {
-    user_created:  { color: 'green',   label: 'Created' },
-    user_updated:  { color: 'blue',    label: 'Updated' },
-    user_disabled: { color: 'volcano', label: 'Disabled' },
+    // User management
+    user_created:                { category: 'created', label: 'User Created' },
+    user_updated:                { category: 'updated', label: 'User Updated' },
+    user_disabled:               { category: 'deleted', label: 'User Disabled' },
+    // Requests
+    request_created:             { category: 'created', label: 'Request Created' },
+    request_updated:             { category: 'updated', label: 'Request Updated' },
+    request_approved:            { category: 'created', label: 'Request Approved' },
+    request_rejected:            { category: 'deleted', label: 'Request Rejected' },
+    request_status_changed:      { category: 'updated', label: 'Request Status Changed' },
+    request_comment_added:       { category: 'comment', label: 'Comment Added' },
+    // Accounts
+    account_created:             { category: 'created', label: 'Account Created' },
+    account_updated:             { category: 'updated', label: 'Account Updated' },
+    account_deleted:             { category: 'deleted', label: 'Account Deleted' },
+    // Inventory
+    inventory_item_added:        { category: 'created', label: 'Inventory Added' },
+    inventory_item_updated:      { category: 'updated', label: 'Inventory Updated' },
+    inventory_item_deleted:      { category: 'deleted', label: 'Inventory Deleted' },
 };
 
 const AuditLog = () => {
     const { token } = theme.useToken();
+    const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [userMap, setUserMap] = useState({});
@@ -55,40 +74,89 @@ const AuditLog = () => {
         fetchData();
     }, []);
 
+    // reusable column search filter — same pattern as Requests.jsx
+    const makeSearchFilter = (dataIndex, customMap = null) => ({
+        filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
+            <div style={{ padding: 8 }}>
+                <Input
+                    autoFocus
+                    placeholder="Search..."
+                    value={selectedKeys[0]}
+                    onChange={(e) => {
+                        setSelectedKeys(e.target.value ? [e.target.value] : []);
+                        confirm({ closeDropdown: false });
+                    }}
+                    onPressEnter={() => confirm()}
+                    onBlur={() => confirm()}
+                />
+                <Button onClick={() => confirm()} type="primary" size="small" style={{ marginTop: 8, width: '100%' }}>
+                    Search
+                </Button>
+            </div>
+        ),
+        filterIcon: () => <SearchOutlined />,
+        onFilter: (value, record) => {
+            const text = customMap
+                ? (customMap[record[dataIndex]] || '')
+                : (record[dataIndex] || '');
+            return text.toString().toLowerCase().includes(value.toLowerCase());
+        },
+    });
+
     const columns = [
         {
             title: 'Action',
             dataIndex: 'action',
             key: 'action',
-            filters: Object.entries(ACTION_CONFIG).map(([value, { label }]) => ({ text: label, value })),
+            width: 200,
+            filters: Object.entries(ACTION_CONFIG)
+                .map(([value, { label }]) => ({ text: label, value }))
+                .sort((a, b) => a.text.localeCompare(b.text)),
             onFilter: (value, record) => record.action === value,
             render: (action) => {
-                const config = ACTION_CONFIG[action] || { color: 'default', label: action };
-                return <Tag color={config.color}>{config.label}</Tag>;
+                const config = ACTION_CONFIG[action] || { category: '_default', label: action };
+                const palette = isDark ? ACTION_COLORS.dark : ACTION_COLORS.light;
+                const color = palette[config.category] || palette._default;
+
+                return isDark && color
+                    ? <Tag style={{ color, borderColor: color, background: 'transparent' }}>{config.label}</Tag>
+                    : <Tag color={color}>{config.label}</Tag>;
             },
         },
         {
             title: 'Target',
             dataIndex: 'targetName',
             key: 'targetName',
+            width: 180,
+            ...makeSearchFilter('targetName'),
+            sorter: (a, b) => (a.targetName || '').localeCompare(b.targetName || ''),
             render: (name) => <Text strong>{name || '—'}</Text>,
         },
         {
             title: 'Details',
             dataIndex: 'details',
             key: 'details',
+            ...makeSearchFilter('details'),
             render: (details) => details || '—',
         },
         {
             title: 'Performed By',
             dataIndex: 'actorUid',
             key: 'actorUid',
+            width: 150,
+            ...makeSearchFilter('actorUid', userMap),
+            sorter: (a, b) => {
+                const aName = userMap[a.actorUid] || '';
+                const bName = userMap[b.actorUid] || '';
+                return aName.localeCompare(bName);
+            },
             render: (uid) => userMap[uid] || (uid ? '—' : 'System'),
         },
         {
             title: 'Timestamp',
             dataIndex: 'timestamp',
             key: 'timestamp',
+            width: 180,
             sorter: (a, b) => {
                 const aTime = a.timestamp?.toDate ? a.timestamp.toDate() : new Date(a.timestamp);
                 const bTime = b.timestamp?.toDate ? b.timestamp.toDate() : new Date(b.timestamp);
@@ -104,6 +172,7 @@ const AuditLog = () => {
                     year: 'numeric',
                     hour: 'numeric',
                     minute: '2-digit',
+                    second: '2-digit',
                 });
             },
         },
@@ -115,7 +184,7 @@ const AuditLog = () => {
                 <Title level={3} style={{ margin: 0, color: token.colorText }}>
                     Audit Log
                 </Title>
-                <Text type="secondary">System activity history — user management actions</Text>
+                <Text type="secondary">System activity history</Text>
             </div>
 
             <Card style={{ borderRadius: '8px', marginTop: 24 }} styles={{ body: { padding: 0 } }}>
@@ -126,7 +195,7 @@ const AuditLog = () => {
                     loading={loading}
                     pagination={tableParams.pagination}
                     onChange={(pagination) => setTableParams({ pagination })}
-                    scroll={{ x: 800 }}
+                    scroll={{ x: 900 }}
                 />
             </Card>
         </div>

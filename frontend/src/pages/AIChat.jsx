@@ -33,6 +33,9 @@ const AIChat = () => {
     //user accounts
     const [userAccounts, setUserAccounts] = useState([]);
 
+    //text extracted from document
+    const [documentContext, setDocumentContext] = useState(null);
+
     useEffect(() => {
         const fetchAccounts = async () => {
             try {
@@ -126,8 +129,12 @@ const AIChat = () => {
     
 
             const body = {
-                messages: updatedMessages.map(m => ({ role: m.role, content: m.content })),
+                messages: updatedMessages.map(m => ({ 
+                    role: m.role, 
+                    content: m.content, 
+                    request_type: m.request_type ?? null })),
                 user_accounts: userAccounts, //pass user accountd to Gemini
+                document_context: documentContext,
             };
 
             //attach a doc if one was selected
@@ -147,6 +154,10 @@ const AIChat = () => {
 
             if (!res.ok) throw new Error('Backend returned an error');
             const data = await res.json();
+
+            if (data.document_context) {
+                setDocumentContext(data.document_context);
+            }
 
             if (data.request_type) {
                 setFormData(prev => ({
@@ -168,6 +179,7 @@ const AIChat = () => {
                 key: Date.now() + 1,
                 role: 'assistant',
                 content: data.reply_to_user ?? 'Sorry, I encountered an error. Please try again.',
+                request_type: data.request_type ?? null,
             }]);
         } catch {
             setMessages(prev => [...prev, {

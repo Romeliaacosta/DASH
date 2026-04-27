@@ -1,27 +1,57 @@
 import { useState, useEffect } from "react";
-import { Table, Tag, Typography } from "antd";
-import { db } from "../config/firebaseConfig.js";
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { useThemeMode, STATUS_COLORS, DUE_DATE_COLORS } from "../contexts/ThemeContext";
-import { formatStatus } from "../utils/statusHelpers";
+import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin } from "antd";
+import { DollarOutlined, BankOutlined, FundOutlined, WalletOutlined } from "@ant-design/icons";
+import { db, auth } from "../config/firebaseConfig.js";
+import { collection, getDocs } from "firebase/firestore";
+import { useThemeMode } from "../contexts/ThemeContext";
 import { useNavigate } from "react-router-dom";
 
 const { Title, Text } = Typography;
 
+const STATUS_COLORS = {
+    active: "green",
+    inactive: "default",
+    low: "orange",
+    depleted: "volcano",
+};
+
+const formatCurrency = (val) =>
+    `$${Number(val ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// 10% threshold
+const computeStatus = (balance, allocated) => {
+    if (balance <= 0) return "depleted";
+    if (allocated > 0 && balance <= allocated * 0.1) return "low";
+    return "active";
+};
+
 export default function Reconciliation() {
     const { isDark } = useThemeMode();
     const navigate = useNavigate();
-    const [data, setData] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [accounts, setAccounts] = useState([]);
+    const [transactions, setTransactions] = useState([]);
     const [userMap, setUserMap] = useState({});
+    const [loading, setLoading] = useState(true);
 
-    // Build uid → display name map from users collection
     useEffect(() => {
-        const fetchUsers = async () => {
+        const fetchAll = async () => {
+            setLoading(true);
             try {
-                const snapshot = await getDocs(collection(db, "users"));
+                const token = await auth.currentUser?.getIdToken();
+                const headers = { Authorization: `Bearer ${token}` };
+
+                // fetch accounts, transactions, and users in parallel
+                const [acctRes, txRes, usersSnap] = await Promise.all([
+                    fetch("/api/accounts/", { headers }),
+                    fetch("/api/accounts/transactions/all", { headers }),
+                    getDocs(collection(db, "users")),
+                ]);
+
+                if (acctRes.ok) setAccounts(await acctRes.json());
+                if (txRes.ok) setTransactions(await txRes.json());
+
                 const map = {};
-                snapshot.docs.forEach((doc) => {
+                usersSnap.docs.forEach((doc) => {
                     const { firstName, lastName } = doc.data();
                     if (firstName || lastName) {
                         map[doc.id] = [firstName, lastName].filter(Boolean).join(" ");
@@ -29,130 +59,216 @@ export default function Reconciliation() {
                 });
                 setUserMap(map);
             } catch (err) {
-                console.error("Failed to fetch users:", err);
-            }
-        };
-        fetchUsers();
-    }, []);
-
-    // Fetch all reconciliation requests from Firestore
-    useEffect(() => {
-        const fetchData = async () => {
-            setLoading(true);
-            try {
-                const q = query(
-                    collection(db, "requests"),
-                    where("request_type", "==", "reconciliation")
-                );
-                const snapshot = await getDocs(q);
-                const results = snapshot.docs.map((doc) => ({
-                    id: doc.id,
-                    ...doc.data(),
-                }));
-                setData(results);
-            } catch (err) {
                 console.error("Failed to fetch reconciliation data:", err);
             } finally {
                 setLoading(false);
             }
         };
-        fetchData();
+        fetchAll();
     }, []);
 
-    const columns = [
+    // group transactions by account_id + sub_account_id
+    const txBySubAccount = {};
+    transactions.forEach((tx) => {
+        const saKey = `${tx.account_id}:${tx.sub_account_id}`;
+        if (!txBySubAccount[saKey]) txBySubAccount[saKey] = [];
+        txBySubAccount[saKey].push(tx);
+    });
+
+    // summary stats
+    const totalInitial = accounts.reduce((s, a) => s + (a.initialAmount ?? 0), 0);
+    const totalSpent = accounts.reduce((s, a) => s + (a.amountSpent ?? 0), 0);
+    const totalBalance = totalInitial - totalSpent;
+
+    // transaction columns for the innermost table
+    const txColumns = [
         {
-            title: "ID",
-            dataIndex: "id",
-            key: "id",
-            width: "20%",
-            render: (id) => <Text type="secondary">{id}</Text>,
-        },
-        {
-            title: "Requester",
-            dataIndex: "requester",
-            key: "requester",
-            render: (uid) => userMap[uid] || "—",
-        },
-        {
-            title: "Assignee",
-            dataIndex: "assignee",
-            key: "assignee",
-            render: (uid) => userMap[uid] || "—",
-        },
-        {
-            title: "Status",
-            dataIndex: "status",
-            key: "status",
-            filters: [
-                { text: "Submitted", value: "submitted" },
-                { text: "Under Review", value: "under_review" },
-                { text: "Pending Info", value: "pending_info" },
-                { text: "Approved", value: "approved" },
-                { text: "Submitted for Processing", value: "submitted_for_processing" },
-                { text: "Completed", value: "completed" },
-                { text: "Rejected", value: "rejected" },
-                { text: "Updated by Requester", value: "updated_by_requester"},
-            ],
-            onFilter: (value, record) => record.status === value,
-            render: (status) => {
-                const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
-                const color = palette[status] || palette._default;
-                return isDark && color
-                    ? <Tag style={{ color, borderColor: color, background: "transparent" }}>
-                        {formatStatus(status)}
-                      </Tag>
-                    : <Tag color={color}>{formatStatus(status)}</Tag>;
+            title: "Date", dataIndex: "timestamp", key: "timestamp", width: 120,
+            render: (ts) => {
+                if (!ts) return "—";
+                const d = ts?._seconds ? new Date(ts._seconds * 1000) : new Date(ts);
+                return d.toLocaleDateString();
             },
         },
         {
-            title: "Due By",
-            dataIndex: "dueDate",
-            key: "dueDate",
-            render: (dueDate, record) => {
-                if (!dueDate) return "—";
-                const date = dueDate?.toDate ? dueDate.toDate() : new Date(dueDate);
-                const palette = isDark ? DUE_DATE_COLORS.dark : DUE_DATE_COLORS.light;
-                const terminalStatuses = new Set(["approved", "completed", "rejected", "submitted_for_processing"]);
+            title: "Request", dataIndex: "request_id", key: "request_id", width: 120,
+            render: (id) => (
+                <a onClick={(e) => { e.stopPropagation(); navigate(`/requests/detail/${id}`); }}
+                   style={{ cursor: "pointer" }}>
+                    {id}
+                </a>
+            ),
+        },
+        { title: "Type", dataIndex: "request_type", key: "request_type", width: 140 },
+        {
+            title: "Debit/Credit", dataIndex: "type", key: "type", width: 100,
+            render: (t) => (
+                <Tag color={t === "debit" ? "red" : "green"}>{t?.toUpperCase()}</Tag>
+            ),
+        },
+        { title: "Amount", dataIndex: "amount", key: "amount", width: 120, render: formatCurrency },
+        {
+            title: "Approved By", dataIndex: "performed_by", key: "performed_by",
+            render: (uid) => userMap[uid] || "—",
+        },
+    ];
 
-                if (terminalStatuses.has(record.status)) {
-                    const color = palette.resolved;
-                    return isDark
-                        ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-                        : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
-                }
-
-                const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-                const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
-                const color = palette[urgency];
-
-                return isDark
-                    ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-                    : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+    // sub-account columns (second expansion level)
+    const subAccountColumns = [
+        { title: "Sub-Account", dataIndex: "name", key: "name", render: (n) => <Text strong>{n}</Text> },
+        { title: "Allocated", dataIndex: "amount", key: "amount", render: formatCurrency },
+        { title: "Spent", dataIndex: "amountSpent", key: "amountSpent", render: formatCurrency },
+        {
+            title: "Remaining", key: "remaining",
+            render: (_, sa) => {
+                const rem = (sa.amount ?? 0) - (sa.amountSpent ?? 0);
+                const color = rem <= 0 ? "red" : (sa.amount > 0 && rem <= sa.amount * 0.1) ? "orange" : undefined;
+                return <Text style={color ? { color } : undefined}>{formatCurrency(rem)}</Text>;
+            },
+        },
+        {
+            title: "Status", key: "status",
+            render: (_, sa) => {
+                const rem = (sa.amount ?? 0) - (sa.amountSpent ?? 0);
+                const st = computeStatus(rem, sa.amount);
+                return <Tag color={STATUS_COLORS[st]}>{st.toUpperCase()}</Tag>;
+            },
+        },
+        {
+            title: "Transactions", key: "txCount",
+            render: (_, sa) => {
+                const key = `${sa._parentAccountId}:${sa.id}`;
+                const count = (txBySubAccount[key] || []).length;
+                return count > 0 ? <Tag>{count}</Tag> : "—";
             },
         },
     ];
 
+    // account-level columns
+    const accountColumns = [
+        {
+            title: "Account Name", dataIndex: "accountName", key: "accountName",
+            render: (name) => <Text strong>{name}</Text>,
+        },
+        {
+            title: "Owner", dataIndex: "ownerID", key: "ownerID",
+            render: (uid) => userMap[uid] || "—",
+        },
+        { title: "Initial Amount", dataIndex: "initialAmount", key: "initialAmount", render: formatCurrency },
+        { title: "Spent", dataIndex: "amountSpent", key: "amountSpent", render: formatCurrency },
+        {
+            title: "Balance", key: "balance",
+            render: (_, r) => {
+                const bal = (r.initialAmount ?? 0) - (r.amountSpent ?? 0);
+                const color = bal <= 0 ? "red" : (r.initialAmount > 0 && bal <= r.initialAmount * 0.1) ? "orange" : undefined;
+                return <Text style={color ? { color } : undefined}>{formatCurrency(bal)}</Text>;
+            },
+        },
+        {
+            title: "Status", dataIndex: "status", key: "status",
+            render: (s) => <Tag color={STATUS_COLORS[s] || "default"}>{(s || "unknown").toUpperCase()}</Tag>,
+        },
+    ];
+
+    // inject _parentAccountId into sub-accounts for transaction lookup
+    const accountsWithParentIds = accounts.map(a => ({
+        ...a,
+        subAccounts: (a.subAccounts || []).map(sa => ({ ...sa, _parentAccountId: a.id })),
+    }));
+
+    if (loading) {
+        return (
+            <div style={{ textAlign: "center", padding: 80 }}>
+                <Spin size="large" />
+            </div>
+        );
+    }
+
     return (
         <div style={{ padding: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
-                <Title level={3} style={{ margin: 0 }}>
-                    Reconciliation
-                </Title>
+            <div style={{ marginBottom: 24 }}>
+                <Title level={3} style={{ margin: 0 }}>Reconciliation</Title>
+                <Text type="secondary">Account balances and approved expense history</Text>
             </div>
 
-            <Table
-                columns={columns}
-                dataSource={data}
-                rowKey="id"
-                loading={loading}
-                pagination={{ pageSize: 10 }}
-                scroll={{ x: 800 }}
-                style={{ marginTop: 24 }}
-                onRow={(record) =>({
-                    onClick:() => navigate(`/requests/detail/${record.id}`),
-                    style: { cursor: "pointer"},
-                })}
-            />
+            {/* Summary cards */}
+            <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+                <Col xs={12} sm={6}>
+                    <Card size="small">
+                        <Statistic title="Total Accounts" value={accounts.length} prefix={<BankOutlined />} />
+                    </Card>
+                </Col>
+                <Col xs={12} sm={6}>
+                    <Card size="small">
+                        <Statistic title="Initial Funding" value={totalInitial} prefix={<FundOutlined />}
+                            precision={2} formatter={(v) => formatCurrency(v)} />
+                    </Card>
+                </Col>
+                <Col xs={12} sm={6}>
+                    <Card size="small">
+                        <Statistic title="Total Spent" value={totalSpent} prefix={<DollarOutlined />}
+                            precision={2} formatter={(v) => formatCurrency(v)}
+                            valueStyle={totalSpent > 0 ? { color: isDark ? "#ff7a45" : "#cf1322" } : undefined} />
+                    </Card>
+                </Col>
+                <Col xs={12} sm={6}>
+                    <Card size="small">
+                        <Statistic title="Remaining Balance" value={totalBalance} prefix={<WalletOutlined />}
+                            precision={2} formatter={(v) => formatCurrency(v)}
+                            valueStyle={totalBalance > 0 ? { color: isDark ? "#4ade80" : "#3f8600" } : { color: "#cf1322" }} />
+                    </Card>
+                </Col>
+            </Row>
+
+            {/* Accounts table with expandable sub-accounts and transactions */}
+            <Card style={{ borderRadius: 8 }} styles={{ body: { padding: 0 } }}>
+                <Table
+                    columns={accountColumns}
+                    dataSource={accountsWithParentIds}
+                    rowKey="id"
+                    pagination={{ pageSize: 10 }}
+                    scroll={{ x: 800 }}
+                    expandable={{
+                        expandedRowRender: (account) => {
+                            if (!account.subAccounts?.length) {
+                                return <Text type="secondary">No sub-accounts</Text>;
+                            }
+                            return (
+                                <Table
+                                    columns={subAccountColumns}
+                                    dataSource={account.subAccounts}
+                                    rowKey="id"
+                                    pagination={false}
+                                    size="small"
+                                    expandable={{
+                                        expandedRowRender: (sa) => {
+                                            const key = `${sa._parentAccountId}:${sa.id}`;
+                                            const saTx = txBySubAccount[key] || [];
+                                            if (!saTx.length) {
+                                                return <Text type="secondary">No transactions</Text>;
+                                            }
+                                            return (
+                                                <Table
+                                                    columns={txColumns}
+                                                    dataSource={saTx}
+                                                    rowKey="id"
+                                                    pagination={false}
+                                                    size="small"
+                                                />
+                                            );
+                                        },
+                                        rowExpandable: (sa) => {
+                                            const key = `${sa._parentAccountId}:${sa.id}`;
+                                            return (txBySubAccount[key] || []).length > 0;
+                                        },
+                                    }}
+                                />
+                            );
+                        },
+                        rowExpandable: (record) => record.subAccounts?.length > 0,
+                    }}
+                />
+            </Card>
         </div>
     );
 }
