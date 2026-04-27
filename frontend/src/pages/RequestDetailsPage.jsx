@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined, StarOutlined} from '@ant-design/icons';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
@@ -10,6 +10,7 @@ import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
 import {uploadSupportingDocs} from '../utils/UploadDoc';
+import DotRobotIcon from '../components/DotRobotIcon.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -443,7 +444,7 @@ const RequestDetailsPage = () => {
                             {/* show a button to generate a summary */}
                             <div style={{ marginBottom: 16 }}>
                                 <Button
-                                    icon={<StarOutlined />}
+                                    icon={<DotRobotIcon isDark={isDark} />}
                                     onClick={generateHistorySummary}
                                     loading={summaryLoading}
                                 >
