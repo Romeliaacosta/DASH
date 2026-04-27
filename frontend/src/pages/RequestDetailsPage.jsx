@@ -6,7 +6,7 @@ import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS} from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
 import {uploadSupportingDocs} from '../utils/UploadDoc';
@@ -51,6 +51,13 @@ const RequestDetailsPage = () => {
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
     const [newDocs, setNewDocs] = useState([]);
+
+    //checks if any edits or new documents exist
+    const hasUnsavedChanges = () => {
+        const hasFieldEdits = JSON.stringify(request) !== JSON.stringify(editedRequest);
+        const hasNewDocuments = newDocs.length > 0;
+        return hasFieldEdits || hasNewDocuments;
+    };
 
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
@@ -396,7 +403,7 @@ const RequestDetailsPage = () => {
             <Card
                 bordered={false}
                 title={
-                    <Space>
+                    <Space wrap align="center">
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
@@ -407,6 +414,15 @@ const RequestDetailsPage = () => {
                                 ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
                                 : <Tag color={color}>{formatStatus(request.status)}</Tag>;
                         })()}
+                       {request.ai_assisted && (
+                            isDark
+                                ? <Tag style={{ color: AI_ASSISTED_COLORS.dark, borderColor: AI_ASSISTED_COLORS.dark, background: 'transparent' }}>
+                                    AI-ASSISTED
+                                </Tag>
+                                : <Tag color={AI_ASSISTED_COLORS.light}>
+                                    AI-ASSISTED
+                                </Tag>
+                        )}
                     </Space>
                 }
                 extra={
@@ -480,9 +496,29 @@ const RequestDetailsPage = () => {
                         {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
-                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); setNewDocs([]); }}>
+                                    <Button onClick={() => {
+                                        if (hasUnsavedChanges()) {
+                                            Modal.confirm({
+                                                title: 'Are you sure you want to cancel?',
+                                                content: 'You have unsaved edits or uploaded documents that will be lost.',
+                                                okText: 'Yes, Cancel',
+                                                okType: 'danger',
+                                                cancelText: 'No, Keep Editing',
+                                                onOk() {
+                                                    setIsEditing(false);
+                                                    setEditedRequest(request);
+                                                    setNewDocs([]); //clear any Stage/Unsaved docs
+                                                },
+                                            });
+                                        } else {
+                                            setIsEditing(false);
+                                            setEditedRequest(request);
+                                            setNewDocs([]);
+                                        }
+                                    }}>
                                         Cancel
                                     </Button>
+                                    {/* save button */}
                                     <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
                                         Save All Changes
                                     </Button>

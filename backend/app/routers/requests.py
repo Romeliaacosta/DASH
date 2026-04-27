@@ -122,11 +122,16 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     user = get_current_user(authorization)
     doc_id = create_request(data, request_type = request_type, submitted_by_uid=user["uid"])
 
+    ai_assisted = data.model_dump().get("ai_assisted", False)
+    details = f"type: {request_type}"
+    if ai_assisted:
+        details += ", AI Assisted"
+
     log_activity(
         "request_created",
         target_uid=doc_id,
         target_name=doc_id,
-        details=f"type: {request_type}",
+        details=details,
         actor_uid=user["uid"],
     )
 
