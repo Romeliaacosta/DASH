@@ -19,7 +19,7 @@ export const roleConfig = {
         // Management submenu items to render — empty array hides the whole submenu
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'reconciliation'],
         // Dashboard widget keys loaded by Dashboard.jsx (task 1.3)
-        dashboardWidgets: ['stats', 'recentRequests', 'myTasks'],
+        dashboardWidgets: ['metric', 'stats', 'recentRequests', 'myTasks'],
     },
     front_desk: {
         allowedRoutes: ['/dashboard', '/new-request', '/requests', '/inventory', '/financial'],
