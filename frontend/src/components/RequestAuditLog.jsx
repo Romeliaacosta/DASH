@@ -9,7 +9,6 @@ const AUDIT_ACTION_MAP = {
     request_updated:        { label: 'Request Updated', colorKey: 'updated_by_requester' },
     request_approved:       { label: 'Request Approved', colorKey: 'approved' },
     request_rejected:       { label: 'Request Rejected', colorKey: 'rejected' },
-    request_status_changed: { label: 'Status Changed',  colorKey: 'under_review' },
     request_comment_added:  { label: 'Comment Added',   colorKey: 'pending_info' },
 };
 
