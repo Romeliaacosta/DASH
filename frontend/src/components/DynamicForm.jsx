@@ -247,9 +247,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             rules.push({
                 validator(_, value) {
                     if (value === null || value === undefined || value === '') {
-                        return field.required
-                            ? Promise.reject(new Error(`Please enter ${field.label}`))
-                            : Promise.resolve();
+                        return Promise.resolve();
                     }
                     if (value <= 0) {
                         return Promise.reject(new Error(`${field.label} must be greater than $0`));
