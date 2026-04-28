@@ -1,10 +1,10 @@
 # DASH - Departmental Admin System Hub
 
-## Project overview
+## Project Overview
 
 DASH is a web application for managing departmental administrative requests at the UTEP CS Department. It handles financial operations (reconciliation, purchase orders, reimbursements, vouchers, stipends, transfers, SNOAs) and administrative tasks (appointments, travel authorizations, new hire onboarding, inventory management).
 
-## Tech stack
+## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
@@ -17,7 +17,7 @@ DASH is a web application for managing departmental administrative requests at t
 | **Hosting** | Firebase Hosting (frontend), Google Cloud Run (backend) |
 | **Document Generation** | python-docx, ReportLab |
 
-## Project structure
+## Project Structure
 ```
 project-root/
 ├── backend/
@@ -90,13 +90,14 @@ project-root/
 │   │   └── main.jsx              # Entry point + ConfigProvider theme
 │   ├── package.json
 │   └── vite.config.js
+├── DEPLOYMENT.md                 # Local setup, production deployment, and troubleshooting
 ├── ROLES.md                      # Role hierarchy and permissions
 ├── SCALING.md                    # How to expand DASH to other departments
 ├── .gitignore
 └── README.md
 ```
 
-## Getting started
+## Getting Started
 
 **Testing credentials**
 
@@ -164,12 +165,12 @@ npm run dev
 
 ## Deployment
 
-### Architecture overview
+### Architecture Overview
 - **Frontend**: Firebase Hosting (serves the Vite/React SPA)
 - **Backend**: Google Cloud Run (FastAPI container)
 - **Routing**: Firebase Hosting rewrites `/api/**` requests to Cloud Run
 
-### Required environment variables (Cloud Run)
+### Required Environment Variables (Cloud Run)
 | Variable | Description |
 |----------|-------------|
 | `GEMINI_API_KEY` | Google Gemini API key for AI chat and document extraction |
@@ -178,7 +179,7 @@ npm run dev
 | `OPEN_SUMMARY_API_KEY` | OpenRouter API key for request summary generation (Gemini 2.0 Flash) |
 | `CORS_ORIGINS` | Comma-separated allowed origins, e.g. `https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com` |
 
-### Build the Frontend
+### Build The Frontend
 ```bash
 cd frontend
 npm install
@@ -218,6 +219,7 @@ The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying
 
 | Document | Description |
 |----------|-------------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Full local setup, production deployment, env vars, and troubleshooting |
 | [ROLES.md](ROLES.md) | Role hierarchy and what each role can access |
 | [SCALING.md](SCALING.md) | How to add request types, roles, and departments |
 | [API Docs](http://localhost:8000/docs) | Auto-generated Swagger docs (run backend first) |
