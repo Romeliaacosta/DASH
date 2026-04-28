@@ -42,6 +42,17 @@ const TYPE_QUERY_MAP = {
   reimbursement: ["reimbursement_travel", "reimbursement_other"],
 };
 
+const STATUS_TOOLTIP_MAP={
+        submitted: "Request has been submitted and is awaiting review",
+        under_review: "Request is currently being reviewed by an administrator",
+        pending_info: "Additional information requested from submitter",
+        approved: "Request has been approved",
+        rejected: "Request has been denied",
+        submitted_for_processing: "Request is being processed",
+        completed: "Request has been fully processed and closed",
+        updated_by_requester: "Request has been updated by the requester",
+};
+
 const Requests = () => {
   //get request type from url to filter for each sidebar page
   const { formConfigs: FORM_CONFIGS} = useFormConfigs();
@@ -292,17 +303,7 @@ const Requests = () => {
       render: (status) => {
         const palette = isDark ? STATUS_COLORS.dark : STATUS_COLORS.light;
         const color = palette[status] || palette._default;
-        const tooltipMap = {
-          submitted: "Request has been submitted and is awaiting review",
-          under_review: "Request is currently being reviewed by an administrator",
-          pending_info: "Additional information requested from submitter",
-          approved: "Request has been approved",
-          rejected: "Request has been denied",
-          submitted_for_processing: "Request is being processed",
-          completed: "Request has been fully processed and closed",
-          updated_by_requester: "Request has been updated by the requester",
-        };
-        const tip = tooltipMap[status] ?? status;
+        const tip = STATUS_TOOLTIP_MAP[status] ?? status;
         return isDark && color
           ? <Tooltip title={tip}><Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(status)}</Tag></Tooltip>
           : <Tooltip title={tip}><Tag color={color}>{formatStatus(status)}</Tag></Tooltip>;
@@ -326,17 +327,18 @@ const Requests = () => {
           if (terminalStatuses.has(record.status)) {
               const color = palette.resolved;
               return isDark
-                  ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-                  : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+                ? <Tooltip title="Request resolved, no due date urgency"><Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag></Tooltip>
+                : <Tooltip title="Request resolved, no due date urgency"><Tag color={color}>{date.toLocaleDateString()}</Tag></Tooltip>
           }
 
           const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
           const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
           const color = palette[urgency];
+          const dueTip = urgency === "overdue" ? "Overdue - past due date" : urgency === "soon" ? "Due within 3 days" : "On track - more than 3 days until due";
 
           return isDark
-              ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag>
-              : <Tag color={color}>{date.toLocaleDateString()}</Tag>;
+            ? <Tooltip title={dueTip}><Tag style={{ color, borderColor: color, background: "transparent" }}>{date.toLocaleDateString()}</Tag></Tooltip>
+            : <Tooltip title={dueTip}><Tag color={color}>{date.toLocaleDateString()}</Tag></Tooltip>;
       },
     },
   ];

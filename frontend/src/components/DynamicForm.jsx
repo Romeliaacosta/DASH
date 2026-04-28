@@ -402,7 +402,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                 key={field.name}
                 label={field.label} 
                 name={field.type === 'file-upload' ? undefined : field.name} 
-                extra={field.type === 'account-select' && field.hint ? field.hint : undefined}
+                extra={field.hint ? field.hint : undefined}
                 rules={ field.type === 'file-upload' ? [] : getRules(field)}
                 >
                     {renderField(field)}
