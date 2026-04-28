@@ -39,19 +39,19 @@ const DashboardMetricsWidget = () => {
     }, [rawData]);
 
     const handleNavigation = (rawType) => {
-    const routeMap = {
-        purchase_order: '/requests/purchase_order',
-        reimbursement_travel: '/requests/reimbursement',
-        reimbursement_other: '/requests/reimbursement',
-        snoa: '/requests/snoa',
-        stipend: '/requests/stipend',
-        transfer: '/requests/transfer',
-        voucher: '/requests/voucher',
-        appointment: '/requests/appointment',
-        travel_authorization: '/requests/travel_authorization',
-        reconciliation: '/reconciliation',
-    };
-    navigate(routeMap[rawType] || '/requests');
+        const routeMap = {
+            purchase_order: '/requests/purchase_order',
+            reimbursement_travel: '/requests/reimbursement',
+            reimbursement_other: '/requests/reimbursement',
+            snoa: '/requests/snoa',
+            stipend: '/requests/stipend',
+            transfer: '/requests/transfer',
+            voucher: '/requests/voucher',
+            appointment: '/requests/appointment',
+            travel_authorization: '/requests/travel_authorization',
+            reconciliation: '/reconciliation',
+        };
+        navigate(routeMap[rawType] || '/requests');
     };
 
     useEffect(() => {
