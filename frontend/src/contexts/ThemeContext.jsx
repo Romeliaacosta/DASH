@@ -108,6 +108,7 @@ export const ACTION_COLORS = {
 };
 
 // AI- assited tag colors
+// eslint-disable-next-line react-refresh/only-export-components -- shared theme constant, not a component
 export const AI_ASSISTED_COLORS = {
     light: 'purple',
     dark: '#C084FC',
@@ -136,6 +137,7 @@ const ThemeProvider = ({ children }) => {
 };
 
 //colors for AI confidence levels
+// eslint-disable-next-line react-refresh/only-export-components -- shared theme constant, not a component
 export const CONFIDENCE_COLORS = {
     high:   { light: '#16a34a', dark: '#4ADE80' },
     medium: { light: '#d97706', dark: '#FBBF24' },

@@ -383,7 +383,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
-        onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
+
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         onValuesChange={(changedValues) => {
