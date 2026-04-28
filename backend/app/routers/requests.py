@@ -17,6 +17,7 @@ from app.models.requests import (
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
 from app.models.transactions import create_transaction
+from app.services.request_summary import generate_history_summary
 
 # Fields that should never appear in the edit diff or be overwritten by the client
 _IGNORED_DIFF_FIELDS = {
@@ -119,11 +120,16 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     user = get_current_user(authorization)
     doc_id = create_request(data, request_type = request_type, submitted_by_uid=user["uid"])
 
+    ai_assisted = data.model_dump().get("ai_assisted", False)
+    details = f"type: {request_type}"
+    if ai_assisted:
+        details += ", AI Assisted"
+
     log_activity(
         "request_created",
         target_uid=doc_id,
         target_name=doc_id,
-        details=f"type: {request_type}",
+        details=details,
         actor_uid=user["uid"],
     )
 
@@ -498,3 +504,56 @@ def update_status(request_id: str, new_status: str, body: dict = Body(default={}
     )
 
     return {"id": request_id, "status": new_status}
+
+
+@router.get("/{request_id}/history-summary")
+def get_history_summary(request_id: str, authorization: Optional[str] = Header(default=None)):
+    """Fetch activity log for a request anf return AI-gen summary."""
+
+    user = get_current_user(authorization)
+ 
+    db = get_firestore_client()
+ 
+    # verify the request exists
+    req_doc = db.collection("requests").document(request_id).get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+ 
+    req_data = req_doc.to_dict() or {}
+    request_type = req_data.get("request_type", "")
+ 
+    # fetch all activity log entries for this request, newest first
+    logs_query = (
+        db.collection("activity_log")
+        .where("targetUid", "==", request_id)
+        .order_by("timestamp", direction="DESCENDING")
+        .stream()
+    )
+    logs = []
+    actor_uids = set()
+    for doc in logs_query:
+        entry = {"id": doc.id, **doc.to_dict()}
+        # convert Firestore timestamp to a plain datetime for the summary helper
+        ts = entry.get("timestamp")
+        if hasattr(ts, "ToDatetime"):
+            entry["timestamp"] = ts.ToDatetime()
+        elif hasattr(ts, "toDatetime"):
+            entry["timestamp"] = ts.toDatetime()
+        logs.append(entry)
+        if entry.get("actorUid"):
+            actor_uids.add(entry["actorUid"])
+
+    #build uid to display name map
+    user_map: dict[str, str] = {}
+    for uid in actor_uids:
+        u_doc = db.collection("users").document(uid).get()
+        if u_doc.exists:
+            u_data = u_doc.to_dict() or {}
+            full_name = f"{u_data.get('firstName', '')} {u_data.get('lastName', '')}".strip()
+            user_map[uid] = full_name or uid
+ 
+    summary = generate_history_summary(logs, request_type, request_id, user_map, db)
+    if summary is None:
+        raise HTTPException(status_code=503, detail="Summary generation is unavailable.")
+ 
+    return {"summary": summary}

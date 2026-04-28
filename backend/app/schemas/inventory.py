@@ -19,12 +19,16 @@ class InventoryItemUpdate(BaseModel):
 class CheckoutRequest(BaseModel):
     quantity: int = Field(..., ge=1)
     checkedOutBy: str
+    checkedOutTo: str
+    expectedReturnDate: Optional[str] = ""
     notes: Optional[str] = ""
 
 
 class CheckinRequest(BaseModel):
     quantity: int = Field(..., ge=1)
     checkedInBy: str
+    returnedBy: Optional[str] = None
+    condition: Optional[str] = None
     notes: Optional[str] = ""
 
 
@@ -39,8 +43,14 @@ class DeviceAssetCreate(BaseModel):
 class AssetCheckoutRequest(BaseModel):
     asset_tag: str
     checked_out_by: str
+    checked_out_to: str
+    expected_return_date: Optional[str] = None
+    notes: Optional[str] = ""
 
 
 class AssetCheckinRequest(BaseModel):
     asset_tag: str
     checked_in_by: str
+    returned_by: Optional[str] = ""
+    condition: Optional[str] = ""
+    notes: Optional[str] = ""
