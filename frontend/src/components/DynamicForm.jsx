@@ -157,6 +157,25 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                 const parsed = dayjs(val);
                 return [key, parsed.isValid() ? parsed : null];
             }
+            // convert account name to account ID for account-select fields
+            const accountSelectFields = formConfig.fields
+            .filter(f => f.type === 'account-select')
+            .map(f => f.name);
+            if (accountSelectFields.includes(key) && typeof val === 'string') {
+                const match = accounts.find(a => a.name === val);
+                return [key, match ? match.id : val];
+            }
+            // convert sub-account name to sub-account ID for sub-account-select fields
+            const subAccountFields = formConfig.fields
+                .filter(f => f.type === 'sub-account-select')
+                .map(f => f.name);
+            if (subAccountFields.includes(key) && typeof val === 'string') {
+                const parentField = formConfig.fields.find(f => f.type === 'sub-account-select' && f.name === key)?.parentField || 'funding_source';
+                const parentId = initialValues[parentField];
+                const parentAccount = accounts.find(a => a.name === parentId || a.id === parentId);
+                const match = parentAccount?.subAccounts?.find(sa => sa.name === val);
+                return [key, match ? match.id : val];
+            }
             return [key, val];
         })
     );
@@ -168,7 +187,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             form.setFieldsValue(parsedInitialValues);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
-    }, [initialValues]);
+    }, [initialValues, accounts]);
 
     useEffect(() => {
         const fetchAccounts = async () => {
@@ -364,7 +383,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
-        onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
+
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         onValuesChange={(changedValues) => {

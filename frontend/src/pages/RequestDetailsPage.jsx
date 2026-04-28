@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS} from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
 import {uploadSupportingDocs} from '../utils/UploadDoc';
+import DotRobotIcon from '../components/DotRobotIcon.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -44,6 +45,8 @@ const RequestDetailsPage = () => {
     const [activeCommentField, setActiveCommentField] = useState(null);
     const [replyText, setReplyText] = useState('');
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+    const [summaryLoading, setSummaryLoading] = useState(false);
+    const [historySummary, setHistorySummary] = useState(''); 
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
@@ -363,6 +366,25 @@ const RequestDetailsPage = () => {
         }
     };
 
+    const generateHistorySummary = async () => {
+        setSummaryLoading(true);
+        setHistorySummary('');
+        try {
+            const token = await auth.currentUser.getIdToken();
+            const response = await fetch(`/api/requests/${requestId}/history-summary`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+            });
+            if (!response.ok) throw new Error(`Server returned ${response.status}`);
+            const data = await response.json();
+            setHistorySummary(data.summary || 'No summary generated.');
+        } catch (err) {
+            console.error('Summary generation failed:', err);
+            message.error('Failed to generate summary.');
+        } finally {
+            setSummaryLoading(false);
+        }
+    };
+
     const hasAnyComments = request?.field_comments && Object.keys(request.field_comments).length > 0;
 
     return (
@@ -381,7 +403,7 @@ const RequestDetailsPage = () => {
             <Card
                 bordered={false}
                 title={
-                    <Space>
+                    <Space wrap align="center">
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
@@ -392,6 +414,15 @@ const RequestDetailsPage = () => {
                                 ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
                                 : <Tag color={color}>{formatStatus(request.status)}</Tag>;
                         })()}
+                       {request.ai_assisted && (
+                            isDark
+                                ? <Tag style={{ color: AI_ASSISTED_COLORS.dark, borderColor: AI_ASSISTED_COLORS.dark, background: 'transparent' }}>
+                                    AI-ASSISTED
+                                </Tag>
+                                : <Tag color={AI_ASSISTED_COLORS.light}>
+                                    AI-ASSISTED
+                                </Tag>
+                        )}
                     </Space>
                 }
                 extra={
@@ -407,7 +438,10 @@ const RequestDetailsPage = () => {
                         <Modal
                         title="Request Audit History"
                         open={isHistoryVisible}
-                        onCancel={() => setIsHistoryVisible(false)}
+                        onCancel={() => {
+                            setIsHistoryVisible(false); 
+                            setHistorySummary(''); //reset summary to keep fresh
+                        }}
                         footer={null}
                         width={1300}
                         centered
@@ -422,8 +456,37 @@ const RequestDetailsPage = () => {
                                 scrollbarColor: isDark ? '#444 #1d1d1d' : '#ccc #f5f5f5'
                             }
                         }}
-                        >
-                        <RequestAuditLog requestId={requestId} userMap={userMap} />
+                        > 
+                            {/* show a button to generate a summary */}
+                            <div style={{ marginBottom: 16 }}>
+                                <Button
+                                    icon={<DotRobotIcon isDark={isDark} />}
+                                    onClick={generateHistorySummary}
+                                    loading={summaryLoading}
+                                >
+                                    {summaryLoading ? 'Generating Summary…' : 'Create Summary'}
+                                </Button>
+                            </div>
+                            
+
+                            {/* show the summary if exists in collapsible panel*/}
+                            {historySummary && (
+                                <Collapse
+                                    defaultActiveKey={['summary']}
+                                    style={{ marginBottom: 16 }}
+                                    items={[{
+                                        key: 'summary',
+                                        label: <Text strong>AI-Generated Summary</Text>,
+                                        children: (
+                                            <Text style={{ lineHeight: '1.7', whiteSpace: 'pre-wrap' }}>
+                                                {historySummary}
+                                            </Text>
+                                        ),
+                                    }]}
+                                />
+                            )}
+
+                        <RequestAuditLog requestId={requestId} userMap={userMap}/>
                         </Modal>
 
                         {/* edit/save buttons should only be visible if 

@@ -76,15 +76,6 @@ def actor_name_from_user(user: dict) -> str:
     )
 
 
-def optional_payload_value(payload, *field_names, default=""):
-    """Safely read optional fields without breaking older schema versions."""
-    for field_name in field_names:
-        value = getattr(payload, field_name, None)
-        if value is not None:
-            return value
-    return default
-
-
 def normalize_text(value, default="") -> str:
     if value is None:
         return default

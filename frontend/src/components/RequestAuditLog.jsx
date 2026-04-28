@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Spin, Empty } from 'antd';
+import { Table, Tag, Spin, Empty } from 'antd';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
 import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';

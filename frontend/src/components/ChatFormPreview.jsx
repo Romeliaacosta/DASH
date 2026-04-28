@@ -1,11 +1,10 @@
 import {Button, Tag, Typography, theme} from 'antd';
 import { FormOutlined, PaperClipOutlined} from '@ant-design/icons';
 import {useNavigate} from 'react-router-dom';
+import {useThemeMode, CONFIDENCE_COLORS } from '../contexts/ThemeContext';
 
 const {Text} = Typography;
 const {useToken} = theme;
-
-
 
 /*
 Used to preview the form data before submitting it.
@@ -17,6 +16,7 @@ formData: {
 */
 const ChatFormPreview = ({formData, uploadedRefs= []}) => {
     const {token} = useToken();
+    const { isDark } = useThemeMode();
     const navigate = useNavigate();
 
     //empty
@@ -102,6 +102,40 @@ const ChatFormPreview = ({formData, uploadedRefs= []}) => {
                 </div>
             )}
 
+            {/* Confidence legend */}
+            {Object.keys(extractFields).length > 0 && (
+                <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    marginBottom: 12,
+                    padding: '5px 8px',
+                    background: token.colorBgLayout,
+                    borderRadius: token.borderRadius,
+                    border: `1px solid ${token.colorBorder}`,
+                }}>
+                    <Text style={{ fontSize: 10, color: token.colorTextTertiary, marginRight: 4 }}>
+                        Confidence:
+                    </Text>
+                    {['high', 'medium', 'low'].map(level => (
+                        <div key={level} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: '50%',
+                                background: CONFIDENCE_COLORS[level][isDark ? 'dark' : 'light'],
+                                display: 'inline-block',
+                                flexShrink: 0,
+                            }} />
+                            <Text style={{ fontSize: 10, color: token.colorTextSecondary }}>
+                                {level.charAt(0).toUpperCase() + level.slice(1)}
+                            </Text>
+                        </div>
+                    ))}
+                </div>
+            )}
+
             {/* Field cards */}
             {Object.entries(extractFields).map(([key, val]) => {
                 const isEmpty = val === '' || val === null || val === undefined;
@@ -110,18 +144,32 @@ const ChatFormPreview = ({formData, uploadedRefs= []}) => {
                     : typeof val === 'boolean'
                         ? val ? 'Yes' : 'No'
                         : String(val);
+                        const confidence = (formData.field_confidence ?? {})[key];
+                        const dotColor = confidence ? CONFIDENCE_COLORS[confidence]?.[isDark ? 'dark' : 'light'] : null;      
                 return (
                     <div key={key} style={{ marginBottom: 14 }}>
-                        <Text style={{
-                            fontSize: 11,
-                            color: token.colorTextSecondary,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
-                            display: 'block',
-                            marginBottom: 4,
-                        }}>
-                            {key.replace(/_/g, ' ')}
-                        </Text>
+                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                            <Text style={{
+                                fontSize: 11,
+                                color: token.colorTextSecondary,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.05em',
+                                display: 'block',
+                                marginBottom: 4,
+                            }}>
+                                {key.replace(/_/g, ' ')}
+                            </Text>
+                            {dotColor && (
+                                <span title={`${confidence} confidence`} style={{
+                                    width: 7,
+                                    height: 7,
+                                    borderRadius: '50%',
+                                    background: dotColor,
+                                    display: 'inline-block',
+                                    flexShrink: 0,
+                                }} />
+                            )}
+                        </div>
                         <div style={{
                             background: isEmpty ? token.colorBgLayout : token.colorBgElevated,
                             border: `1px solid ${isEmpty ? token.colorBorder : token.colorPrimary}`,
