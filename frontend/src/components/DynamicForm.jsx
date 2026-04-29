@@ -298,7 +298,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             case 'email':
                 return <Input type="email" placeholder={field.placeholder} />;
             case 'number':
-                return <InputNumber placeholder={field.placeholder} min = {0}/>;
+                return <InputNumber placeholder={field.placeholder} min = {0.01}/>;
             case 'date':
                 return (
                 <DatePicker 

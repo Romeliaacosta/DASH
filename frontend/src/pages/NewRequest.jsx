@@ -2,14 +2,25 @@
 
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import {Card, Select, Typography, message, Space, Divider, Spin} from 'antd';
+import {Card, Select, Typography, message, Space, Divider, Spin, Modal} from 'antd';
 import DynamicForm from '../components/DynamicForm';
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { auth } from '../config/firebaseConfig';
 import { uploadSupportingDocs } from '../utils/UploadDoc';
-
+import { validateFormRules } from '../utils/formValidators';
 const { Title, Text} = Typography;
 
+
+const readFileAsBase64 = (file ) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve({ 
+        name:       file.name,
+        media_type: file.type,
+        data:       reader.result.split(',')[1],
+    });
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+});
 
 const NewRequest = () => {
     const { formConfigs: FORM_CONFIGS, loading: configsLoading} = useFormConfigs();
@@ -58,12 +69,90 @@ const NewRequest = () => {
                 message.error('Please login to submit a request');
                 return;
             }
-            const token = await currentUser.getIdToken();
 
-            const uploadFields = (selectedFormType.fields ?? []).filter(
-                f => f.type === 'file-upload'
+            //rule-based validation
+            const ruleErrors = validateFormRules(selectedFormType.id, values);
+            if (ruleErrors.length > 0) {
+                ruleErrors.forEach(msg => message.error(msg));
+                return;
+            }
+
+            const token = await currentUser.getIdToken();
+            const uploadFields = (selectedFormType.fields ?? []).filter(f => f.type === 'file-upload');
+
+            //LLM validation
+            const allDocuments = [];
+            for (const field of uploadFields) {
+                const newFiles       = values[field.name] ?? [];
+                const preloadedFiles = values[`${field.name}_preloaded`] ?? [];
+                for (const file of [...newFiles, ...preloadedFiles]) {
+                    try {
+                        const encoded = await readFileAsBase64(file);
+                        allDocuments.push(encoded);
+                    } catch {
+                        console.warn('Could not encode file for validation:', file.name);
+                    }
+                }
+            }
+            
+            //take off File objects and turn dayjs into JSON strings
+            const fieldsForValidation = Object.fromEntries(
+                Object.entries(values)
+                    .filter(([key]) => !key.endsWith('_preloaded'))
+                    .map(([key, val]) => {
+                        if (val && val.$isDayjsObject) return [key, val.format('YYYY-MM-DD')];
+                        if (Array.isArray(val) && val[0] instanceof File) return [key, null];
+                        return [key, val];
+                    })
+                    .filter(([, val]) => val !== null)
             );
 
+            const validateRes = await fetch('/api/requests/validate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    form_type: selectedFormType.id,
+                    fields:    fieldsForValidation,
+                    documents: allDocuments,
+                }),
+            });
+
+            let validationWarnings = [];
+            if (validateRes.ok) {
+                const validateData = await validateRes.json();
+                validationWarnings = validateData.warnings ?? [];
+            } else {
+                console.warn('Validation endpoint failed, skipping LLM check.');
+            }
+
+            // show modal if warnings returned
+            if (validationWarnings.length > 0) {
+                const confirmed = await new Promise((resolve) => {
+                    Modal.confirm({
+                        title: 'Please review these potential issues',
+                        width: 520,
+                        content: (
+                            <ul style={{ paddingLeft: 16, marginTop: 8 }}>
+                                {validationWarnings.map((w, i) => (
+                                    <li key={i} style={{ marginBottom: 6 }}>
+                                        <strong>{w.field.replace(/_/g, ' ')}:</strong> {w.issue}
+                                    </li>
+                                ))}
+                            </ul>
+                        ),
+                        okText: 'Submit Anyway',
+                        cancelText: 'Go Back',
+                        onOk:    () => resolve(true),
+                        onCancel: () => resolve(false),
+                    });
+                });
+                if (!confirmed) return;
+            }
+
+            //upload files to firebase storage
             const uploadedRefs = {};
 
             for (const field of uploadFields) {
@@ -92,6 +181,11 @@ const NewRequest = () => {
 
             if (location.state?.extractedFields) {
                 payload.ai_assisted = true;
+            }
+
+            if (validationWarnings.length > 0) {
+                payload.validation_warnings = validationWarnings;
+                payload.validation_warnings_acknowledged = true;
             }
 
             //merge uploaded refs with preloaded refs
@@ -127,11 +221,6 @@ const NewRequest = () => {
                 setLoading(false);
             }
         };
-
-
-
-
-
 
         return (
             <div style={{ padding: '20px' }}>
