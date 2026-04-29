@@ -332,7 +332,7 @@ const Requests = () => {
           }
 
           const diffInDays = Math.ceil((date.getTime() - Date.now()) / (1000 * 3600 * 24));
-          const urgency = diffInDays < 0 ? "overdue" : diffInDays < 2 ? "soon" : "safe";
+          const urgency = diffInDays < 0 ? "overdue" : diffInDays <= 3 ? "soon" : "safe";
           const color = palette[urgency];
           const dueTip = urgency === "overdue" ? "Overdue - past due date" : urgency === "soon" ? "Due within 3 days" : "On track - more than 3 days until due";
 
