@@ -254,7 +254,7 @@ const RequestDetailsPage = () => {
     const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded', 'validation_warnings', 'validation_warnings_acknowledged']);
 
     const updateFieldComment = (field, value) => {
         setEditedRequest({
@@ -562,6 +562,32 @@ const RequestDetailsPage = () => {
                     showIcon
                     closable
                     style={{ marginBottom: '24px' }}
+                />
+            )}
+            
+            {/* Validation warnings banner — shown when submitter acknowledged warnings */}
+            {request?.validation_warnings?.length > 0 && (
+                <Alert
+                    style={{ marginBottom: 16 }}
+                    type="warning"
+                    showIcon
+                    message={
+                        <Text strong>
+                            Submitter acknowledged {request.validation_warnings.length} potential issue{request.validation_warnings.length > 1 ? 's' : ''} before submitting
+                        </Text>
+                    }
+                    description={
+                        <ul style={{ paddingLeft: 16, marginTop: 8, marginBottom: 0 }}>
+                            {request.validation_warnings.map((w, i) => (
+                                <li key={i} style={{ marginBottom: 4 }}>
+                                    <Text strong style={{ textTransform: 'capitalize' }}>
+                                        {w.field?.replace(/_/g, ' ')}:
+                                    </Text>{' '}
+                                    <Text>{w.issue}</Text>
+                                </li>
+                            ))}
+                        </ul>
+                    }
                 />
             )}
 
