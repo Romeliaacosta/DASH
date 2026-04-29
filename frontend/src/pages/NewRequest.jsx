@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import {Card, Select, Typography, message, Space, Divider, Spin, Modal} from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
 import DynamicForm from '../components/DynamicForm';
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { auth } from '../config/firebaseConfig';
 import { uploadSupportingDocs } from '../utils/UploadDoc';
 import { validateFormRules } from '../utils/formValidators';
+import { WARNING_COLOR } from '../contexts/ThemeContext';
 const { Title, Text} = Typography;
 
 
@@ -38,6 +40,9 @@ const NewRequest = () => {
     const [preloadedDocs, setPreloadedDocs] = useState(location.state?.preloadedDocs ?? []);
  
     const [loading, setLoading] = useState(false);
+    const [warningModalOpen, setWarningModalOpen]   = useState(false);
+    const [pendingWarnings,  setPendingWarnings]     = useState([]);
+    const [warningResolver,  setWarningResolver]     = useState(null);
 
     // re-read location.state when navigating to the same route (e.g. from AI chat "Open Full Form")
     useEffect(() => {
@@ -131,24 +136,10 @@ const NewRequest = () => {
             // show modal if warnings returned
             if (validationWarnings.length > 0) {
                 const confirmed = await new Promise((resolve) => {
-                    Modal.confirm({
-                        title: 'Please review these potential issues',
-                        width: 520,
-                        content: (
-                            <ul style={{ paddingLeft: 16, marginTop: 8 }}>
-                                {validationWarnings.map((w, i) => (
-                                    <li key={i} style={{ marginBottom: 6 }}>
-                                        <strong>{w.field.replace(/_/g, ' ')}:</strong> {w.issue}
-                                    </li>
-                                ))}
-                            </ul>
-                        ),
-                        okText: 'Submit Anyway',
-                        cancelText: 'Go Back',
-                        onOk:    () => resolve(true),
-                        onCancel: () => resolve(false),
-                    });
-                });
+                    setPendingWarnings(validationWarnings);
+                    setWarningResolver(() => resolve);
+                    setWarningModalOpen(true);
+                });    
                 if (!confirmed) return;
             }
 
@@ -265,6 +256,28 @@ const NewRequest = () => {
                     </>
                 )}
                 </Space>
+                <Modal
+                    title={
+                        <span>
+                            <WarningOutlined style={{ color: WARNING_COLOR, marginRight: 8 }} />
+                            Please review these potential issues
+                        </span>
+                    }
+                    open={warningModalOpen}
+                    onOk={() => { setWarningModalOpen(false); warningResolver(true); }}
+                    onCancel={() => { setWarningModalOpen(false); warningResolver(false); }}
+                    okText="Submit Anyway"
+                    cancelText="Go Back"
+                    width={520}
+                >
+                    <ul style={{ paddingLeft: 16, marginTop: 8 }}>
+                        {pendingWarnings.map((w, i) => (
+                            <li key={i} style={{ marginBottom: 6 }}>
+                                <strong>{w.field.replace(/_/g, ' ')}:</strong> {w.issue}
+                            </li>
+                        ))}
+                    </ul>
+                </Modal>
             </Card>
         </div>
     );

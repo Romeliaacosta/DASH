@@ -142,4 +142,7 @@ export const CONFIDENCE_COLORS = {
     low:    { light: '#dc2626', dark: '#F87171' },
 };
 
+//general warning color
+export const WARNING_COLOR = '#faad14';
+
 export default ThemeProvider;
