@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import { Button, Tag, Descriptions, Input, InputNumber, Radio, DatePicker, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import dayjs from 'dayjs';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
@@ -660,12 +661,25 @@ const RequestDetailsPage = () => {
                                                         options={subOptions}
                                                     />
                                                 );
-                                            })() : (
-                                                <Input
-                                                    value={value ?? ''}
-                                                    onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
-                                                />
-                                            )
+                                            })() : (() => {
+                                                // pick an editor that matches the form-config field type
+                                                const f = (config?.fields || []).find(f => f.name === key);
+                                                const setVal = (v) => setEditedRequest({ ...editedRequest, [key]: v });
+                                                if (f?.type === 'number')
+                                                    return <InputNumber value={value ?? null} min={0} style={{width:'100%'}}
+                                                                        placeholder={f.placeholder} onChange={setVal} />;
+                                                if (f?.type === 'textarea')
+                                                    return <TextArea value={value ?? ''} rows={f.rows || 4}
+                                                                     placeholder={f.placeholder} onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'radio')
+                                                    return <Radio.Group value={value} optionType="button" options={f.options}
+                                                                        onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'date')
+                                                    return <DatePicker value={value ? dayjs(value) : null} style={{width:'100%'}}
+                                                                       onChange={(d) => setVal(d ? d.toISOString() : null)} />;
+                                                return <Input value={value ?? ''} placeholder={f?.placeholder}
+                                                              onChange={(e) => setVal(e.target.value)} />;
+                                            })()
                                         ) : (
                                             isTimestamp ? value.toDate().toLocaleDateString() :
                                             (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
