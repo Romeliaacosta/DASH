@@ -273,15 +273,16 @@ const RequestDetailsPage = () => {
     };
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    // type-specific keys are always included (even if missing from the doc) so legacy requests created before a schema change can still be edited.
     const getOrderedEntries = () => {
         if (!editedRequest) return [];
-        
+
         //filter out the internal fields and the comments object itself
         const internalKeys = new Set([...hiddenFields, 'field_comments']);
         const allKeys = Object.keys(editedRequest).filter(k => !internalKeys.has(k));
-        
+
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
-        
+
         //define common order
         const commonOrder = [
             'request_id',
@@ -297,7 +298,7 @@ const RequestDetailsPage = () => {
 
         const ordered = [
             ...commonOrder.filter(k => allKeys.includes(k)),
-            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys,
             ...extraKeys,
         ];
 
@@ -661,7 +662,7 @@ const RequestDetailsPage = () => {
                                                 );
                                             })() : (
                                                 <Input
-                                                    value={value}
+                                                    value={value ?? ''}
                                                     onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
                                                 />
                                             )
