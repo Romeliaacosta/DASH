@@ -1,6 +1,6 @@
 """
 This file uses an LLM to validate the form data after hitting submit.
-Runs after the rule-bsed checks in formValidators.js
+Runs after the rule-based checks in formValidators.js
 
 Returns warnings- should not block submission.
 The user then must acknowledge warnings before proceeding.
@@ -8,6 +8,7 @@ Warnings are stored in Firestore for future reference.
 """
 
 import os
+import json
 import logging
 import base64
 import requests as http_requests
@@ -235,7 +236,6 @@ def validate_request(form_type: str, fields: dict, documents: list[dict]) -> lis
                 raw = raw[4:]
             raw = raw.strip()
  
-        import json
         warnings = json.loads(raw)
  
         if not isinstance(warnings, list):
