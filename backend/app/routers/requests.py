@@ -10,8 +10,6 @@ from app.models.requests import (
     RequestEditPayload,
     CommentPayload,
     create_request,
-    #get_request,
-    #get_all_requests,
     update_request_status,
     validate_status_transition,
     VALID_STATUSES,
@@ -573,5 +571,3 @@ def get_history_summary(request_id: str, authorization: Optional[str] = Header(d
         raise HTTPException(status_code=503, detail="Summary generation is unavailable.")
  
     return {"summary": summary}
-
-

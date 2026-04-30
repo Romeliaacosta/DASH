@@ -64,7 +64,6 @@ const NewRequest = () => {
     };
 
     const handleSubmit = async (values) => {
-        console.log('form values:', values); 
         setLoading(true);
         try {
 

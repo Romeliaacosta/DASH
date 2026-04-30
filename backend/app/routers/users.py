@@ -30,7 +30,7 @@ async def update_user(uid: str, update_data: UserUpdate, authorization: Optional
         if not doc.exists:
             raise HTTPException(status_code=404, detail="User not found")
 
-        data_to_update = update_data.dict(exclude_unset=True)
+        data_to_update = update_data.model_dump(exclude_unset=True)
 
         if data_to_update:
             user_ref.update(data_to_update)

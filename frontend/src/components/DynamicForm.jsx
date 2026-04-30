@@ -117,7 +117,7 @@ const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) =
  
             {field.hint && (
                 <div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
+                    <Text type="secondary">
                         {field.hint}
                     </Text>
                 </div>
@@ -439,7 +439,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
-        onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
+
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         onValuesChange={(changedValues) => {
@@ -455,11 +455,11 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         >
             {formConfig.fields.map(field =>(
                 <Form.Item 
-                key={field.name}
-                label={field.label} 
-                name={field.type === 'file-upload' ? undefined : field.name} 
-                extra={field.type === 'account-select' && field.hint ? field.hint : undefined}
-                rules={ field.type === 'file-upload' ? [] : getRules(field)}
+                    key={field.name}
+                    label={field.label} 
+                    name={field.type === 'file-upload' ? undefined : field.name} 
+                    extra={field.type ==='file-upload' ? undefined : (field.hint ? field.hint : undefined)}
+                    rules={ field.type === 'file-upload' ? [] : getRules(field)}
                 >
                     {renderField(field)}
                 </Form.Item>

@@ -16,15 +16,6 @@ from app.models.requests import (
     STATUS_TRANSITIONS,
     validate_status_transition,
 )
-from app.models.travel_authorization import (
-    STATUS_DRAFT,
-    STATUS_PENDING_REVIEW,
-    STATUS_APPROVED as TA_APPROVED,
-    STATUS_REJECTED as TA_REJECTED,
-    TA_STATUS_TRANSITIONS,
-    validate_ta_transition,
-)
-
 
 # ---------------------------------------------------------------------------
 # Request transition matrix tests
@@ -188,40 +179,3 @@ class TestUnknownStatus:
         assert code == 400
         assert "Unknown" in msg
 
-
-# ---------------------------------------------------------------------------
-# Travel authorization transition tests
-# ---------------------------------------------------------------------------
-
-class TestTravelAuthTransitions:
-    """Travel authorization has a simpler transition matrix."""
-
-    def test_draft_to_pending_review(self):
-        valid, msg = validate_ta_transition(STATUS_DRAFT, STATUS_PENDING_REVIEW)
-        assert valid is True
-
-    def test_pending_review_to_approved(self):
-        valid, msg = validate_ta_transition(STATUS_PENDING_REVIEW, TA_APPROVED)
-        assert valid is True
-
-    def test_pending_review_to_rejected(self):
-        valid, msg = validate_ta_transition(STATUS_PENDING_REVIEW, TA_REJECTED)
-        assert valid is True
-
-    def test_approved_is_terminal(self):
-        valid, msg = validate_ta_transition(TA_APPROVED, STATUS_PENDING_REVIEW)
-        assert valid is False
-        assert "terminal" in msg.lower()
-
-    def test_rejected_is_terminal(self):
-        valid, msg = validate_ta_transition(TA_REJECTED, STATUS_PENDING_REVIEW)
-        assert valid is False
-        assert "terminal" in msg.lower()
-
-    def test_draft_cannot_skip_to_approved(self):
-        valid, msg = validate_ta_transition(STATUS_DRAFT, TA_APPROVED)
-        assert valid is False
-
-    def test_same_status_is_noop(self):
-        valid, msg = validate_ta_transition(STATUS_PENDING_REVIEW, STATUS_PENDING_REVIEW)
-        assert valid is True

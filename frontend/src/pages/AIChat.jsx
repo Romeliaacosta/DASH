@@ -141,7 +141,6 @@ const AIChat = () => {
             }
 
             if (data.request_type) {
-                console.log('extracted_fields from Gemini:', data.extracted_fields);
                 setFormData(prev => ({
                     request_type:     data.request_type,
                     //prevents overwriting existing info with empty values
