@@ -150,7 +150,6 @@ async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[
     else:
         accounts_note = "\n    The user has no funding accounts. Set funding_source to 'N/A' and inform the user."
     
-
     #build prompt with most recent request type
     current_type = next(
         (m.request_type for m in reversed(body.messages) if m.request_type),
@@ -158,8 +157,46 @@ async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[
     )
     is_first_message = len(body.messages) == 1
 
+    #build TA note
+    ta_note = ""
+    if current_type == "reimbursement_travel" or is_first_message:
+        ta_snap = db.collection("requests") \
+            .where("requester", "==", uid) \
+            .where("request_type", "==", "travel_authorization") \
+            .where("status", "==", "approved") \
+            .stream()
+
+        user_tas = []
+        for doc in ta_snap:
+            d = doc.to_dict() or {}
+            user_tas.append({
+                "id": doc.id,
+                "destination": d.get("destination", "N/A"),
+                "travel_start_date": d.get("travel_start_date", "N/A"),
+                "travel_end_date": d.get("travel_end_date", "N/A"),
+            })
+
+        if user_tas:
+            ta_lines = [
+                f"- {ta['id']} | {ta['destination']} | {ta['travel_start_date']} to {ta['travel_end_date']}"
+                for ta in user_tas
+            ]
+            ta_note = (
+                "\n    IMPORTANT — TRAVEL AUTHORIZATION REFERENCE:"
+                "\n    For reimbursement_travel requests, the travel_authorization_reference field must be"
+                " set to one of the user's approved TA IDs listed below."
+                "\n    Ask the user to pick from this list by destination and dates — never ask them to type an ID."
+                "\n    User's approved Travel Authorizations:\n    " + "\n    ".join(ta_lines)
+            )
+        else:
+            ta_note = (
+                "\n    IMPORTANT — TRAVEL AUTHORIZATION REFERENCE:"
+                "\n    The user has no approved Travel Authorizations on file."
+                "\n    Inform them they must have an approved TA before submitting a travel reimbursement."
+            )
+
     if is_first_message or not current_type:
-        system_prompt = BASE_PROMPT + accounts_note
+        system_prompt = BASE_PROMPT + accounts_note + ta_note
     else:
         relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
         system_prompt = (
@@ -167,6 +204,7 @@ async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[
             + f"\n    Current request type: {current_type}"
             + f"\n    Fields for this type:\n{json.dumps(relevant_config, indent=2)}"
             + accounts_note
+            + ta_note
         )
     
     #extract document text if present
