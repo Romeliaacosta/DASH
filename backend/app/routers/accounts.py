@@ -105,6 +105,10 @@ async def update_account(account_id: str, update_data: AccountUpdate, user=Depen
         old_data = old_snap.to_dict() or {}
         data_to_update = update_data.dict(exclude_unset=True)
 
+        # Reject negative balances
+        if "currentBalance" in data_to_update and data_to_update["currentBalance"] < 0:
+            raise HTTPException(status_code=400, detail="Balance cannot be bellow zero")
+
         # validate sub-account totals when both are being updated
         if "subAccounts" in data_to_update and "initialAmount" in data_to_update:
             total = round(sum(sa["amount"] for sa in data_to_update["subAccounts"]), 2)
