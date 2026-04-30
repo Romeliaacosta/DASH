@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-test.setTimeout(60000);
 
 test('smoke test: user can log in and access new request page', async ({ page }) => {
   await page.goto('http://localhost:5173');
