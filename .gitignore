@@ -18,3 +18,4 @@ serviceAccountKey.json
 
 # Node (backup — frontend has its own)
 node_modules/
+

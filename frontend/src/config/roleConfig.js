@@ -11,7 +11,7 @@ export const roleConfig = {
     superuser: {
         allowedRoutes: ['/dashboard', '/new-request', '/requests', '/users', '/inventory', '/financial', '/accounts', '/newhireprogress', '/audit-log','/reconciliation'],
         managementItems: ['users', 'schedules', 'inventory', 'accounts', 'new hire progress', 'audit log', 'reconciliation'],
-        dashboardWidgets: ['systemOverview', 'auditLog', 'stats', 'recentRequests', 'myTasks'],
+        dashboardWidgets: ['systemOverview', 'auditLog', 'metric', 'stats', 'recentRequests', 'myTasks'],
     },
     admin: {
         // Routes this role is allowed to visit (enforced by RoleRoute)
