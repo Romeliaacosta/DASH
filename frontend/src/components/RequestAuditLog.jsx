@@ -9,8 +9,12 @@ const AUDIT_ACTION_MAP = {
     request_updated:        { label: 'Request Updated', colorKey: 'updated_by_requester' },
     request_approved:       { label: 'Request Approved', colorKey: 'approved' },
     request_rejected:       { label: 'Request Rejected', colorKey: 'rejected' },
+    request_status_changed: { label: 'Status Changed',  colorKey: 'under_review' },
     request_comment_added:  { label: 'Comment Added',   colorKey: 'pending_info' },
 };
+
+// Actions hidden from the filter dropdown but still rendered with their label/color above.
+const HIDDEN_FILTER_ACTIONS = new Set(['request_status_changed']);
 
 const RequestAuditLog = ({ requestId, userMap }) => {
     const { isDark } = useThemeMode();
@@ -70,10 +74,12 @@ const RequestAuditLog = ({ requestId, userMap }) => {
         text: userMap[uid] || "System", 
         value: uid 
     }));
-    const actionFilters = Object.entries(AUDIT_ACTION_MAP).map(([key, val]) => ({
-        text: val.label,
-        value: key
-    }));
+    const actionFilters = Object.entries(AUDIT_ACTION_MAP)
+        .filter(([key]) => !HIDDEN_FILTER_ACTIONS.has(key))
+        .map(([key, val]) => ({
+            text: val.label,
+            value: key
+        }));
 
     const columns = [
         {
