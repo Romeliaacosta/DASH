@@ -233,20 +233,26 @@ const RequestDetailsPage = () => {
     };
 
     //handle approval or rejection logic through backend (backend already logs via log_activity)
-    const handleAction = async (action, message = '') => {
+    const handleAction = async (action, actionMsg = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`/api/requests/${requestId}/${action}`, {
+            const response = await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ message }),
+                body: JSON.stringify({ message: actionMsg }),
             });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                message.error(errBody.detail || `Failed to ${action.replace('_', ' ')} request.`);
+                return;
+            }
             navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
+            message.error('Could not complete the action. If the issue persists, please contact support.');
         }
     }
 
