@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import { Button, Tag, Descriptions, Input, InputNumber, Radio, DatePicker, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import dayjs from 'dayjs';
 import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined,
      CommentOutlined, HistoryOutlined, UploadOutlined, WarningOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
@@ -235,20 +236,26 @@ const RequestDetailsPage = () => {
     };
 
     //handle approval or rejection logic through backend (backend already logs via log_activity)
-    const handleAction = async (action, message = '') => {
+    const handleAction = async (action, actionMsg = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`/api/requests/${requestId}/${action}`, {
+            const response = await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ message }),
+                body: JSON.stringify({ message: actionMsg }),
             });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                message.error(errBody.detail || `Failed to ${action.replace('_', ' ')} request.`);
+                return;
+            }
             navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
+            message.error('Could not complete the action. If the issue persists, please contact support.');
         }
     }
 
@@ -269,15 +276,16 @@ const RequestDetailsPage = () => {
     };
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    // type-specific keys are always included (even if missing from the doc) so legacy requests created before a schema change can still be edited.
     const getOrderedEntries = () => {
         if (!editedRequest) return [];
-        
+
         //filter out the internal fields and the comments object itself
         const internalKeys = new Set([...hiddenFields, 'field_comments']);
         const allKeys = Object.keys(editedRequest).filter(k => !internalKeys.has(k));
-        
+
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
-        
+
         //define common order
         const commonOrder = [
             'request_id',
@@ -293,7 +301,7 @@ const RequestDetailsPage = () => {
 
         const ordered = [
             ...commonOrder.filter(k => allKeys.includes(k)),
-            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys,
             ...extraKeys,
         ];
 
@@ -698,12 +706,25 @@ const RequestDetailsPage = () => {
                                                         options={subOptions}
                                                     />
                                                 );
-                                            })() : (
-                                                <Input
-                                                    value={value}
-                                                    onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
-                                                />
-                                            )
+                                            })() : (() => {
+                                                // pick an editor that matches the form-config field type
+                                                const f = (config?.fields || []).find(f => f.name === key);
+                                                const setVal = (v) => setEditedRequest({ ...editedRequest, [key]: v });
+                                                if (f?.type === 'number')
+                                                    return <InputNumber value={value ?? null} min={0} style={{width:'100%'}}
+                                                                        placeholder={f.placeholder} onChange={setVal} />;
+                                                if (f?.type === 'textarea')
+                                                    return <TextArea value={value ?? ''} rows={f.rows || 4}
+                                                                     placeholder={f.placeholder} onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'radio')
+                                                    return <Radio.Group value={value} optionType="button" options={f.options}
+                                                                        onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'date')
+                                                    return <DatePicker value={value ? dayjs(value) : null} style={{width:'100%'}}
+                                                                       onChange={(d) => setVal(d ? d.toISOString() : null)} />;
+                                                return <Input value={value ?? ''} placeholder={f?.placeholder}
+                                                              onChange={(e) => setVal(e.target.value)} />;
+                                            })()
                                         ) : (
                                             isTimestamp ? value.toDate().toLocaleDateString() :
                                             (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
