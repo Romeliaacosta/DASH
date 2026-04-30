@@ -21,6 +21,9 @@ const DashboardMetricsWidget = () => {
     const [selectedYear, setSelectedYear] = useState('All');
     const [rawData, setRawData] = useState([]);
     const [metrics, setMetrics] = useState({ approvals: 0, avgProcessingTime: '0 Days', breakdown: [] });
+    //counts total requests
+    const [totalCount, setTotalCount] = useState(0);
+    const [maxTimeFound, setMaxTimeFound] = useState(0);
 
     //DYNAMIC YEARS: Extracting year from the submitted_at timestamp
     const yearOptions = useMemo(() => {
@@ -54,94 +57,115 @@ const DashboardMetricsWidget = () => {
         navigate(routeMap[rawType] || '/requests');
     };
 
-    useEffect(() => {
-    const fetchAllDocs = async () => {
-        setLoading(true);
-        try {
-        const q = query(collection(db, "requests"));
-        const querySnapshot = await getDocs(q);
-        const docs = querySnapshot.docs.map(doc => doc.data());
-        setRawData(docs);
-        calculateMetrics(docs, 'All');
-        } catch (error) {
-        console.error("Fetch Error:", error);
-        } finally {
-        setLoading(false);
-        }
-    };
-    fetchAllDocs();
-    }, []);
+    const calculateMetrics = React.useCallback((docs, yearFilter) => {
+        //TIMESTAMP FILTER: Compare the year of the timestamp to the selected filter
+        const filteredDocs = yearFilter === 'All' 
+            ? docs 
+            : docs.filter(d => {
+                if (!d.submitted_at?.toDate) return false;
+                return String(d.submitted_at.toDate().getFullYear()) === String(yearFilter);
+            });
 
-    const calculateMetrics = (docs, yearFilter) => {
-    //TIMESTAMP FILTER: Compare the year of the timestamp to the selected filter
-    const filteredDocs = yearFilter === 'All' 
-        ? docs 
-        : docs.filter(d => {
-            if (!d.submitted_at?.toDate) return false;
-            return String(d.submitted_at.toDate().getFullYear()) === String(yearFilter);
+        const total = filteredDocs.length;
+        const approvedCount = filteredDocs.filter(d => d.status === 'approved' || d.status === 'completed').length;
+
+        let totalDays = 0;
+        let finishedCount = 0;
+        let localMaxTime = 0;
+        filteredDocs.forEach(d => {
+            const isFinished = ['approved', 'completed', 'rejected'].includes(d.status);
+            if (d.submitted_at && d.updated_at && isFinished) {
+                const diffDays = (d.updated_at.toDate() - d.submitted_at.toDate()) / (1000 * 60 * 60 * 24);
+                const days = Math.max(0, diffDays);
+                totalDays += Math.max(0, diffDays);
+                finishedCount++;
+                if (days > localMaxTime) localMaxTime = days;
+            }
+        });
+        const avg = finishedCount > 0 ? (totalDays / finishedCount) : 0;
+
+        const typeMap = {};
+        filteredDocs.forEach(d => {
+            if (d.status !== 'completed' && d.status !== 'rejected') {
+            const rawType = d.request_type || 'Misc';
+            let typeLabel = rawType === 'snoa' ? 'SNOA' : rawType.charAt(0).toUpperCase() + rawType.slice(1).replace(/_/g, ' ');
+
+            if (!typeMap[typeLabel]) {
+                typeMap[typeLabel] = { count: 0, statuses: {}, raw: rawType };
+            }
+            typeMap[typeLabel].count++;
+            const s = d.status || 'unknown';
+            typeMap[typeLabel].statuses[s] = (typeMap[typeLabel].statuses[s] || 0) + 1;
+            }
         });
 
-    const approvedCount = filteredDocs.filter(d => d.status === 'approved' || d.status === 'completed').length;
+        const themeKey = isDark ? 'dark' : 'light';
+        const breakdown = Object.entries(typeMap).map(([type, val]) => {
+            const statusSummary = Object.entries(val.statuses).map(([status, count]) => ({
+            label: `${count} ${status.replace(/_/g, ' ')}`,
+            color: STATUS_COLORS[themeKey][status] || token.colorPrimary
+            }));
 
-    let totalDays = 0;
-    let finishedCount = 0;
-    filteredDocs.forEach(d => {
-        const isFinished = ['approved', 'completed', 'rejected'].includes(d.status);
-        if (d.submitted_at && d.updated_at && isFinished) {
-        const diffDays = (d.updated_at.toDate() - d.submitted_at.toDate()) / (1000 * 60 * 60 * 24);
-        totalDays += Math.max(0, diffDays);
-        finishedCount++;
-        }
-    });
-    const avg = finishedCount > 0 ? (totalDays / finishedCount) : 0;
+            return {
+            type,
+            raw: val.raw,
+            count: val.count,
+            statusSummary,
+            primaryColor: STATUS_COLORS[themeKey][Object.keys(val.statuses)[0]] || token.colorPrimary
+            };
+        });
 
-    const typeMap = {};
-    filteredDocs.forEach(d => {
-        if (d.status !== 'completed' && d.status !== 'rejected') {
-        const rawType = d.request_type || 'Misc';
-        let typeLabel = rawType === 'snoa' ? 'SNOA' : rawType.charAt(0).toUpperCase() + rawType.slice(1).replace(/_/g, ' ');
+        setMetrics({
+            approvals: approvedCount,
+            avgProcessingTime: avg.toFixed(1),
+            breakdown
+        });
 
-        if (!typeMap[typeLabel]) {
-            typeMap[typeLabel] = { count: 0, statuses: {}, raw: rawType };
-        }
-        typeMap[typeLabel].count++;
-        const s = d.status || 'unknown';
-        typeMap[typeLabel].statuses[s] = (typeMap[typeLabel].statuses[s] || 0) + 1;
-        }
-    });
+        setTotalCount(total);
+        setMaxTimeFound(localMaxTime);
 
-    const themeKey = isDark ? 'dark' : 'light';
-    const breakdown = Object.entries(typeMap).map(([type, val]) => {
-        const statusSummary = Object.entries(val.statuses).map(([status, count]) => ({
-        label: `${count} ${status.replace(/_/g, ' ')}`,
-        color: STATUS_COLORS[themeKey][status] || token.colorPrimary
-        }));
+    }, [isDark, token]);
 
-        return {
-        type,
-        raw: val.raw,
-        count: val.count,
-        statusSummary,
-        primaryColor: STATUS_COLORS[themeKey][Object.keys(val.statuses)[0]] || token.colorPrimary
+    useEffect(() => {
+        const fetchAllDocs = async () => {
+            setLoading(true);
+            try {
+            const q = query(collection(db, "requests"));
+            const querySnapshot = await getDocs(q);
+            const docs = querySnapshot.docs.map(doc => doc.data());
+            setRawData(docs);
+            calculateMetrics(docs, selectedYear);
+            } catch (error) {
+            console.error("Fetch Error:", error);
+            } finally {
+            setLoading(false);
+            }
         };
-    });
+    fetchAllDocs();
+    }, [calculateMetrics, selectedYear]); 
 
-    setMetrics({
-        approvals: approvedCount,
-        avgProcessingTime: avg.toFixed(1),
-        breakdown
-    });
-    };
+    //triggered on Year Filter or Theme Toggle
+    useEffect(() => {
+    if (rawData.length > 0) {
+        calculateMetrics(rawData, selectedYear);
+    }
+    }, [selectedYear, calculateMetrics, rawData]);
 
     const handleYearChange = (value) => {
-    setSelectedYear(value);
-    calculateMetrics(rawData, value);
+        setSelectedYear(value);
     };
 
-    const approvalGoal = 50; 
-    const approvalPercent = Math.min(100, (metrics.approvals / approvalGoal) * 100);
-    const timeBenchmark = 10;
-    const timePercent = Math.max(0, 100 - (parseFloat(metrics.avgProcessingTime) / timeBenchmark) * 100);
+    //approval rate: What % of our total requests are actually approved?
+    const approvalPercent = totalCount > 0 
+        ? (metrics.approvals / totalCount) * 100 
+        : 0;
+
+    //time efficiency: How does our average compare to our slowest request?
+    //(If avg is 2 days and max is 10 days, bar is at 80%)
+    const avgTimeNum = parseFloat(metrics.avgProcessingTime);
+    const timePercent = maxTimeFound > 0 
+        ? Math.max(0, 100 - (avgTimeNum / maxTimeFound) * 100) 
+        : 0;
 
     return (
     <Card 
