@@ -94,6 +94,7 @@ FORM_CONFIGS = {
                 "type": "text",
                 "required": True,
                 "placeholder": "e.g. TA-123456",
+                "hint": "Enter the ID of your approved Travel Authorization request (e.g TA-123456). This links your reimbursement to the original travel approval.",
             },
             {
                 "name": "expense_description",
