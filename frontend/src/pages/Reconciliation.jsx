@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin } from "antd";
+import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin, message } from "antd";
 import { DollarOutlined, BankOutlined, FundOutlined, WalletOutlined } from "@ant-design/icons";
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, getDocs } from "firebase/firestore";

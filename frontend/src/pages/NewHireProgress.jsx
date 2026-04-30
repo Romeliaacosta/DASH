@@ -1,7 +1,7 @@
 /*this page is for margot or admin users to be able to view the progress of any new hires as they
 check off tasks on their page */
 import { useEffect, useState } from "react";
-import { Card, Table, Tag, Progress, Typography, Space, Input } from "antd";
+import { Card, Table, Tag, Progress, Typography, Space, Input, message } from "antd";
 import { SearchOutlined, CheckCircleOutlined, ClockCircleOutlined, DashboardOutlined } from "@ant-design/icons";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../config/firebaseConfig.js";

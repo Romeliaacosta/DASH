@@ -8,7 +8,7 @@
 // Note: front_desk can review for completeness and assist with submissions,
 // but final approval stays with admin unless explicitly delegated.
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, Divider, Space, Spin, Tag, Typography } from "antd";
+import { Badge, Button, Card, Divider, Space, Spin, Tag, Typography, message } from "antd";
 import { CheckSquareOutlined } from "@ant-design/icons";
 import { collection, getDocs } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";

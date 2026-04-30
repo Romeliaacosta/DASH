@@ -1,7 +1,7 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
 // Sprint 6 TODO: add date range filter and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Card, Input, Button, theme } from 'antd';
+import { Table, Tag, Typography, Card, Input, Button, theme, message } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
