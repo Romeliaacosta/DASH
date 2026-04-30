@@ -17,7 +17,7 @@ export default function NewHireProgress() {
     const fetchNewHires = async () => {
       try {
         //querying for users who are tagged as 'new_hire'
-        const q = query(collection(db, "users"), where("role", "==", "new_hire"));
+        const q = query(collection(db, "users"), where("role", "==", "new_hire"), where("isActive", "==", true));
         const querySnapshot = await getDocs(q);
         
         const data = querySnapshot.docs.map(doc => ({
@@ -28,6 +28,7 @@ export default function NewHireProgress() {
         setUsers(data);
       } catch (err) {
         console.error("Error fetching onboarding data:", err);
+        message.error("We couldn't load the onboarding progress list. Please try refreshing the page.");
       } finally {
         setLoading(false);
       }
@@ -109,6 +110,8 @@ export default function NewHireProgress() {
           loading={loading}
           pagination={{ pageSize: 10 }}
           scroll={{ x:800 }}
+          //if query worked but there are no new hires
+          locale ={{emptyText: searchText ? "No new hires match your search." : "No new hires are currently in the onboarding process."}}
         />
       </Card>
     </div>

@@ -174,10 +174,11 @@ const RequestDetailsPage = () => {
                     setRequest(data);
                     setEditedRequest(data);
                 } else {
-                    message.error("Request not found");
+                    message.error("We couldn't find that specific request. It might have been deleted or the link might be broken.");
                 }
             } catch (error) {
                 console.error("Error fetching request:", error);
+                message.error("We're having trouble loading the request details. Please check your connection and try again.");
             } finally {
                 setLoading(false);
             }
@@ -226,7 +227,7 @@ const RequestDetailsPage = () => {
             setActiveCommentField(null); //close any open bubbles
         } catch (error) {
             console.error("Error updating document:", error);
-            message.error("Failed to update request.");
+            message.error("We couldn't save your changes right now. The server might be busy—please try clicking save again in a moment.");
         } finally {
             setLoading(false);
         }
@@ -247,6 +248,7 @@ const RequestDetailsPage = () => {
             navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
+            message.error("We couldn't update the request status. Please refresh the page and try again.");
         }
     }
 
@@ -360,7 +362,7 @@ const RequestDetailsPage = () => {
             message.success("Reply saved! (Other field changes are still pending)");
         } catch (error) {
             console.error("Comment Save error:", error);
-            message.error("Failed to save reply.");
+            message.error("Your reply didn't go through. Please copy your text and try sending it again.");
         } finally {
             setLoading(false);
         }
@@ -379,7 +381,7 @@ const RequestDetailsPage = () => {
             setHistorySummary(data.summary || 'No summary generated.');
         } catch (err) {
             console.error('Summary generation failed:', err);
-            message.error('Failed to generate summary.');
+            message.error("The AI assistant is having trouble summarizing the history right now. You can still view the full audit log below.");
         } finally {
             setSummaryLoading(false);
         }

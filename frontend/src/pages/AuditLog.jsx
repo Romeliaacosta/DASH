@@ -66,6 +66,7 @@ const AuditLog = () => {
                 setLogs(entries);
             } catch (err) {
                 console.error('AuditLog fetch error:', err);
+                message.error("We couldn't retrieve the activity logs. The database might be temporarily unavailable.");
                 setLogs([]);
             } finally {
                 setLoading(false);
@@ -196,6 +197,8 @@ const AuditLog = () => {
                     pagination={tableParams.pagination}
                     onChange={(pagination) => setTableParams({ pagination })}
                     scroll={{ x: 900 }}
+                    //if table is empty
+                    locale={{ emptyText: 'No activity records found. If you expected data, the system may be offline.' }}
                 />
             </Card>
         </div>

@@ -86,6 +86,8 @@ export default function RecentRequestsWidget() {
         setUserMap(map);
       } catch (err) {
         console.error("RecentRequestsWidget user fetch error:", err);
+        message.error("We're having trouble loading your recent requests feed.");
+        setRequests([]);
       }
     };
     fetchUsers();
@@ -173,7 +175,7 @@ export default function RecentRequestsWidget() {
           </div>
         ))
       ) : (
-        <Text type="secondary">No requests found</Text>
+        <Text type="secondary">No requests found. If you just submitted one, try refreshing in a few seconds.</Text>
       )}
     </Card>
   );

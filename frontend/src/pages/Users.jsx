@@ -107,12 +107,16 @@ const Users = () => {
         setLoading(true);
         try {
             const res = await fetch('/api/users/');
+            if (res.status === 401) {
+                message.error("Session expired. Please log in again.");
+                return;
+            }
             if (!res.ok) throw new Error('Failed to fetch users');
             const data = await res.json();
             setUsers(data);
         } catch (error) {
             console.error('Failed to fetch users:', error);
-            message.error('Failed to load users');
+            message.error("Connection error. Check your internet or VPN.");
         } finally {
             setLoading(false);
         }
@@ -135,6 +139,8 @@ const Users = () => {
         : users;
 
     const handleCreateUser = async (values) => {
+        if (loading) return; //these two lines are if the user double clicks the create user button
+        setLoading(true);
         try {
             const headers = await getAuthHeaders();
             const res = await fetch('/api/users/', {
@@ -159,6 +165,8 @@ const Users = () => {
             fetchUsers();
         } catch (error) {
             message.error(error.message);
+        } finally{
+            setLoading(false);
         }
     };
 
@@ -434,6 +442,7 @@ const Users = () => {
             <Modal
                 title="Add New User"
                 open={isCreateModalOpen}
+                confirmLoading={loading}
                 onCancel={() => {
                     setIsCreateModalOpen(false);
                     createForm.resetFields();
@@ -504,7 +513,7 @@ const Users = () => {
                         <Select placeholder="Select a role" options={availableRoleOptions} />
                     </Form.Item>
                     <Form.Item>
-                        <Button type="primary" htmlType="submit" block>
+                        <Button type="primary" htmlType="submit" block loading={loading}>
                             Create User
                         </Button>
                     </Form.Item>
