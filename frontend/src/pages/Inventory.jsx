@@ -1664,7 +1664,13 @@ const duplicateItem = inventoryData.some(
                   { whitespace: true, message: "This field cannot be empty" },
                 ]}
               >
-                <Input />
+                <Select showSearch placeholder="Select staff member" optionFilterProp="children">
+                  {userOptions.map((u) => (
+                    <Select.Option key={u.uid || u.id || u.email} value={getUserDisplayName(u)}>
+                      {getUserDisplayName(u)}
+                    </Select.Option>
+                  ))}
+                </Select>
               </Form.Item>
 
               <Form.Item
@@ -1675,7 +1681,13 @@ const duplicateItem = inventoryData.some(
                   { whitespace: true, message: "This field cannot be empty" },
                 ]}
               >
-                <Input placeholder="Person returning the item" />
+                <Select showSearch placeholder="Select person returning item" optionFilterProp="children">
+                  {userOptions.map((u) => (
+                    <Select.Option key={u.uid || u.id || u.email} value={getUserDisplayName(u)}>
+                      {getUserDisplayName(u)}
+                    </Select.Option>
+                  ))}
+                </Select>
               </Form.Item>
 
               <Form.Item name="condition" label="Returned Condition">
@@ -1813,7 +1825,13 @@ const duplicateItem = inventoryData.some(
                   { whitespace: true, message: "This field cannot be empty" },
                 ]}
               >
-                <Input />
+              <Select showSearch placeholder="Select staff member" optionFilterProp="children">
+                {userOptions.map((u) => (
+                  <Select.Option key={u.uid || u.id || u.email} value={getUserDisplayName(u)}>
+                    {getUserDisplayName(u)}
+                  </Select.Option>
+                ))}
+              </Select>
               </Form.Item>
 
               <Form.Item
@@ -1824,7 +1842,13 @@ const duplicateItem = inventoryData.some(
                   { whitespace: true, message: "This field cannot be empty" },
                 ]}
               >
-                <Input placeholder="Person returning the asset" />
+              <Select showSearch placeholder="Select person returning item" optionFilterProp="children">
+                {userOptions.map((u) => (
+                  <Select.Option key={u.uid || u.id || u.email} value={getUserDisplayName(u)}>
+                    {getUserDisplayName(u)}
+                  </Select.Option>
+                ))}
+              </Select>
               </Form.Item>
 
               <Form.Item
