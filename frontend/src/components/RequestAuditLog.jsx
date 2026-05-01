@@ -28,14 +28,18 @@ const RequestAuditLog = ({ requestId, userMap }) => {
         const config = AUDIT_ACTION_MAP[action];
 
         if (!config) {
+            const humanLabel = action 
+                ? action.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+                : 'Unknown Action';
+
             return { 
-                label: action?.replace(/_/g, ' ').toUpperCase() || 'UNKNOWN', 
+                label: humanLabel,
                 color: palette._default 
             };
         }
 
         return { 
-            label: config.label.toUpperCase(), 
+            label: config.label, 
             color: palette[config.colorKey] 
         };
     };

@@ -130,7 +130,7 @@ export default function Accounts() {
             setAccounts(data);
         } catch (err) {
             console.error("Error fetching accounts:", err);
-            message.error("Could not load accounts.");
+            message.error("We're having trouble loading the accounts. Please refresh or try again later.");
         } finally {
             setLoading(false);
         }
@@ -152,6 +152,7 @@ export default function Accounts() {
             setUserRoleMap(roleMap);
         } catch (err) {
             console.error("Failed to fetch users:", err);
+            message.warning("We couldn't load the faculty list. You might not be able to assign an owner right now.");
         }
     };
 
@@ -174,7 +175,7 @@ export default function Accounts() {
             fetchAccounts();
         } catch (err) {
             console.error("Delete error:", err);
-            message.error(err.message || "Could not delete account. Try again.");
+            message.error("Something went wrong while trying to delete the account. The backend might be down—please try again in a few minutes.");
         }
     };
 
@@ -270,7 +271,7 @@ export default function Accounts() {
             fetchAccounts();
         } catch (err) {
             console.error("Submit error:", err);
-            if (err.message) message.error(err.message);
+            message.error("We couldn't save your changes. Please check your connection and try again.");
         }
     };
 
@@ -301,7 +302,7 @@ export default function Accounts() {
             form.setFieldsValue({ ownerID: newUser.id });
         } catch (err) {
             console.error("User creation error:", err);
-            message.error(err.message || "Could not create user.");
+            message.error("We couldn't create the user profile. If the problem persists, the system might be undergoing maintenance.");
         } finally {
             setUserCreating(false);
         }

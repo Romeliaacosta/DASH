@@ -1,7 +1,7 @@
 /*this page is for margot or admin users to be able to view the progress of any new hires as they
 check off tasks on their page */
 import { useEffect, useState } from "react";
-import { Card, Table, Tag, Progress, Typography, Space, Input } from "antd";
+import { Card, Table, Tag, Progress, Typography, Space, Input, message } from "antd";
 import { SearchOutlined, CheckCircleOutlined, ClockCircleOutlined, DashboardOutlined } from "@ant-design/icons";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../config/firebaseConfig.js";
@@ -17,7 +17,7 @@ export default function NewHireProgress() {
     const fetchNewHires = async () => {
       try {
         //querying for users who are tagged as 'new_hire'
-        const q = query(collection(db, "users"), where("role", "==", "new_hire"));
+        const q = query(collection(db, "users"), where("role", "==", "new_hire"), where("isActive", "==", true));
         const querySnapshot = await getDocs(q);
         
         const data = querySnapshot.docs.map(doc => ({
@@ -28,6 +28,7 @@ export default function NewHireProgress() {
         setUsers(data);
       } catch (err) {
         console.error("Error fetching onboarding data:", err);
+        message.error("We couldn't load the onboarding progress list. Please try refreshing the page.");
       } finally {
         setLoading(false);
       }
@@ -109,6 +110,8 @@ export default function NewHireProgress() {
           loading={loading}
           pagination={{ pageSize: 10 }}
           scroll={{ x:800 }}
+          //if query worked but there are no new hires
+          locale ={{emptyText: searchText ? "No new hires match your search." : "No new hires are currently in the onboarding process."}}
         />
       </Card>
     </div>

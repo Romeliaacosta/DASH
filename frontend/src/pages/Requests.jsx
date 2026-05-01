@@ -452,6 +452,8 @@ const Requests = () => {
             style: { cursor: "pointer" },
           })}
           scroll={{ x: 800 }}
+          //if table is empty
+          locale={{emptyText: "It looks like there are no requests!"}}
         />
       </Card>
     </div>

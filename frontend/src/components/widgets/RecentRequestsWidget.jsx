@@ -2,7 +2,7 @@
 // Admin and front_desk see all requests across the department.
 // Faculty and new_hire only see their own submissions.
 import { useEffect, useState } from "react";
-import { Button, Card, Divider, Space, Spin, Tag, Typography } from "antd";
+import { Button, Card, Divider, Space, Spin, Tag, Typography, message } from "antd";
 import { EyeOutlined } from "@ant-design/icons";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
@@ -86,6 +86,8 @@ export default function RecentRequestsWidget() {
         setUserMap(map);
       } catch (err) {
         console.error("RecentRequestsWidget user fetch error:", err);
+        message.error("We're having trouble loading your recent requests feed.");
+        setRequests([]);
       }
     };
     fetchUsers();
@@ -173,7 +175,7 @@ export default function RecentRequestsWidget() {
           </div>
         ))
       ) : (
-        <Text type="secondary">No requests found</Text>
+        <Text type="secondary">No requests found. If you just submitted one, try refreshing in a few seconds.</Text>
       )}
     </Card>
   );

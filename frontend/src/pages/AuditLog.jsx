@@ -1,7 +1,7 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
 // Sprint 6 TODO: add date range filter and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Card, Input, Button, theme } from 'antd';
+import { Table, Tag, Typography, Card, Input, Button, theme, message } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
@@ -66,6 +66,7 @@ const AuditLog = () => {
                 setLogs(entries);
             } catch (err) {
                 console.error('AuditLog fetch error:', err);
+                message.error("We couldn't retrieve the activity logs. The database might be temporarily unavailable.");
                 setLogs([]);
             } finally {
                 setLoading(false);
@@ -196,6 +197,8 @@ const AuditLog = () => {
                     pagination={tableParams.pagination}
                     onChange={(pagination) => setTableParams({ pagination })}
                     scroll={{ x: 900 }}
+                    //if table is empty
+                    locale={{ emptyText: 'No activity records found. If you expected data, the system may be offline.' }}
                 />
             </Card>
         </div>

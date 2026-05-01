@@ -52,6 +52,17 @@ export default function Dashboard() {
     user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
 
   const widgets = roleConfig[role]?.dashboardWidgets || [];
+  //if a user's role isn't loaded and widgets is an empty array
+  if (role && widgets.length === 0) {
+  return (
+    <div style={{ padding: 40, textAlign: 'center' }}>
+      <Text type="secondary">
+        We couldn't find any dashboard settings for your account level. 
+        Please contact support to make sure your profile is set up correctly.
+      </Text>
+    </div>
+  );
+}
 
   return (
     <div style={{ padding: 16 }}>
