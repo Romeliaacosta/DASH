@@ -231,6 +231,38 @@ gcloud run deploy dash-backend \
 
 After deployment, `gcloud` prints the service URL (something like `https://dash-backend-xxxxx-uc.a.run.app`). You generally do not need this URL directly because Firebase Hosting routes `/api/**` traffic to Cloud Run automatically.
 
+### Cold Start Mitigation
+
+By default, Cloud Run scales `dash-backend` down to zero when nobody is hitting it. The first request after the service has been idle for a while has to spin up a new container, which takes 5-15 seconds. In the UI this shows up as a slow login screen or a slow first dashboard load.
+
+To keep one instance warm at all times, set `--min-instances=1`:
+
+```bash
+gcloud run services update dash-backend \
+  --region=us-central1 \
+  --min-instances=1
+```
+
+After this, the first user to hit the API after a quiet period gets a normal response instead of a 10-second wait. The change has no effect on subsequent requests, since Cloud Run was already keeping a warm instance for those.
+
+**Cost:** Around $5/month with the default CPU-throttling setting. Cloud Run only bills full CPU during request handling, so the idle warm instance is charged at the lower idle rate. Memory is billed continuously while the instance is up. It is a small recurring cost but not free, so flag it in the team budget before turning it on.
+
+**Rollback:** To turn the warm instance off again (for example during a quiet stretch when nobody is using the app), set min-instances back to zero:
+
+```bash
+gcloud run services update dash-backend \
+  --region=us-central1 \
+  --min-instances=0
+```
+
+You can confirm the current value with:
+
+```bash
+gcloud run services describe dash-backend \
+  --region=us-central1 \
+  --format="value(spec.template.metadata.annotations.'autoscaling.knative.dev/minScale')"
+```
+
 ### Verify the Deployment
 
 1. Open **https://dash-utep26.web.app** and confirm the login page loads.
