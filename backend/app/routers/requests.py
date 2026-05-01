@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Header, Body
 from firebase_admin import auth as firebase_auth
 from typing import Optional
+from app.services.request_validation import validate_request
 
 from datetime import datetime, timezone
 
@@ -112,6 +113,19 @@ def _get_user_role(uid: str) -> str:
 
 
 #routes
+
+@router.post("/validate")
+def validate_request_endpoint(
+    data: dict,
+    authorization: Optional[str] = Header(default=None),
+):
+    get_current_user(authorization)
+    warnings = validate_request(
+        data.get("form_type", ""),
+        data.get("fields", {}),
+        data.get("documents", []),
+    )
+    return {"warnings": warnings}
 
 @router.post("/{request_type}", status_code=201)
 def submit_request(request_type: str, data: BaseRequest, authorization: Optional[str] = Header(default=None)):

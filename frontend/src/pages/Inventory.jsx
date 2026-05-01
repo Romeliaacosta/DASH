@@ -520,10 +520,9 @@ const duplicateItem = inventoryData.some(
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        message.error(data.detail || data.message || "Failed to add item");
+        const errorData = await response.json();
+        message.error(errorData.detail || "Failed to add item");
         return;
       }
 
@@ -756,8 +755,6 @@ const duplicateItem = inventoryData.some(
         }
       );
 
-      const data = await response.json();
-
       if (!response.ok) {
         message.error("Oops! We couldn't check that back in. Try again in a few seconds.");
         return;
@@ -895,8 +892,6 @@ const duplicateItem = inventoryData.some(
           notes: values.notes?.trim() || "",
         }),
       });
-
-      const data = await response.json();
 
       if (!response.ok) {
         message.error("System error: We couldn't assign this asset. The record might be currently locked.");

@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined, UploadOutlined} from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, InputNumber, Radio, DatePicker, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import dayjs from 'dayjs';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined,
+     CommentOutlined, HistoryOutlined, UploadOutlined, WarningOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS} from '../contexts/ThemeContext';
+import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS, WARNING_COLOR} from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
 import {uploadSupportingDocs} from '../utils/UploadDoc';
@@ -51,6 +53,7 @@ const RequestDetailsPage = () => {
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
     const [newDocs, setNewDocs] = useState([]);
+    const [warningsModalOpen, setWarningsModalOpen] = useState(false);
 
     //checks if any edits or new documents exist
     const hasUnsavedChanges = () => {
@@ -234,17 +237,22 @@ const RequestDetailsPage = () => {
     };
 
     //handle approval or rejection logic through backend (backend already logs via log_activity)
-    const handleAction = async (action, message = '') => {
+    const handleAction = async (action, actionMsg = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`/api/requests/${requestId}/${action}`, {
+            const response = await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ message }),
+                body: JSON.stringify({ message: actionMsg }),
             });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                message.error(errBody.detail || `Failed to ${action.replace('_', ' ')} request.`);
+                return;
+            }
             navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
@@ -256,7 +264,7 @@ const RequestDetailsPage = () => {
     const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded', 'validation_warnings', 'validation_warnings_acknowledged']);
 
     const updateFieldComment = (field, value) => {
         setEditedRequest({
@@ -269,15 +277,16 @@ const RequestDetailsPage = () => {
     };
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    // type-specific keys are always included (even if missing from the doc) so legacy requests created before a schema change can still be edited.
     const getOrderedEntries = () => {
         if (!editedRequest) return [];
-        
+
         //filter out the internal fields and the comments object itself
         const internalKeys = new Set([...hiddenFields, 'field_comments']);
         const allKeys = Object.keys(editedRequest).filter(k => !internalKeys.has(k));
-        
+
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
-        
+
         //define common order
         const commonOrder = [
             'request_id',
@@ -293,7 +302,7 @@ const RequestDetailsPage = () => {
 
         const ordered = [
             ...commonOrder.filter(k => allKeys.includes(k)),
-            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys,
             ...extraKeys,
         ];
 
@@ -566,6 +575,49 @@ const RequestDetailsPage = () => {
                     style={{ marginBottom: '24px' }}
                 />
             )}
+            
+            {/* Validation warnings banner — shown when submitter acknowledged warnings */}
+            {request?.validation_warnings?.length > 0 && (
+                <>
+                    <Alert
+                        style={{ marginBottom: '24px' }}
+                        type="warning"
+                        showIcon
+                        closable
+                        message="Potential Issues Flagged"
+                        description={`Submitter acknowledged ${request.validation_warnings.length} potential issue${request.validation_warnings.length > 1 ? 's' : ''} before submitting.`}
+                        action={
+                            <Button size="small" onClick={() => setWarningsModalOpen(true)} style={{ alignSelf: 'center' }}>
+                                View Details
+                            </Button>
+                        }
+                    />
+
+                    <Modal
+                        title={
+                            <span>
+                                <WarningOutlined style={{ color: WARNING_COLOR, marginRight: 8 }} />
+                                Acknowledged Issues
+                            </span>
+                        }
+                        open={warningsModalOpen}
+                        onCancel={() => setWarningsModalOpen(false)}
+                        footer={<Button onClick={() => setWarningsModalOpen(false)}>Close</Button>}
+                        width={520}
+                    >
+                        <ul style={{ paddingLeft: 16, marginTop: 8 }}>
+                            {request.validation_warnings.map((w, i) => (
+                                <li key={i} style={{ marginBottom: 6 }}>
+                                    <Text strong style={{ textTransform: 'capitalize' }}>
+                                        {w.field?.replace(/_/g, ' ')}:
+                                    </Text>{' '}
+                                    <Text>{w.issue}</Text>
+                                </li>
+                            ))}
+                        </ul>
+                    </Modal>
+                </>
+            )}
 
                 {/* displaying request fields */}
                 <Descriptions bordered column={1} size="large" labelStyle={{width: '350px', fontSize: '16px', fontWeight: '600', padding: '16px 24px'}} 
@@ -655,12 +707,25 @@ const RequestDetailsPage = () => {
                                                         options={subOptions}
                                                     />
                                                 );
-                                            })() : (
-                                                <Input
-                                                    value={value}
-                                                    onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
-                                                />
-                                            )
+                                            })() : (() => {
+                                                // pick an editor that matches the form-config field type
+                                                const f = (config?.fields || []).find(f => f.name === key);
+                                                const setVal = (v) => setEditedRequest({ ...editedRequest, [key]: v });
+                                                if (f?.type === 'number')
+                                                    return <InputNumber value={value ?? null} min={0} style={{width:'100%'}}
+                                                                        placeholder={f.placeholder} onChange={setVal} />;
+                                                if (f?.type === 'textarea')
+                                                    return <TextArea value={value ?? ''} rows={f.rows || 4}
+                                                                     placeholder={f.placeholder} onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'radio')
+                                                    return <Radio.Group value={value} optionType="button" options={f.options}
+                                                                        onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'date')
+                                                    return <DatePicker value={value ? dayjs(value) : null} style={{width:'100%'}}
+                                                                       onChange={(d) => setVal(d ? d.toISOString() : null)} />;
+                                                return <Input value={value ?? ''} placeholder={f?.placeholder}
+                                                              onChange={(e) => setVal(e.target.value)} />;
+                                            })()
                                         ) : (
                                             isTimestamp ? value.toDate().toLocaleDateString() :
                                             (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
