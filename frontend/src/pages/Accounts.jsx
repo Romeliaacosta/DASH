@@ -704,9 +704,6 @@ export default function Accounts() {
                         <Select placeholder="Select role"
                             options={[
                                 { value: "faculty", label: "Faculty" },
-                                { value: "front_desk", label: "Front Desk" },
-                                { value: "admin", label: "Admin" },
-                                { value: "new_hire", label: "New Hire" },
                             ]}
                         />
                     </Form.Item>
