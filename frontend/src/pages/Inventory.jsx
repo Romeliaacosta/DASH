@@ -319,7 +319,7 @@ export default function Inventory() {
       const data = await response.json();
 
       if (!response.ok) {
-        message.error(data.detail || data.message || "Failed to load inventory");
+        message.error("We couldn't grab the inventory list. The backend might be down—please try again later.");
         setInventoryData([]);
         return;
       }
@@ -349,7 +349,7 @@ export default function Inventory() {
       const data = await response.json();
 
       if (!response.ok) {
-        message.error(data.detail || data.message || "Failed to load checkout history");
+        message.error("The checkout logs are taking a break. We can't see recent history right now.");
         setCheckoutHistory([]);
         return;
       }
@@ -520,10 +520,9 @@ const duplicateItem = inventoryData.some(
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        message.error(data.detail || data.message || "Failed to add item");
+        const errorData = await response.json();
+        message.error(errorData.detail || "Failed to add item");
         return;
       }
 
@@ -680,7 +679,7 @@ const duplicateItem = inventoryData.some(
       const data = await response.json();
 
       if (!response.ok) {
-        message.error(data.detail || data.message || "Checkout failed");
+        message.error("We couldn't process this checkout. Please make sure the quantity is still available.");
         return;
       }
 
@@ -756,10 +755,8 @@ const duplicateItem = inventoryData.some(
         }
       );
 
-      const data = await response.json();
-
       if (!response.ok) {
-        message.error(data.detail || data.message || "Check-in failed");
+        message.error("Oops! We couldn't check that back in. Try again in a few seconds.");
         return;
       }
 
@@ -896,10 +893,8 @@ const duplicateItem = inventoryData.some(
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        message.error(data.detail || data.message || "Asset checkout failed");
+        message.error("System error: We couldn't assign this asset. The record might be currently locked.");
         return;
       }
 

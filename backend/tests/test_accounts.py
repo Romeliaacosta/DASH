@@ -65,7 +65,7 @@ def mock_firebase_auth():
     def _verify(token, **kwargs):
         if "faculty" in token:
             return {"uid": MOCK_FACULTY_UID}
-        return {"uid":MOCK_ADMIN_UID}
+        return {"uid": MOCK_ADMIN_UID}
     with patch("firebase_admin.auth.verify_id_token", side_effect=_verify):
         yield
 
@@ -212,9 +212,7 @@ class TestUpdateAccount:
     def test_admin_can_update_account_name(self, mock_db):
         """Admin should be able to rename an existing account."""
         existing = _make_doc("acc-1", {**SAMPLE_ACCOUNT})
-        mock_db.collection.return_value.document.return_value.get.return_value = existing
-        mock_db.collection.return_value.document.return_value.get.side_effect = None
- 
+
         # Two .get() calls happen: role lookup + account fetch — set up both
         doc_mock = mock_db.collection.return_value.document.return_value
         doc_mock.get.side_effect = [

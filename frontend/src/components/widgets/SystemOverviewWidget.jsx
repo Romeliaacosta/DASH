@@ -1,7 +1,7 @@
 // SystemOverviewWidget — superuser-only dashboard card showing user and request
 // counts at a glance. Gives the superuser a quick picture of system health.
 import { useEffect, useState } from "react";
-import { Card, Col, Row, Spin, Statistic, Typography, theme } from "antd";
+import { Card, Col, Row, Spin, Statistic, Typography, theme, message } from "antd";
 import { TeamOutlined, FileTextOutlined, CheckCircleOutlined, StopOutlined } from "@ant-design/icons";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
@@ -53,6 +53,8 @@ export default function SystemOverviewWidget() {
                 });
             } catch (err) {
                 console.error("SystemOverviewWidget fetch error:", err);
+                message.error("We couldn't aggregate the system metrics. Please check your connection to the database.");
+                setStats(null);
             } finally {
                 setLoading(false);
             }
@@ -72,6 +74,20 @@ export default function SystemOverviewWidget() {
         return (
             <Card title="System Overview">
                 <div style={{ textAlign: "center", padding: 24 }}><Spin /></div>
+            </Card>
+        );
+    }
+    //if stats is null due to an error
+    if (!stats) {
+        return (
+            <Card title="System Overview">
+                <div style={{ textAlign: "center", padding: 24 }}>
+                    <Text type="danger">Metrics unavailable</Text>
+                    <br />
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                        The system had trouble summarizing the data. Try refreshing the page.
+                    </Text>
+                </div>
             </Card>
         );
     }

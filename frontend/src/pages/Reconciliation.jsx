@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin } from "antd";
+import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin, message } from "antd";
 import { DollarOutlined, BankOutlined, FundOutlined, WalletOutlined } from "@ant-design/icons";
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, getDocs } from "firebase/firestore";
@@ -47,8 +47,16 @@ export default function Reconciliation() {
                     getDocs(collection(db, "users")),
                 ]);
 
-                if (acctRes.ok) setAccounts(await acctRes.json());
-                if (txRes.ok) setTransactions(await txRes.json());
+                if (acctRes.ok) {
+                    setAccounts(await acctRes.json());
+                } else {
+                    message.warning("We could load your user list, but the account balances are currently unavailable.");
+                }
+                if (txRes.ok) {
+                    setTransactions(await txRes.json());
+                } else {
+                    message.info("Heads up: We couldn't load the transaction history for these accounts yet.");
+                }
 
                 const map = {};
                 usersSnap.docs.forEach((doc) => {
@@ -60,6 +68,9 @@ export default function Reconciliation() {
                 setUserMap(map);
             } catch (err) {
                 console.error("Failed to fetch reconciliation data:", err);
+                message.error("We're having trouble reaching the financial records. Please check your connection and try again.");
+                setAccounts([]);
+                setTransactions([]);
             } finally {
                 setLoading(false);
             }
@@ -179,7 +190,10 @@ export default function Reconciliation() {
     if (loading) {
         return (
             <div style={{ textAlign: "center", padding: 80 }}>
-                <Spin size="large" />
+                <Spin size="large" tip="Calculating balances and gathering history..."/>
+                <div style={{ marginTop: 16 }}>
+                    <Text type="secondary">This might take a second if you have a lot of transactions.</Text>
+                </div>
             </div>
         );
     }
@@ -226,6 +240,8 @@ export default function Reconciliation() {
                     columns={accountColumns}
                     dataSource={accountsWithParentIds}
                     rowKey="id"
+                    //if page loads but there are no accounts
+                    locale={{emptyText: "No accounts found. Once an admin sets up funding, they'll show up here for reconciliation."}}
                     pagination={{ pageSize: 10 }}
                     scroll={{ x: 800 }}
                     expandable={{

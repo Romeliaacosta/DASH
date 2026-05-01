@@ -13,9 +13,12 @@ export default function AccountBalanceWidget() {
           and a way to manually adjust it after submitting a request */}
       <Empty
         description={
-          <Text type="secondary">
-            Fund account management coming soon.
-          </Text>
+          <div style={{ textAlign: 'center' }}>
+            <Text strong style={{ display: 'block' }}>Coming Soon!</Text>
+            <Text type="secondary">
+              We are working on a way for you to track your fund balances directly here.
+            </Text>
+          </div>
         }
       />
     </Card>
