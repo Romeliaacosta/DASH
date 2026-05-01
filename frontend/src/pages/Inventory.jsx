@@ -526,12 +526,6 @@ const duplicateItem = inventoryData.some(
         return;
       }
 
-      if (!response.ok) {
-        const errorData = await response.json(); 
-        message.error(errorData.detail || "Failed to add item");
-        return;
-      }
-
       message.success("Item added");
       addForm.resetFields();
       setAddCategory("");

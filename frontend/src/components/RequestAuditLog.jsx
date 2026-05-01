@@ -13,6 +13,9 @@ const AUDIT_ACTION_MAP = {
     request_comment_added:  { label: 'Comment Added',   colorKey: 'pending_info' },
 };
 
+// Actions hidden from the filter dropdown but still rendered with their label/color above.
+const HIDDEN_FILTER_ACTIONS = new Set(['request_status_changed']);
+
 const RequestAuditLog = ({ requestId, userMap }) => {
     const { isDark } = useThemeMode();
     const [logs, setLogs] = useState([]);
@@ -76,6 +79,7 @@ const RequestAuditLog = ({ requestId, userMap }) => {
         value: uid 
     }));
     const actionFilters = Object.entries(AUDIT_ACTION_MAP)
+        .filter(([key]) => !HIDDEN_FILTER_ACTIONS.has(key))
         .map(([key, val]) => ({
             text: val.label,
             value: key
