@@ -304,6 +304,7 @@ const Requests = () => {
         { text: "Submitted for Processing", value: "submitted_for_processing" },
         { text: "Completed", value: "completed" },
         { text: "Rejected", value: "rejected" },
+        { text: "Updated by Requester", value: "updated_by_requester" },
       ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
