@@ -4,8 +4,8 @@ from app.main import app
 
 client = TestClient(app)
 
-
-def test_missing_authorization_header():
+@patch("app.routers.requests.log_activity")
+def test_missing_authorization_header(mock_log):
     response = client.post(
         "/api/requests/equipment",
         json={
@@ -18,8 +18,8 @@ def test_missing_authorization_header():
     assert response.status_code == 401
     assert "Authorization header missing" in response.json()["detail"]
 
-
-def test_invalid_authorization_format():
+@patch("app.routers.requests.log_activity")
+def test_invalid_authorization_format(mock_log):
     response = client.post(
         "/api/requests/equipment",
         json={
@@ -34,9 +34,10 @@ def test_invalid_authorization_format():
     assert "Invalid authorization header format" in response.json()["detail"]
 
 
+@patch("app.routers.requests.log_activity")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
 @patch("app.routers.requests.create_request")
-def test_valid_token_allows_request_submission(mock_create_request, mock_verify_token):
+def test_valid_token_allows_request_submission(mock_create_request, mock_verify_token, mock_log):
     mock_verify_token.return_value = {"uid": "user-123"}
     mock_create_request.return_value = "request-001"
 
@@ -75,10 +76,10 @@ def test_invalid_token_rejected(mock_verify_token):
     assert "Invalid or expired token" in response.json()["detail"]
 
 
-
+@patch("app.routers.requests.log_activity")
 @patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
-def test_non_admin_cannot_update_status(mock_verify_token, mock_db):
+def test_non_admin_cannot_update_status(mock_verify_token, mock_db, mock_log):
     mock_verify_token.return_value = {"uid": "user-123"}
 
     # mock Firestore document exists
@@ -100,12 +101,12 @@ def test_non_admin_cannot_update_status(mock_verify_token, mock_db):
 
     assert response.status_code == 403
 
-
+@patch("app.routers.requests.log_activity")
 @patch("app.routers.requests._debit_on_approval")
 @patch("app.routers.requests.get_firestore_client")
 @patch("app.routers.requests.firebase_auth.verify_id_token")
 @patch("app.routers.requests.update_request_status")
-def test_admin_can_update_status(mock_update, mock_verify_token, mock_db, mock_debit):
+def test_admin_can_update_status(mock_update, mock_verify_token, mock_db, mock_debit, mock_log):
     mock_verify_token.return_value = {"uid": "admin-123"}
 
     # mock Firestore document exists

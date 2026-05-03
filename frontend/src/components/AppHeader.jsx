@@ -125,8 +125,14 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
         return {
             items: [{
                 key: 'view',
-                label: 'View My Notifications',
-                onClick: () => navigate(role === 'front_desk' ? '/requests?filter=assignedMe' : '/requests?filter=myRequests')
+                label: role === 'faculty' ? 'View My Updates' : 'View My Notifications',
+                onClick: () => {
+                    const filter = (role === 'faculty' || role === 'front_desk') 
+                        ? 'actionRequired' 
+                        : 'assignedMe';
+                    
+                    navigate(`/requests?filter=${filter}`);
+                }
             }]
         };
     };
