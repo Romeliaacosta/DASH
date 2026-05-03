@@ -30,4 +30,5 @@ def test_submit_request_valid_payload(mock_create_request, mock_verify_token, mo
 
     assert response.status_code == 201
     assert response.json()["id"] == "request-001"
+    assert response.json()["message"] == "Request submitted successfully."
     assert mock_log.called
