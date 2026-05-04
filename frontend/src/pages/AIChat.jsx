@@ -22,6 +22,9 @@ const AIChat = () => {
     const [inputValue, setInputValue] = useState('');
     const listRef = useRef(null);
     const fileInputRef = useRef(null);
+    // Tracks whether the user is near the bottom right before a new message lands.
+    // Updated by a scroll listener so we know the user's intent BEFORE the bubble grows the list.
+    const isNearBottomRef = useRef(true);
     
     //pending file selected, not yet sent in message
     const [pendingFile, setPendingFile] = useState(null);
@@ -182,25 +185,35 @@ const AIChat = () => {
         ...messages,
     ];
 
+    // Listen for scrolls so we always know whether the user is near the bottom
+    // right before a new bubble arrives. Without this, computing distance-from-bottom
+    // inside the message effect is wrong: scrollTop stays at the old bottom while
+    // scrollHeight jumps up by the new bubble's height, so the distance reads as
+    // ~bubbleHeight and tall AI responses look indistinguishable from a manual scroll-up.
+    useEffect(() => {
+        const native = listRef.current?.nativeElement;
+        if (!native) return;
+        const handler = () => {
+            isNearBottomRef.current =
+                native.scrollHeight - native.scrollTop - native.clientHeight < 100;
+        };
+        native.addEventListener('scroll', handler);
+        return () => native.removeEventListener('scroll', handler);
+    }, []);
+
     // Auto-scroll to the latest bubble using Bubble.List's imperative scrollTo API.
     // Skip the initial render — only the hello bubble exists at mount and Bubble.List's
     // internal scroll container isn't ready yet, so calling scrollTo throws.
-    // The try/catch is a safety net for any future timing edge case.
     useEffect(() => {
         if (messages.length === 0) return;
+        if (!isNearBottomRef.current) return;
         const list = listRef.current;
         if (!list) return;
-        const native = list.nativeElement;
-        const distanceFromBottom = native
-            ? native.scrollHeight - native.scrollTop - native.clientHeight
-            : 0;
-        if (distanceFromBottom < 200) {
-            const lastKey = bubbleItems[bubbleItems.length - 1].key;
-            try {
-                list.scrollTo({ key: lastKey, block: 'end' });
-            } catch {
-                // Bubble.List internals not ready — next render will handle it.
-            }
+        const lastKey = bubbleItems[bubbleItems.length - 1].key;
+        try {
+            list.scrollTo({ key: lastKey, block: 'end' });
+        } catch {
+            // Bubble.List internals not ready — next render will handle it.
         }
     }, [messages, loading]);
 
