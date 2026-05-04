@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Table, Tag, Typography, Card, Row, Col, Statistic, Spin, message } from "antd";
+import { Table, Tag, Typography, Card, Row, Col, Space, Spin, theme, message } from "antd";
 import { DollarOutlined, BankOutlined, FundOutlined, WalletOutlined } from "@ant-design/icons";
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, getDocs } from "firebase/firestore";
@@ -27,6 +27,7 @@ const computeStatus = (balance, allocated) => {
 
 export default function Reconciliation() {
     const { isDark } = useThemeMode();
+    const { token } = theme.useToken();
     const navigate = useNavigate();
     const [accounts, setAccounts] = useState([]);
     const [transactions, setTransactions] = useState([]);
@@ -205,33 +206,55 @@ export default function Reconciliation() {
                 <Text type="secondary">Account balances and approved expense history</Text>
             </div>
 
-            {/* Summary cards */}
+            {/* Summary cards — single column on xs, 2x2 on sm/md, 4-across on lg+ */}
             <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-                <Col xs={12} sm={6}>
-                    <Card size="small">
-                        <Statistic title="Total Accounts" value={accounts.length} prefix={<BankOutlined />} />
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6}>
-                    <Card size="small">
-                        <Statistic title="Initial Funding" value={totalInitial} prefix={<FundOutlined />}
-                            precision={2} formatter={(v) => formatCurrency(v)} />
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6}>
-                    <Card size="small">
-                        <Statistic title="Total Spent" value={totalSpent} prefix={<DollarOutlined />}
-                            precision={2} formatter={(v) => formatCurrency(v)}
-                            valueStyle={totalSpent > 0 ? { color: isDark ? "#ff7a45" : "#cf1322" } : undefined} />
-                    </Card>
-                </Col>
-                <Col xs={12} sm={6}>
-                    <Card size="small">
-                        <Statistic title="Remaining Balance" value={totalBalance} prefix={<WalletOutlined />}
-                            precision={2} formatter={(v) => formatCurrency(v)}
-                            valueStyle={totalBalance > 0 ? { color: isDark ? "#4ade80" : "#3f8600" } : { color: "#cf1322" }} />
-                    </Card>
-                </Col>
+                {[
+                    {
+                        label: "Total Accounts",
+                        icon: <BankOutlined style={{ fontSize: 20, color: token.colorPrimary }} />,
+                        value: String(accounts.length),
+                    },
+                    {
+                        label: "Initial Funding",
+                        icon: <FundOutlined style={{ fontSize: 20, color: token.colorPrimary }} />,
+                        value: formatCurrency(totalInitial),
+                    },
+                    {
+                        label: "Total Spent",
+                        icon: <DollarOutlined style={{ fontSize: 20, color: token.colorPrimary }} />,
+                        value: formatCurrency(totalSpent),
+                        valueColor: totalSpent > 0 ? (isDark ? "#ff7a45" : "#cf1322") : undefined,
+                    },
+                    {
+                        label: "Remaining Balance",
+                        icon: <WalletOutlined style={{ fontSize: 20, color: token.colorPrimary }} />,
+                        value: formatCurrency(totalBalance),
+                        valueColor: totalBalance > 0 ? (isDark ? "#4ade80" : "#3f8600") : "#cf1322",
+                    },
+                ].map((stat) => (
+                    <Col key={stat.label} xs={24} sm={12} md={12} lg={6}>
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 12,
+                                padding: "16px 20px",
+                                background: token.colorFillAlter,
+                                borderRadius: token.borderRadiusLG,
+                                border: `1px solid ${token.colorBorderSecondary}`,
+                            }}
+                        >
+                            <Space size={12} style={{ minWidth: 0 }}>
+                                {stat.icon}
+                                <Text type="secondary">{stat.label}</Text>
+                            </Space>
+                            <Text strong style={{ fontSize: 20, color: stat.valueColor }}>
+                                {stat.value}
+                            </Text>
+                        </div>
+                    </Col>
+                ))}
             </Row>
 
             {/* Accounts table with expandable sub-accounts and transactions */}
