@@ -182,20 +182,25 @@ const AIChat = () => {
         ...messages,
     ];
 
-    // Auto-scroll to the latest bubble. Bubble.List manages its own scroll container,
-    // so we use its imperative scrollTo API rather than touching scrollTop directly.
-    // The native scroll element lives on listRef.current.nativeElement — read it to
-    // skip the scroll if the user has manually scrolled up to read older messages.
+    // Auto-scroll to the latest bubble using Bubble.List's imperative scrollTo API.
+    // Skip the initial render — only the hello bubble exists at mount and Bubble.List's
+    // internal scroll container isn't ready yet, so calling scrollTo throws.
+    // The try/catch is a safety net for any future timing edge case.
     useEffect(() => {
+        if (messages.length === 0) return;
         const list = listRef.current;
-        if (!list || bubbleItems.length === 0) return;
+        if (!list) return;
         const native = list.nativeElement;
         const distanceFromBottom = native
             ? native.scrollHeight - native.scrollTop - native.clientHeight
             : 0;
         if (distanceFromBottom < 200) {
             const lastKey = bubbleItems[bubbleItems.length - 1].key;
-            list.scrollTo({ key: lastKey, block: 'end' });
+            try {
+                list.scrollTo({ key: lastKey, block: 'end' });
+            } catch {
+                // Bubble.List internals not ready — next render will handle it.
+            }
         }
     }, [messages, loading]);
 
