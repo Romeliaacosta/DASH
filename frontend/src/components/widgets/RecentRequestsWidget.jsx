@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, Divider, Space, Spin, Tag, Typography, message } from "antd";
 import { EyeOutlined } from "@ant-design/icons";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -100,17 +100,18 @@ export default function RecentRequestsWidget() {
         // Limit the view to the user's own requests for faculty and new_hire
         const isLimitedRole = role === "faculty" || role === "new_hire";
 
+        // Pull the 5 most recent from each collection at the Firestore layer.
+        // We over-fetch to 5 per collection (10 total) so the local merge can
+        // still pick a correct top-5 even when one collection dominates the other.
         const snapshots = await Promise.all(
           COLLECTIONS.map((colName) => {
+            const constraints = [];
             if (isLimitedRole && user?.uid) {
-              return getDocs(
-                query(
-                  collection(db, colName),
-                  where("requester", "==", user.uid)
-                )
-              );
+              constraints.push(where("requester", "==", user.uid));
             }
-            return getDocs(collection(db, colName));
+            constraints.push(orderBy("submitted_at", "desc"));
+            constraints.push(limit(5));
+            return getDocs(query(collection(db, colName), ...constraints));
           })
         );
 
@@ -129,14 +130,14 @@ export default function RecentRequestsWidget() {
           })
         );
 
-        // Sort by submission date so the widget shows the most recent first
+        // Local merge step: with up to 10 docs we sort once and trim to 5
         all.sort(
           (a, b) =>
             (b.submitted_at?.toDate?.() || 0) -
             (a.submitted_at?.toDate?.() || 0)
         );
 
-        setRequests(all);
+        setRequests(all.slice(0, 5));
       } catch (err) {
         console.error("RecentRequestsWidget fetch error:", err);
         setRequests([]);
@@ -148,8 +149,7 @@ export default function RecentRequestsWidget() {
     fetchRequests();
   }, [role, user?.uid]);
 
-  // Only show the 5 most recent — the full list is one click away on /requests
-  const recent = requests.slice(0, 5);
+  const recent = requests;
 
   return (
     <Card

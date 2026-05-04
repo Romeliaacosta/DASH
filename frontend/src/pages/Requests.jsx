@@ -118,49 +118,35 @@ const Requests = () => {
       } else if (activeFilter === 'open') {
           const openStatuses = ["submitted", "under_review", "submitted_for_processing"];
           if (role === "faculty" && user?.uid) {
-              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
-              const filtered = uidSnap.docs
-                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
-                  .filter((r) => openStatuses.includes(r.status));
-              setData(filtered);
-              setLoading(false);
-              return;
+              // Push both filters into Firestore so faculty stop pulling every doc they own
+              q = query(requestsRef, where("requester", "==", user.uid), where("status", "in", openStatuses));
+          } else {
+              q = query(requestsRef, where("status", "in", openStatuses));
           }
-          q = query(requestsRef, where("status", "in", openStatuses));
       } else if (activeFilter === 'needsInfo') {
           if (role === "faculty" && user?.uid) {
-              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
-              const filtered = uidSnap.docs
-                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
-                  .filter((r) => r.status === "pending_info");
-              setData(filtered);
-              setLoading(false);
-              return;
+              q = query(requestsRef, where("requester", "==", user.uid), where("status", "==", "pending_info"));
+          } else {
+              q = query(requestsRef, where("status", "==", "pending_info"));
           }
-          q = query(requestsRef, where("status", "==", "pending_info"));
       } else if (activeFilter === 'closed') {
           const closedStatuses = ["completed", "rejected", "approved"];
           if (role === "faculty" && user?.uid) {
-              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
-              const filtered = uidSnap.docs
-                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
-                  .filter((r) => closedStatuses.includes(r.status));
-              setData(filtered);
-              setLoading(false);
-              return;
+              q = query(requestsRef, where("requester", "==", user.uid), where("status", "in", closedStatuses));
+          } else {
+              q = query(requestsRef, where("status", "in", closedStatuses));
           }
-          q = query(requestsRef, where("status", "in", closedStatuses));
       } else {
           const isFaculty = role === "faculty";
           const typeValues = type ? (TYPE_QUERY_MAP[type] ?? [type]) : null;
 
           if (typeValues && isFaculty && user?.uid) {
-              const uidSnap = await getDocs(query(requestsRef, where("requester", "==", user.uid)));
-              const filtered = uidSnap.docs
-                  .map((doc) => ({ id: doc.id, ...doc.data(), originCollection: "requests" }))
-                  .filter((r) => typeValues.includes(r.request_type));
-              setData(filtered);
-              return;
+              // Combined faculty + type filter — single Firestore query instead of
+              // fetching all of the user's requests and slicing client-side
+              const typeWhere = typeValues.length > 1
+                  ? where("request_type", "in", typeValues)
+                  : where("request_type", "==", typeValues[0]);
+              q = query(requestsRef, where("requester", "==", user.uid), typeWhere);
           } else if (typeValues) {
               q = query(requestsRef, where("request_type", typeValues.length > 1 ? "in" : "==", typeValues.length > 1 ? typeValues : typeValues[0]));
           } else if (isFaculty && user?.uid) {
