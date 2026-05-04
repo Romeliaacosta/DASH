@@ -10,26 +10,36 @@ import { useThemeMode, ACTION_COLORS } from "../../contexts/ThemeContext";
 
 const { Text } = Typography;
 
+// Mirror of the full map in pages/AuditLog.jsx — keep these in sync until
+// we extract a shared module.
 const ACTION_CONFIG = {
     // User management
-    user_created:                { category: "created", label: "User Created" },
-    user_updated:                { category: "updated", label: "User Updated" },
-    user_disabled:               { category: "deleted", label: "User Disabled" },
+    user_created:                    { category: "created", label: "User Created" },
+    user_updated:                    { category: "updated", label: "User Updated" },
+    user_disabled:                   { category: "deleted", label: "User Disabled" },
     // Requests
-    request_created:             { category: "created", label: "Request Created" },
-    request_updated:             { category: "updated", label: "Request Updated" },
-    request_approved:            { category: "created", label: "Request Approved" },
-    request_rejected:            { category: "deleted", label: "Request Rejected" },
-    request_status_changed:      { category: "updated", label: "Request Status Changed" },
-    request_comment_added:       { category: "comment", label: "Comment Added" },
+    request_created:                 { category: "created", label: "Request Created" },
+    request_updated:                 { category: "updated", label: "Request Updated" },
+    request_approved:                { category: "created", label: "Request Approved" },
+    request_rejected:                { category: "deleted", label: "Request Rejected" },
+    request_status_changed:          { category: "updated", label: "Request Status Changed" },
+    request_comment_added:           { category: "comment", label: "Comment Added" },
     // Accounts
-    account_created:             { category: "created", label: "Account Created" },
-    account_updated:             { category: "updated", label: "Account Updated" },
-    account_deleted:             { category: "deleted", label: "Account Deleted" },
+    account_created:                 { category: "created", label: "Account Created" },
+    account_updated:                 { category: "updated", label: "Account Updated" },
+    account_deleted:                 { category: "deleted", label: "Account Deleted" },
+    account_credited:                { category: "created", label: "Account Credited" },
+    account_debited:                 { category: "updated", label: "Account Debited" },
     // Inventory
-    inventory_item_added:        { category: "created", label: "Inventory Added" },
-    inventory_item_updated:      { category: "updated", label: "Inventory Updated" },
-    inventory_item_deleted:      { category: "deleted", label: "Inventory Deleted" },
+    inventory_item_created:          { category: "created", label: "Inventory Item Created" },
+    inventory_item_updated:          { category: "updated", label: "Inventory Item Updated" },
+    inventory_item_deleted:          { category: "deleted", label: "Inventory Item Deleted" },
+    inventory_asset_created:         { category: "created", label: "Asset Created" },
+    inventory_asset_deleted:         { category: "deleted", label: "Asset Deleted" },
+    inventory_asset_checked_in:      { category: "updated", label: "Asset Checked In" },
+    inventory_asset_checked_out:     { category: "updated", label: "Asset Checked Out" },
+    inventory_quantity_checked_in:   { category: "updated", label: "Quantity Checked In" },
+    inventory_quantity_checked_out:  { category: "updated", label: "Quantity Checked Out" },
 };
 
 export default function AuditLogWidget() {
