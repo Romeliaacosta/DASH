@@ -55,6 +55,14 @@
         { "fieldPath": "requester", "order": "ASCENDING" },
         { "fieldPath": "request_type", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "activity_log",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "targetUid", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
