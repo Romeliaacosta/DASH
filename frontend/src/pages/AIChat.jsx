@@ -1,4 +1,4 @@
-import { useState, useRef} from 'react';
+import { useState, useRef, useEffect} from 'react';
 import { Bubble, Sender} from '@ant-design/x';
 import { Tag, Typography, Avatar, theme, message} from 'antd';
 import { FormOutlined, PaperClipOutlined} from '@ant-design/icons';
@@ -21,7 +21,19 @@ const AIChat = () => {
     const [loading, setLoading] = useState(false);
     const [inputValue, setInputValue] = useState('');
     const listRef = useRef(null);
+    const scrollContainerRef = useRef(null);
     const fileInputRef = useRef(null);
+
+    // Auto-scroll to the bottom when a new message arrives, but only if the user
+    // is already near the bottom — leaves them alone if they've scrolled up to read history.
+    useEffect(() => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+        const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+        if (distanceFromBottom < 150) {
+            el.scrollTop = el.scrollHeight;
+        }
+    }, [messages, loading]);
     
     //pending file selected, not yet sent in message
     const [pendingFile, setPendingFile] = useState(null);
@@ -247,7 +259,7 @@ const AIChat = () => {
                 </div>
 
                 {/* Message list */}
-                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px' }}>
+                <div ref={scrollContainerRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px' }}>
                     <Bubble.List
                         ref={listRef}
                         items={bubbleItems}
