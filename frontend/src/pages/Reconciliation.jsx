@@ -236,20 +236,20 @@ export default function Reconciliation() {
                         <div
                             style={{
                                 display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: 12,
+                                flexDirection: "column",
+                                gap: 8,
                                 padding: "16px 20px",
+                                height: "100%",
                                 background: token.colorFillAlter,
                                 borderRadius: token.borderRadiusLG,
                                 border: `1px solid ${token.colorBorderSecondary}`,
                             }}
                         >
-                            <Space size={12} style={{ minWidth: 0 }}>
+                            <Space size={8} align="center">
                                 {stat.icon}
-                                <Text type="secondary">{stat.label}</Text>
+                                <Text type="secondary" style={{ whiteSpace: "nowrap" }}>{stat.label}</Text>
                             </Space>
-                            <Text strong style={{ fontSize: 20, color: stat.valueColor }}>
+                            <Text strong style={{ fontSize: 24, color: stat.valueColor, whiteSpace: "nowrap" }}>
                                 {stat.value}
                             </Text>
                         </div>
