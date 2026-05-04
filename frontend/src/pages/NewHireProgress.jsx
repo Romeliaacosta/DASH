@@ -2,7 +2,7 @@
 check off tasks on their page */
 import { useEffect, useState } from "react";
 import { Card, Table, Tag, Progress, Typography, Space, Input, message } from "antd";
-import { SearchOutlined, CheckCircleOutlined, ClockCircleOutlined, DashboardOutlined } from "@ant-design/icons";
+import { SearchOutlined, CheckCircleOutlined, ClockCircleOutlined } from "@ant-design/icons";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "../config/firebaseConfig.js";
 
@@ -88,7 +88,6 @@ export default function NewHireProgress() {
     <div style={{ padding: 24 }}>
       <Title level={3}>
         <Space>
-            <DashboardOutlined />
             New Hire Onboarding Tracker
         </Space>
       </Title>

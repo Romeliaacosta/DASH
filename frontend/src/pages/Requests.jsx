@@ -101,7 +101,13 @@ const Requests = () => {
       let q = requestsRef;
 
       //notification filter logic
-      if (activeFilter === 'assignedMe' && user?.uid) {
+      if (activeFilter === 'actionRequired') {
+        if (role === 'faculty') {
+            q = query(requestsRef, where("requester", "==", user.uid), where("status", "in", ["approved", "rejected", "pending_info"]));
+        } else if (role === 'front_desk') {
+            q = query(requestsRef, where("assignee", "==", user.uid), where("status", "in", ["submitted", "under_review", "updated_by_requester"]));
+        }
+      } else if (activeFilter === 'assignedMe' && user?.uid) {
           //only show items assigned to the current user
           q = query(requestsRef, where("assignee", "==", user.uid));
       } else if (activeFilter === 'myRequests' && user?.uid) {
@@ -298,6 +304,7 @@ const Requests = () => {
         { text: "Submitted for Processing", value: "submitted_for_processing" },
         { text: "Completed", value: "completed" },
         { text: "Rejected", value: "rejected" },
+        { text: "Updated by Requester", value: "updated_by_requester" },
       ],
       onFilter: (value, record) => (record.status || "") === value,
       render: (status) => {
@@ -372,6 +379,28 @@ const Requests = () => {
       </div>
 
       {/*alert for notifications*/}
+      {activeFilter === 'actionRequired' && role === 'faculty' && (
+        <Alert
+          message="Recent Updates"
+          description="Showing your requests that have been recently approved, rejected, or need more info."
+          type="warning"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
+      {activeFilter === 'actionRequired' && role === 'front_desk' && (
+        <Alert
+          message="Action Required"
+          description="Showing only tasks assigned to you that require immediate attention."
+          type="warning"
+          showIcon
+          closable
+          onClose={() => navigate('/requests')}
+          style={{ marginBottom: 20 }}
+        />
+      )}
       {activeFilter === 'assignedMe' && (
         <Alert
           message="Viewing items assigned to you"

@@ -232,6 +232,10 @@ The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying
 - Chelsea J. Moreno
 - Melina I. Salazar
 
+## About the Team
+
+[About the Team](aboutus.md)
+
 ## Course
 
 **CS5389 - Software Engineering Practicum**

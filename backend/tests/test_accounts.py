@@ -74,6 +74,7 @@ def mock_db():
     """Provide a mock Firestore client injected into the accounts router."""
     db = MagicMock()
     with patch("app.routers.accounts.db", db), \
+        patch("app.routers.accounts.log_activity"), \
          patch("app.activity.log_activity"):   # silence activity logging
         yield db
 
@@ -384,7 +385,8 @@ class TestDeleteAccount:
         ]
  
         # Use admin token but override verify to return superuser uid
-        with patch("firebase_admin.auth.verify_id_token", return_value={"uid": "superuser-uid"}):
+        with patch("firebase_admin.auth.verify_id_token", return_value={"uid": "superuser-uid"}), \
+            patch("app.routers.accounts.log_activity"):
             resp = client.delete(
                 "/api/accounts/acc-1",
                 headers={"Authorization": ADMIN_TOKEN},

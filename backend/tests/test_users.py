@@ -15,9 +15,9 @@ def make_mock_user_ref(exists=True):
     mock_user_ref.get.return_value = mock_snapshot
     return mock_user_ref
 
-
+@patch("app.routers.users.log_activity")
 @patch("app.routers.users.db")
-def test_patch_user_success(mock_db):
+def test_patch_user_success(mock_db, mock_log_activity):
     mock_user_ref = make_mock_user_ref(exists=True)
     mock_db.collection.return_value.document.return_value = mock_user_ref
 
@@ -33,9 +33,9 @@ def test_patch_user_success(mock_db):
 
     mock_user_ref.update.assert_called_once_with(payload)
 
-
+@patch("app.routers.users.log_activity")
 @patch("app.routers.users.db")
-def test_patch_user_not_found(mock_db):
+def test_patch_user_not_found(mock_db, mock_log_activity):
     mock_user_ref = make_mock_user_ref(exists=False)
     mock_db.collection.return_value.document.return_value = mock_user_ref
 
@@ -46,9 +46,9 @@ def test_patch_user_not_found(mock_db):
 
     mock_user_ref.update.assert_not_called()
 
-
+@patch("app.routers.users.log_activity")
 @patch("app.routers.users.db")
-def test_patch_user_no_changes(mock_db):
+def test_patch_user_no_changes(mock_db, mock_log_activity):
     mock_user_ref = make_mock_user_ref(exists=True)
     mock_db.collection.return_value.document.return_value = mock_user_ref
 
@@ -61,9 +61,9 @@ def test_patch_user_no_changes(mock_db):
 
     mock_user_ref.update.assert_not_called()
 
-
+@patch("app.routers.users.log_activity")
 @patch("app.routers.users.db")
-def test_patch_user_firestore_failure(mock_db):
+def test_patch_user_firestore_failure(mock_db, mock_log_activity):
     mock_user_ref = make_mock_user_ref(exists=True)
     mock_user_ref.update.side_effect = Exception("Firestore crashed")
     mock_db.collection.return_value.document.return_value = mock_user_ref
