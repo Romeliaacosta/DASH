@@ -21,19 +21,7 @@ const AIChat = () => {
     const [loading, setLoading] = useState(false);
     const [inputValue, setInputValue] = useState('');
     const listRef = useRef(null);
-    const scrollContainerRef = useRef(null);
     const fileInputRef = useRef(null);
-
-    // Auto-scroll to the bottom when a new message arrives, but only if the user
-    // is already near the bottom — leaves them alone if they've scrolled up to read history.
-    useEffect(() => {
-        const el = scrollContainerRef.current;
-        if (!el) return;
-        const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-        if (distanceFromBottom < 150) {
-            el.scrollTop = el.scrollHeight;
-        }
-    }, [messages, loading]);
     
     //pending file selected, not yet sent in message
     const [pendingFile, setPendingFile] = useState(null);
@@ -194,6 +182,22 @@ const AIChat = () => {
         ...messages,
     ];
 
+    // Auto-scroll to the latest bubble. Bubble.List manages its own scroll container,
+    // so we use its imperative scrollTo API rather than touching scrollTop directly.
+    // The native scroll element lives on listRef.current.nativeElement — read it to
+    // skip the scroll if the user has manually scrolled up to read older messages.
+    useEffect(() => {
+        const list = listRef.current;
+        if (!list || bubbleItems.length === 0) return;
+        const native = list.nativeElement;
+        const distanceFromBottom = native
+            ? native.scrollHeight - native.scrollTop - native.clientHeight
+            : 0;
+        if (distanceFromBottom < 200) {
+            const lastKey = bubbleItems[bubbleItems.length - 1].key;
+            list.scrollTo({ key: lastKey, block: 'end' });
+        }
+    }, [messages, loading]);
 
     //configure role-based avatar placement and styling
     const roleConfig = {
@@ -259,7 +263,7 @@ const AIChat = () => {
                 </div>
 
                 {/* Message list */}
-                <div ref={scrollContainerRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px' }}>
+                <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px' }}>
                     <Bubble.List
                         ref={listRef}
                         items={bubbleItems}
