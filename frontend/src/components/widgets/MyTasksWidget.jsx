@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, Divider, Space, Spin, Tag, Typography, message } from "antd";
 import { CheckSquareOutlined } from "@ant-design/icons";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 
 import { db } from "../../config/firebaseConfig";
@@ -106,20 +106,35 @@ export default function MyTasksWidget() {
     const fetchTasks = async () => {
       setLoading(true);
       try {
+        // Push the status filter into Firestore so we never pull docs that
+        // don't need staff action. We render up to 5 anyway, so over-fetching
+        // 10 per collection is plenty of headroom for the local merge.
         const snapshots = await Promise.all(
-          COLLECTIONS.map((colName) => getDocs(collection(db, colName)))
+          COLLECTIONS.map((colName) =>
+            getDocs(
+              query(
+                collection(db, colName),
+                where("status", "in", ACTION_STATUSES),
+                orderBy("submitted_at", "desc"),
+                limit(10)
+              )
+            )
+          )
         );
 
         const all = snapshots.flatMap((snap) =>
           snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
         );
 
-        // Filter down to just the requests that need staff attention
-        const actionItems = all.filter((r) =>
-          ACTION_STATUSES.includes((r.status || "").toLowerCase().trim())
+        // Merge across the two collections so the most recent action items
+        // bubble to the top of the rendered list
+        all.sort(
+          (a, b) =>
+            (b.submitted_at?.toDate?.() || 0) -
+            (a.submitted_at?.toDate?.() || 0)
         );
 
-        setTasks(actionItems);
+        setTasks(all);
       } catch (err) {
         console.error("MyTasksWidget fetch error:", err);
         setTasks([]);
