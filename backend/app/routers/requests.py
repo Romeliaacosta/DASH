@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Header, Body
 from firebase_admin import auth as firebase_auth
 from typing import Optional
+from app.services.request_validation import validate_request
 
 from datetime import datetime, timezone
 
@@ -9,8 +10,6 @@ from app.models.requests import (
     RequestEditPayload,
     CommentPayload,
     create_request,
-    #get_request,
-    #get_all_requests,
     update_request_status,
     validate_status_transition,
     VALID_STATUSES,
@@ -19,13 +18,14 @@ from app.models.requests import (
 from app.activity import log_activity, get_actor_uid
 from app.firebase import get_firestore_client
 from app.models.transactions import create_transaction
+from app.services.request_summary import generate_history_summary
 
 # Fields that should never appear in the edit diff or be overwritten by the client
 _IGNORED_DIFF_FIELDS = {
     "updated_at", "id", "field_comments", "originCollection", "key",
     # system-managed / readonly fields the frontend sends but shouldn't diff
     "submitted_at", "dueDate", "request_id", "request_type", "requester",
-    "status", "status_message", "supporting_documents", "supporting_documents_preloaded",
+    "status", "status_message", "supporting_documents_preloaded",
 }
 
 
@@ -58,6 +58,17 @@ def compute_change_details(old_data: dict, new_data: dict, db=None) -> str:
     for key, new_val in new_data.items():
         if key in _IGNORED_DIFF_FIELDS:
             continue
+
+        #log newly added documents by name instead of raw array
+        if key == 'supporting_documents':
+            old_docs = old_data.get('supporting_documents') or []
+            new_docs = new_val or []
+            old_names = {d.get('name') for d in old_docs if isinstance(d, dict)}
+            added = [d.get('name') for d in new_docs if isinstance(d, dict) and d.get('name') not in old_names]
+            if added:
+                changes.append(f'Added supporting document(s): {", ".join(added)}')
+            continue
+
         old_val = old_data.get(key)
         # normalize timestamps so Firestore DatetimeWithNanoseconds == ISO string
         if _normalize(old_val) == _normalize(new_val):
@@ -103,6 +114,19 @@ def _get_user_role(uid: str) -> str:
 
 #routes
 
+@router.post("/validate")
+def validate_request_endpoint(
+    data: dict,
+    authorization: Optional[str] = Header(default=None),
+):
+    get_current_user(authorization)
+    warnings = validate_request(
+        data.get("form_type", ""),
+        data.get("fields", {}),
+        data.get("documents", []),
+    )
+    return {"warnings": warnings}
+
 @router.post("/{request_type}", status_code=201)
 def submit_request(request_type: str, data: BaseRequest, authorization: Optional[str] = Header(default=None)):
     """Submit a new request given type."""
@@ -110,11 +134,16 @@ def submit_request(request_type: str, data: BaseRequest, authorization: Optional
     user = get_current_user(authorization)
     doc_id = create_request(data, request_type = request_type, submitted_by_uid=user["uid"])
 
+    ai_assisted = data.model_dump().get("ai_assisted", False)
+    details = f"type: {request_type}"
+    if ai_assisted:
+        details += ", AI Assisted"
+
     log_activity(
         "request_created",
         target_uid=doc_id,
         target_name=doc_id,
-        details=f"type: {request_type}",
+        details=details,
         actor_uid=user["uid"],
     )
 
@@ -489,3 +518,56 @@ def update_status(request_id: str, new_status: str, body: dict = Body(default={}
     )
 
     return {"id": request_id, "status": new_status}
+
+
+@router.get("/{request_id}/history-summary")
+def get_history_summary(request_id: str, authorization: Optional[str] = Header(default=None)):
+    """Fetch activity log for a request anf return AI-gen summary."""
+
+    user = get_current_user(authorization)
+ 
+    db = get_firestore_client()
+ 
+    # verify the request exists
+    req_doc = db.collection("requests").document(request_id).get()
+    if not req_doc.exists:
+        raise HTTPException(status_code=404, detail="Request not found.")
+ 
+    req_data = req_doc.to_dict() or {}
+    request_type = req_data.get("request_type", "")
+ 
+    # fetch all activity log entries for this request, newest first
+    logs_query = (
+        db.collection("activity_log")
+        .where("targetUid", "==", request_id)
+        .order_by("timestamp", direction="DESCENDING")
+        .stream()
+    )
+    logs = []
+    actor_uids = set()
+    for doc in logs_query:
+        entry = {"id": doc.id, **doc.to_dict()}
+        # convert Firestore timestamp to a plain datetime for the summary helper
+        ts = entry.get("timestamp")
+        if hasattr(ts, "ToDatetime"):
+            entry["timestamp"] = ts.ToDatetime()
+        elif hasattr(ts, "toDatetime"):
+            entry["timestamp"] = ts.toDatetime()
+        logs.append(entry)
+        if entry.get("actorUid"):
+            actor_uids.add(entry["actorUid"])
+
+    #build uid to display name map
+    user_map: dict[str, str] = {}
+    for uid in actor_uids:
+        u_doc = db.collection("users").document(uid).get()
+        if u_doc.exists:
+            u_data = u_doc.to_dict() or {}
+            full_name = f"{u_data.get('firstName', '')} {u_data.get('lastName', '')}".strip()
+            user_map[uid] = full_name or uid
+ 
+    summary = generate_history_summary(logs, request_type, request_id, user_map, db)
+    if summary is None:
+        raise HTTPException(status_code=503, detail="Summary generation is unavailable.")
+ 
+    return {"summary": summary}

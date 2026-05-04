@@ -242,7 +242,7 @@ def create_request(data: BaseRequest, request_type: str, submitted_by_uid: str) 
     })
 
     #generate summary for request
-    summary = generate_request_summary(request_type, payload)
+    summary = generate_request_summary(request_type, payload, db)
     if summary:
         db.collection("requests").document(request_id).update({"summary": summary})
     return request_id

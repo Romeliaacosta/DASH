@@ -11,6 +11,7 @@ import AccountBalanceWidget from "../components/widgets/AccountBalanceWidget";
 import OnboardingChecklistWidget from "../components/widgets/OnboardingChecklistWidget";
 import SystemOverviewWidget from "../components/widgets/SystemOverviewWidget";
 import AuditLogWidget from "../components/widgets/AuditLogWidget";
+import DashboardMetricsWidget from "../components/widgets/DashboardMetricsWidget";
 
 const { Title, Text } = Typography;
 
@@ -36,6 +37,7 @@ const WIDGET_MAP = {
   systemOverview:     { Component: SystemOverviewWidget,     span: 24 },
   auditLog:           { Component: AuditLogWidget,            span: 24 },
   stats:              { Component: StatsWidget,              span: 24 },
+  metric:             { Component: DashboardMetricsWidget,   span: 24 },
   recentRequests:     { Component: RecentRequestsWidget,     span: 24 },
   myTasks:            { Component: MyTasksWidget,            span: 24 },
   accountBalance:     { Component: AccountBalanceWidget,     span: 24 },
@@ -50,6 +52,17 @@ export default function Dashboard() {
     user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
 
   const widgets = roleConfig[role]?.dashboardWidgets || [];
+  //if a user's role isn't loaded and widgets is an empty array
+  if (role && widgets.length === 0) {
+  return (
+    <div style={{ padding: 40, textAlign: 'center' }}>
+      <Text type="secondary">
+        We couldn't find any dashboard settings for your account level. 
+        Please contact support to make sure your profile is set up correctly.
+      </Text>
+    </div>
+  );
+}
 
   return (
     <div style={{ padding: 16 }}>

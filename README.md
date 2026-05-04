@@ -1,8 +1,8 @@
-# DASH - Department Administrative Services Hub
+# DASH - Departmental Admin System Hub
 
 ## Project Overview
 
-DASH is a web application for managing departmental administrative requests at UTEP CS Department. It provides a centralized system for handling financial operations (reconciliation, purchase orders, reimbursements, vouchers, stipends, transfers, SNOAs) and administrative tasks (appointments, offer letters, travel authorization).
+DASH is a web application for managing departmental administrative requests at the UTEP CS Department. It handles financial operations (reconciliation, purchase orders, reimbursements, vouchers, stipends, transfers, SNOAs) and administrative tasks (appointments, travel authorizations, new hire onboarding, inventory management).
 
 ## Tech Stack
 
@@ -13,6 +13,8 @@ DASH is a web application for managing departmental administrative requests at U
 | **Database** | Firebase Firestore |
 | **File Storage** | Firebase Storage |
 | **Authentication** | Firebase Auth |
+| **AI** | Google Gemini (primary), OpenRouter + Mistral (fallback) |
+| **Hosting** | Firebase Hosting (frontend), Google Cloud Run (backend) |
 | **Document Generation** | python-docx, ReportLab |
 
 ## Project Structure
@@ -20,47 +22,77 @@ DASH is a web application for managing departmental administrative requests at U
 project-root/
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py               # FastAPI entry point
-│   │   ├── firebase.py           # Firestore client init
-│   │   ├── routers/              # API route modules
-│   │   │   ├── requests.py       # Request CRUD + status updates
-│   │   │   ├── users.py          # User endpoints
+│   │   ├── main.py               # FastAPI entry point + CORS + router registration
+│   │   ├── firebase.py           # Firebase Admin SDK + Firestore client init
+│   │   ├── ai_providers.py       # Gemini + OpenRouter fallback chain
+│   │   ├── activity.py           # Activity logging utility
+│   │   ├── routers/
+│   │   │   ├── requests.py       # Request CRUD + status transitions
+│   │   │   ├── users.py          # User CRUD + role sync
+│   │   │   ├── accounts.py       # Financial account management
+│   │   │   ├── inventory.py      # Asset and supply tracking
+│   │   │   ├── ai_chat.py        # DOT chatbot + document extraction
+│   │   │   ├── form_configs_router.py  # Serves form field definitions
 │   │   │   └── travel_authorization.py
-│   │   ├── models/               # Data models + business logic
-│   │   └── schemas/              # Pydantic schemas
+│   │   ├── models/
+│   │   │   ├── requests.py       # Status transitions + role permissions
+│   │   │   ├── RequestTypeIDMap.py  # Request type → ID prefix mapping
+│   │   │   ├── transactions.py   # Financial transaction tracking
+│   │   │   └── travel_authorization.py
+│   │   ├── schemas/              # Pydantic schemas (user, account, inventory)
+│   │   ├── services/
+│   │   │   └── request_summary.py  # AI-generated request summaries
+│   │   └── config/
+│   │       └── form_configs.py   # Form field definitions for all 9 request types
+│   ├── tests/
+│   │   └── test_status_transitions.py
 │   ├── requirements.txt
 │   └── .env                      # Environment variables (not tracked)
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/                # Page-level components (one per route)
-│   │   │   ├── Dashboard.jsx     # Widget-driven, renders per-role widgets
-│   │   │   ├── Requests.jsx      # Requests table with search and filters
-│   │   │   ├── RequestDetailsPage.jsx
-│   │   │   ├── NewRequest.jsx    # Dynamic form builder
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx     # Role-aware widget dashboard
+│   │   │   ├── Requests.jsx      # Requests table with filters and search
+│   │   │   ├── RequestDetailsPage.jsx  # Request view + status actions + comments
+│   │   │   ├── NewRequest.jsx    # Request type selector + dynamic form
 │   │   │   ├── Users.jsx         # User management (admin only)
+│   │   │   ├── Accounts.jsx      # Financial account CRUD
+│   │   │   ├── Inventory.jsx     # Asset and supply management
+│   │   │   ├── AIChat.jsx        # DOT chatbot interface
+│   │   │   ├── AuditLog.jsx      # Activity log viewer
+│   │   │   ├── Reconciliation.jsx  # Financial reconciliation
+│   │   │   ├── NewHireProgress.jsx  # Onboarding checklist
 │   │   │   └── Login.jsx         # Firebase email/password auth
-│   │   ├── components/           # Reusable UI components
-│   │   │   ├── widgets/          # Self-contained dashboard widgets
-│   │   │   │   ├── StatsWidget.jsx
-│   │   │   │   ├── RecentRequestsWidget.jsx
-│   │   │   │   ├── MyTasksWidget.jsx
-│   │   │   │   ├── AccountBalanceWidget.jsx
-│   │   │   │   └── OnboardingChecklistWidget.jsx
-│   │   │   ├── AppHeader.jsx
-│   │   │   ├── MenuList.jsx
-│   │   │   └── Logo.jsx
-│   │   ├── config/               # App configuration
-│   │   │   ├── firebaseConfig.js
-│   │   │   ├── formConfigs.js    # Form field definitions per request type
-│   │   │   └── roleConfig.js     # Single source of truth for role-based access
-│   │   ├── contexts/             # React contexts (Auth)
-│   │   ├── hooks/                # Custom hooks (session timeout)
-│   │   ├── assets/               # Static assets (logo)
-│   │   ├── App.jsx               # Root component (routing + layout)
-│   │   └── main.jsx              # Entry point
+│   │   ├── components/
+│   │   │   ├── DynamicForm.jsx   # Config-driven form renderer
+│   │   │   ├── AppHeader.jsx     # Top navigation bar
+│   │   │   ├── MenuList.jsx      # Sidebar menu (role-driven)
+│   │   │   ├── Logo.jsx          # Light/dark mode logo
+│   │   │   ├── AskDotButton.jsx  # Floating AI chat trigger
+│   │   │   ├── ChatFormPreview.jsx  # AI-extracted form preview
+│   │   │   ├── RequestAuditLog.jsx  # Per-request history timeline
+│   │   │   └── widgets/          # Self-contained dashboard widgets
+│   │   │       ├── StatsWidget.jsx
+│   │   │       ├── RecentRequestsWidget.jsx
+│   │   │       ├── MyTasksWidget.jsx
+│   │   │       ├── AccountBalanceWidget.jsx
+│   │   │       ├── OnboardingChecklistWidget.jsx
+│   │   │       ├── AuditLogWidget.jsx
+│   │   │       └── SystemOverviewWidget.jsx
+│   │   ├── config/
+│   │   │   ├── firebaseConfig.js # Firebase project config
+│   │   │   └── roleConfig.js     # Role → routes, menus, widgets mapping
+│   │   ├── contexts/             # React contexts (Auth, Theme)
+│   │   ├── hooks/                # useSessionTimeout, useFormConfigs
+│   │   ├── utils/                # UploadDoc, statusHelpers
+│   │   ├── assets/               # Static assets (logos)
+│   │   ├── App.jsx               # Root routing + RoleRoute guard
+│   │   └── main.jsx              # Entry point + ConfigProvider theme
 │   ├── package.json
 │   └── vite.config.js
+├── DEPLOYMENT.md                 # Local setup, production deployment, and troubleshooting
+├── ROLES.md                      # Role hierarchy and permissions
+├── SCALING.md                    # How to expand DASH to other departments
 ├── .gitignore
 └── README.md
 ```
@@ -107,7 +139,7 @@ Download these two files from the team's shared SharePoint Site Environment File
 - `.env` — contains the Gemini API key
 - `serviceAccountKey.json` — Firebase service account credentials
 
-If you already have a `.env` file, just make sure it includes the `GEMINI_API_KEY` variable (see `backend/.env.example` for reference).
+If you already have a `.env` file, make sure it includes all required variables (see `backend/.env.example` for reference).
 
 **2. Install and run:**
 ```bash
@@ -133,7 +165,7 @@ npm run dev
 
 ## Deployment
 
-### Architecture
+### Architecture Overview
 - **Frontend**: Firebase Hosting (serves the Vite/React SPA)
 - **Backend**: Google Cloud Run (FastAPI container)
 - **Routing**: Firebase Hosting rewrites `/api/**` requests to Cloud Run
@@ -141,10 +173,13 @@ npm run dev
 ### Required Environment Variables (Cloud Run)
 | Variable | Description |
 |----------|-------------|
-| `GEMINI_API_KEY` | Google Gemini API key for AI chat |
+| `GEMINI_API_KEY` | Google Gemini API key for AI chat and document extraction |
+| `GEMINI_EXTRACTION_API_KEY` | Separate Gemini key for document extraction (optional, falls back to `GEMINI_API_KEY`) |
+| `OPENROUTER_API_KEY` | OpenRouter API key for AI chat fallback (Mistral) |
+| `OPEN_SUMMARY_API_KEY` | OpenRouter API key for request summary generation (Gemini 2.0 Flash) |
 | `CORS_ORIGINS` | Comma-separated allowed origins, e.g. `https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com` |
 
-### Build the Frontend
+### Build The Frontend
 ```bash
 cd frontend
 npm install
@@ -169,6 +204,8 @@ gcloud run deploy dash-backend \
   --region us-central1 \
   --allow-unauthenticated \
   --set-env-vars "GEMINI_API_KEY=<your-key>" \
+  --set-env-vars "OPENROUTER_API_KEY=<your-key>" \
+  --set-env-vars "OPEN_SUMMARY_API_KEY=<your-key>" \
   --set-env-vars "CORS_ORIGINS=https://dash-utep26.web.app,https://dash-utep26.firebaseapp.com"
 ```
 The `--source .` flag builds the Dockerfile remotely via Cloud Build (no local Docker required).
@@ -178,6 +215,15 @@ The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying
 
 > **Warning:** Do not deploy Firestore security rules yet (`firebase deploy --only firestore`). The frontend still reads/writes Firestore directly with permissive test-mode rules. Deploying restrictive rules without updating the frontend will break the app.
 
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Full local setup, production deployment, env vars, and troubleshooting |
+| [ROLES.md](ROLES.md) | Role hierarchy and what each role can access |
+| [SCALING.md](SCALING.md) | How to add request types, roles, and departments |
+| [API Docs](http://localhost:8000/docs) | Auto-generated Swagger docs (run backend first) |
+
 ## Team
 
 - Romelia Acosta
@@ -185,6 +231,10 @@ The backend exposes `GET /api/health` returning `{"status": "ok"}` for verifying
 - Marco A. Fernandez
 - Chelsea J. Moreno
 - Melina I. Salazar
+
+## About the Team
+
+[About the Team](aboutus.md)
 
 ## Course
 

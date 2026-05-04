@@ -1,12 +1,16 @@
 // SystemOverviewWidget — superuser-only dashboard card showing user and request
 // counts at a glance. Gives the superuser a quick picture of system health.
 import { useEffect, useState } from "react";
-import { Card, Col, Row, Spin, Statistic, Typography, theme } from "antd";
+import { Card, Col, Row, Spin, Statistic, Typography, theme, message } from "antd";
 import { TeamOutlined, FileTextOutlined, CheckCircleOutlined, StopOutlined } from "@ant-design/icons";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getCountFromServer, query, where } from "firebase/firestore";
 import { db } from "../../config/firebaseConfig";
 
 const { Text } = Typography;
+
+// Roles we count individually — anything else falls into the "unknown" bucket
+// computed as (total users) - (sum of known role counts)
+const ROLES = ["superuser", "admin", "front_desk", "faculty", "new_hire"];
 
 export default function SystemOverviewWidget() {
     const { token } = theme.useToken();
@@ -23,29 +27,46 @@ export default function SystemOverviewWidget() {
         const fetchStats = async () => {
             setLoading(true);
             try {
-                // fetch all users
-                const usersSnap = await getDocs(collection(db, "users"));
-                const users = usersSnap.docs.map((doc) => doc.data());
+                const usersCol = collection(db, "users");
 
-                const activeUsers = users.filter((u) => u.isActive !== false).length;
-                const inactiveUsers = users.length - activeUsers;
-
-                // count users by role
-                const roleCounts = {};
-                users.forEach((u) => {
-                    const role = u.role || "unknown";
-                    roleCounts[role] = (roleCounts[role] || 0) + 1;
-                });
-
-                // fetch request counts from both collections
-                const [reqSnap, travelSnap] = await Promise.all([
-                    getDocs(collection(db, "requests")),
-                    getDocs(collection(db, "travel_authorization_request")),
+                // Run every count query in parallel. getCountFromServer is an aggregation
+                // query — it returns just the count without pulling the underlying docs,
+                // so the cost is ~1 read per query regardless of collection size.
+                const [
+                    totalUsersAgg,
+                    inactiveUsersAgg,
+                    requestsAgg,
+                    travelAgg,
+                    ...roleAggs
+                ] = await Promise.all([
+                    getCountFromServer(usersCol),
+                    getCountFromServer(query(usersCol, where("isActive", "==", false))),
+                    getCountFromServer(collection(db, "requests")),
+                    getCountFromServer(collection(db, "travel_authorization_request")),
+                    ...ROLES.map((role) =>
+                        getCountFromServer(query(usersCol, where("role", "==", role)))
+                    ),
                 ]);
-                const totalRequests = reqSnap.size + travelSnap.size;
+
+                const totalUsers = totalUsersAgg.data().count;
+                const inactiveUsers = inactiveUsersAgg.data().count;
+                // Match the previous semantic: any user without isActive=false is "active"
+                const activeUsers = totalUsers - inactiveUsers;
+                const totalRequests = requestsAgg.data().count + travelAgg.data().count;
+
+                const roleCounts = {};
+                let knownRoleSum = 0;
+                ROLES.forEach((role, i) => {
+                    const count = roleAggs[i].data().count;
+                    knownRoleSum += count;
+                    if (count > 0) roleCounts[role] = count;
+                });
+                // Surface anyone whose role is missing or not in the known list
+                const unknown = totalUsers - knownRoleSum;
+                if (unknown > 0) roleCounts.unknown = unknown;
 
                 setStats({
-                    totalUsers: users.length,
+                    totalUsers,
                     activeUsers,
                     inactiveUsers,
                     roleCounts,
@@ -53,6 +74,8 @@ export default function SystemOverviewWidget() {
                 });
             } catch (err) {
                 console.error("SystemOverviewWidget fetch error:", err);
+                message.error("We couldn't aggregate the system metrics. Please check your connection to the database.");
+                setStats(null);
             } finally {
                 setLoading(false);
             }
@@ -72,6 +95,20 @@ export default function SystemOverviewWidget() {
         return (
             <Card title="System Overview">
                 <div style={{ textAlign: "center", padding: 24 }}><Spin /></div>
+            </Card>
+        );
+    }
+    //if stats is null due to an error
+    if (!stats) {
+        return (
+            <Card title="System Overview">
+                <div style={{ textAlign: "center", padding: 24 }}>
+                    <Text type="danger">Metrics unavailable</Text>
+                    <br />
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                        The system had trouble summarizing the data. Try refreshing the page.
+                    </Text>
+                </div>
             </Card>
         );
     }

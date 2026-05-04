@@ -1,7 +1,7 @@
 // Superuser-only page showing all entries from the activity_log Firestore collection.
 // Sprint 6 TODO: add date range filter and export to CSV
 import { useState, useEffect } from 'react';
-import { Table, Tag, Typography, Card, Input, Button, theme } from 'antd';
+import { Table, Tag, Typography, Card, Input, Button, theme, message } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { db } from '../config/firebaseConfig';
@@ -22,13 +22,21 @@ const ACTION_CONFIG = {
     request_status_changed:      { category: 'updated', label: 'Request Status Changed' },
     request_comment_added:       { category: 'comment', label: 'Comment Added' },
     // Accounts
-    account_created:             { category: 'created', label: 'Account Created' },
-    account_updated:             { category: 'updated', label: 'Account Updated' },
-    account_deleted:             { category: 'deleted', label: 'Account Deleted' },
+    account_created:                 { category: 'created', label: 'Account Created' },
+    account_updated:                 { category: 'updated', label: 'Account Updated' },
+    account_deleted:                 { category: 'deleted', label: 'Account Deleted' },
+    account_credited:                { category: 'created', label: 'Account Credited' },
+    account_debited:                 { category: 'updated', label: 'Account Debited' },
     // Inventory
-    inventory_item_added:        { category: 'created', label: 'Inventory Added' },
-    inventory_item_updated:      { category: 'updated', label: 'Inventory Updated' },
-    inventory_item_deleted:      { category: 'deleted', label: 'Inventory Deleted' },
+    inventory_item_created:          { category: 'created', label: 'Inventory Item Created' },
+    inventory_item_updated:          { category: 'updated', label: 'Inventory Item Updated' },
+    inventory_item_deleted:          { category: 'deleted', label: 'Inventory Item Deleted' },
+    inventory_asset_created:         { category: 'created', label: 'Asset Created' },
+    inventory_asset_deleted:         { category: 'deleted', label: 'Asset Deleted' },
+    inventory_asset_checked_in:      { category: 'updated', label: 'Asset Checked In' },
+    inventory_asset_checked_out:     { category: 'updated', label: 'Asset Checked Out' },
+    inventory_quantity_checked_in:   { category: 'updated', label: 'Quantity Checked In' },
+    inventory_quantity_checked_out:  { category: 'updated', label: 'Quantity Checked Out' },
 };
 
 const AuditLog = () => {
@@ -66,6 +74,7 @@ const AuditLog = () => {
                 setLogs(entries);
             } catch (err) {
                 console.error('AuditLog fetch error:', err);
+                message.error("We couldn't retrieve the activity logs. The database might be temporarily unavailable.");
                 setLogs([]);
             } finally {
                 setLoading(false);
@@ -196,6 +205,8 @@ const AuditLog = () => {
                     pagination={tableParams.pagination}
                     onChange={(pagination) => setTableParams({ pagination })}
                     scroll={{ x: 900 }}
+                    //if table is empty
+                    locale={{ emptyText: 'No activity records found. If you expected data, the system may be offline.' }}
                 />
             </Card>
         </div>

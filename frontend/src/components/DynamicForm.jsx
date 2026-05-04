@@ -117,7 +117,7 @@ const FileUploadField = ({ field, fileRef, preloadedRef, preloadedDocs = [] }) =
  
             {field.hint && (
                 <div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
+                    <Text type="secondary">
                         {field.hint}
                     </Text>
                 </div>
@@ -130,7 +130,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
     const [form] = Form.useForm();
     const [accounts, setAccounts] = useState([]);
     const [fetchingAccounts, setFetchingAccounts] = useState(true);
-
+    const [travelAuthorizations, setTravelAuthorizations] = useState([]);
     // watch account fields so sub-account dropdowns re-render when parent changes
     const watchedFundingSource = Form.useWatch('funding_source', form);
     const watchedFromAccount = Form.useWatch('from_account', form);
@@ -157,6 +157,25 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                 const parsed = dayjs(val);
                 return [key, parsed.isValid() ? parsed : null];
             }
+            // convert account name to account ID for account-select fields
+            const accountSelectFields = formConfig.fields
+            .filter(f => f.type === 'account-select')
+            .map(f => f.name);
+            if (accountSelectFields.includes(key) && typeof val === 'string') {
+                const match = accounts.find(a => a.name === val);
+                return [key, match ? match.id : val];
+            }
+            // convert sub-account name to sub-account ID for sub-account-select fields
+            const subAccountFields = formConfig.fields
+                .filter(f => f.type === 'sub-account-select')
+                .map(f => f.name);
+            if (subAccountFields.includes(key) && typeof val === 'string') {
+                const parentField = formConfig.fields.find(f => f.type === 'sub-account-select' && f.name === key)?.parentField || 'funding_source';
+                const parentId = initialValues[parentField];
+                const parentAccount = accounts.find(a => a.name === parentId || a.id === parentId);
+                const match = parentAccount?.subAccounts?.find(sa => sa.name === val);
+                return [key, match ? match.id : val];
+            }
             return [key, val];
         })
     );
@@ -168,7 +187,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             form.setFieldsValue(parsedInitialValues);
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- form is stable; parsedInitialValues derives from initialValues
-    }, [initialValues]);
+    }, [initialValues, accounts]);
 
     useEffect(() => {
         const fetchAccounts = async () => {
@@ -193,8 +212,52 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         fetchAccounts();
     }, []);
 
+    useEffect(() => {
+        const fetchTAs = async () => {
+            try {
+                const uid = auth.currentUser?.uid;
+                if (!uid) return;
+                const q = query(
+                    collection(db, 'requests'),
+                    where('requester', '==', uid),
+                    where('request_type', '==', 'travel_authorization'),
+                    where('status', '==', 'approved')
+                );
+                const snapshot = await getDocs(q);
+                setTravelAuthorizations(snapshot.docs.map(doc => {
+                    const d = doc.data();
+                    const start = d.travel_start_date ? dayjs(d.travel_start_date).format('MMM D') : null;
+                    const end   = d.travel_end_date   ? dayjs(d.travel_end_date).format('MMM D, YYYY') : null;
+                    const dates = start && end ? `${start}–${end}` : null;
+                    const label = [doc.id, d.destination, dates].filter(Boolean).join(' | ');
+                    return { value: doc.id, label };
+                }));
+            } catch (err) {
+                console.error('Failed to fetch travel authorizations:', err);
+            }
+        };
+        fetchTAs();
+    }, []);
+
     //get rules for fields 
     const getRules = (field) => {
+        // number fields
+        if (field.type === 'number') {
+            const rules = [{ required: field.required, message: `Please enter ${field.label}` }];
+            rules.push({
+                validator(_, value) {
+                    if (value === null || value === undefined || value === '') {
+                        return Promise.resolve();
+                    }
+                    if (value <= 0) {
+                        return Promise.reject(new Error(`${field.label} must be greater than $0`));
+                    }
+                    return Promise.resolve();
+                },
+            });
+            return rules;
+        }
+        
         if (field.type !== 'date') return [{ required: field.required, message: `Please enter ${field.label}` }];
 
         const rules = [{ required: field.required, message: `Please enter ${field.label}` }];
@@ -235,7 +298,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
             case 'email':
                 return <Input type="email" placeholder={field.placeholder} />;
             case 'number':
-                return <InputNumber placeholder={field.placeholder} min = {0}/>;
+                return <InputNumber placeholder={field.placeholder} min = {0.01}/>;
             case 'date':
                 return (
                 <DatePicker 
@@ -333,6 +396,18 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
                         preloadedDocs={field.name === 'supporting_documents' ? preloadedDocs : []}
                     />
                 );
+            case 'ta-select':
+                return travelAuthorizations.length > 0 ? (
+                    <Select
+                        placeholder="Select a Travel Authorization"
+                        showSearch
+                        optionFilterProp="label"
+                        options={travelAuthorizations}
+                        style={{ width: '100%' }}
+                    />
+                ) : (
+                    <Input placeholder="e.g. TA-123456" />
+                );
             default:
                  return <Input/>;
         }
@@ -364,7 +439,7 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         form = {form}
         layout = "vertical"
         onFinish={handleSubmit}
-        onFinishFailed={(errorInfo) => console.log('failed:', errorInfo)}
+
         initialValues={parsedInitialValues}
         style={{maxWidth: 800}}
         onValuesChange={(changedValues) => {
@@ -380,11 +455,11 @@ const DynamicForm = ({formConfig, onSubmit, loading, initialValues= {}, preloade
         >
             {formConfig.fields.map(field =>(
                 <Form.Item 
-                key={field.name}
-                label={field.label} 
-                name={field.type === 'file-upload' ? undefined : field.name} 
-                extra={field.type === 'account-select' && field.hint ? field.hint : undefined}
-                rules={ field.type === 'file-upload' ? [] : getRules(field)}
+                    key={field.name}
+                    label={field.label} 
+                    name={field.type === 'file-upload' ? undefined : field.name} 
+                    extra={field.type ==='file-upload' ? undefined : (field.hint ? field.hint : undefined)}
+                    rules={ field.type === 'file-upload' ? [] : getRules(field)}
                 >
                     {renderField(field)}
                 </Form.Item>

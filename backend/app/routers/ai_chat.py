@@ -3,9 +3,12 @@ import json
 import logging
 import base64
 import asyncio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
+from typing import Optional
+from ..firebase import get_firestore_client
 from google.genai import types
 from ..config.form_configs import FORM_CONFIGS
+from ..routers.requests import get_current_user
 from ..ai_providers import (
     gemini_client,
     openrouter_client,
@@ -61,9 +64,14 @@ BASE_PROMPT = f"""
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key (e.g. snoa, travel_authorization) or null",
-        "extracted_fields": {{"field_name": "value or empty string"}},
+        "extracted_fields": [{{"key": "field_name", "value": "value", "confidence": "high|medium|low"}}],
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
+
+    For each extracted field, set confidence to:
+    - "high" if the value was explicitly stated in the document or message
+    - "medium" if inferred or partially stated  
+    - "low" if guessed or uncertain
 
     Do not include any other text or comments outside the JSON object.
     """
@@ -82,7 +90,7 @@ BASE_PROMPT_SLIM = """
     {{
         "reply_to_user": "Your conversational reply here",
         "request_type": "the exact FORM_CONFIGS key or null",
-        "extracted_fields": {{"field_name": "value or empty string"}},
+        "extracted_fields": [{{"key": "field_name", "value": "value", "confidence": "high|medium|low"}}],
         "missing_fields": ["field_name1", "field_name2", ...]
     }}
     Do not include any other text or comments outside the JSON object.
@@ -115,66 +123,120 @@ async def _extract_document_text(document: Document) -> str:
             )
             await asyncio.sleep(wait)
 
+async def _prep_chat_context(uid: str,body: ChatRequest) -> tuple[str, Optional[str]]:
+    """
+    Fetches uses accounts from Firestore and builds prompt with acccounts and document text.
+    Returns (system_prompt, document_text)
+    """
+    #fetch accounts
+    db = get_firestore_client()
+    accounts_snap = db.collection("accounts").where("ownerID", "==", uid).stream()
+    user_accounts = [
+        {
+            "name": doc.to_dict().get("accountName"),
+            "subAccounts": [sa.get("name") for sa in doc.to_dict().get("subAccounts", [])]
+        }
+        for doc in accounts_snap
+    ]
 
-
-#endpoint
-@router.post("/api/ai-chat")
-async def chat(body: ChatRequest):
-    #prepare the messages list for gemini API
-    try: 
-        #get most recent request type
-        current_type = next(
-            (m.request_type for m in reversed(body.messages) if m.request_type),
-            None
-        )
-        is_first_message = len(body.messages) == 1
-
-        if is_first_message or not current_type:
-            # full prompt (all form configs + complete instructions)
-            #add user accounts to system prompt
-            if body.user_accounts:
-                accounts_str = ', '.join(body.user_accounts)
-                accounts_note = f"\n    The user's available funding accounts are: {accounts_str}"
-            else:
-                accounts_note = "\n    The user has no funding accounts (list is empty). Set funding_source to 'N/A' and let them know."
+    #build accounts note
+    if user_accounts:
+        accounts_lines = [
+            f"- {a['name']}" + (f" (sub-accounts: {', '.join(a['subAccounts'])})" if a['subAccounts'] else "")
+            for a in user_accounts
+        ]
+        accounts_note = "\n    The user's available funding accounts are:\n    " + "\n    ".join(accounts_lines)
+        accounts_note += "\n    CRITICAL: For funding_source and sub_account you MUST use the exact account name as listed above, character for character. Do not abbreviate, shorten, or paraphrase the account name."
+    else:
+        accounts_note = "\n    The user has no funding accounts. Set funding_source to 'N/A' and inform the user."
     
-            system_prompt = BASE_PROMPT + accounts_note
+    #build prompt with most recent request type
+    current_type = next(
+        (m.request_type for m in reversed(body.messages) if m.request_type),
+        None
+    )
+    is_first_message = len(body.messages) == 1
+
+    #build TA note
+    ta_note = ""
+    if current_type == "reimbursement_travel" or is_first_message:
+        ta_snap = db.collection("requests") \
+            .where("requester", "==", uid) \
+            .where("request_type", "==", "travel_authorization") \
+            .where("status", "==", "approved") \
+            .stream()
+
+        user_tas = []
+        for doc in ta_snap:
+            d = doc.to_dict() or {}
+            user_tas.append({
+                "id": doc.id,
+                "destination": d.get("destination", "N/A"),
+                "travel_start_date": d.get("travel_start_date", "N/A"),
+                "travel_end_date": d.get("travel_end_date", "N/A"),
+            })
+
+        if user_tas:
+            ta_lines = [
+                f"- {ta['id']} | {ta['destination']} | {ta['travel_start_date']} to {ta['travel_end_date']}"
+                for ta in user_tas
+            ]
+            ta_note = (
+                "\n    IMPORTANT — TRAVEL AUTHORIZATION REFERENCE:"
+                "\n    For reimbursement_travel requests, the travel_authorization_reference field must be"
+                " set to one of the user's approved TA IDs listed below."
+                "\n    Ask the user to pick from this list by destination and dates — never ask them to type an ID."
+                "\n    User's approved Travel Authorizations:\n    " + "\n    ".join(ta_lines)
+            )
         else:
-            # slim prompt (only rquest type config)
-            relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
-            if body.user_accounts:
-                accounts_note = f"\n    Funding accounts: {', '.join(body.user_accounts)}"
-            else:
-                accounts_note = "\n    No funding accounts — use N/A."
-            system_prompt = (
-                BASE_PROMPT_SLIM
-                + f"\n    Current request type: {current_type}"
-                + f"\n    Fields for this type:\n{json.dumps(relevant_config, indent=2)}"
-                + accounts_note
+            ta_note = (
+                "\n    IMPORTANT — TRAVEL AUTHORIZATION REFERENCE:"
+                "\n    The user has no approved Travel Authorizations on file."
+                "\n    Inform them they must have an approved TA before submitting a travel reimbursement."
             )
 
+    if is_first_message or not current_type:
+        system_prompt = BASE_PROMPT + accounts_note + ta_note
+    else:
+        relevant_config = {current_type: _SLIM_CONFIGS[current_type]}
+        system_prompt = (
+            BASE_PROMPT_SLIM
+            + f"\n    Current request type: {current_type}"
+            + f"\n    Fields for this type:\n{json.dumps(relevant_config, indent=2)}"
+            + accounts_note
+            + ta_note
+        )
+    
+    #extract document text if present
+    document_text = None
+    if body.document:
+        try:
+            document_text = await _extract_document_text(body.document)
+        except Exception as e:
+            logger.warning("Document extraction failed: %s", e)
+    elif body.document_context:
+        document_text = body.document_context
 
-        #extract document text if present
-        document_text = None
-        if body.document:
-            try:
-                document_text = await _extract_document_text(body.document)
-            except Exception as e:
-                logger.warning("Document extraction failed: %s", e)
-        elif body.document_context:
-            document_text = body.document_context #use the context from previous call
+    return system_prompt, document_text
 
-        #build Gemini history
+
+#endpoit
+@router.post("/api/ai-chat")
+async def chat(body: ChatRequest, authorization: Optional[str] = Header(default=None)):
+
+    user = get_current_user(authorization)
+    uid = user["uid"]
+
+    try:
+        system_prompt, document_text = await _prep_chat_context(uid, body)
+
         history = _build_gemini_history(body.messages, document_text=document_text)
-
-        #all messages except the last go in history
-        # last message sent via send_message()
-        past    = history[:-1]
-        last    = history[-1].parts
+        past = history[:-1]
+        last = history[-1].parts
 
         chat_session = gemini_client.chats.create(
-                model="gemini-2.5-flash-lite",
-                config=types.GenerateContentConfig(
+            model="gemini-2.5-flash-lite",
+            config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
                 response_mime_type="application/json",
                 response_schema=AI_RESPONSE_SCHEMA,
@@ -195,6 +257,14 @@ async def chat(body: ChatRequest):
                 )
             data = json.loads(raw)
 
+            extracted_fields = {}
+            field_confidence = {}
+            for item in data.get("extracted_fields", []):
+                extracted_fields[item["key"]] = item["value"]
+                field_confidence[item["key"]] = item.get("confidence", "high")
+
+            data["extracted_fields"] = extracted_fields
+            data["field_confidence"] = field_confidence
 
         except GeminiUnavailableError:
             logger.warning("Gemini unavailable after all retries - using OpenRouter fallback") #maybe do a message for each?
@@ -210,6 +280,10 @@ async def chat(body: ChatRequest):
                 or_response = await _call_openrouter_api(or_messages)
                 raw = or_response.choices[0].message.content.strip()
                 data = json.loads(raw)
+                # same conversion as Gemini path to keep consistency in prompt
+                field_confidence = {item["key"]: item.get("confidence", "high") for item in data.get("extracted_fields", [])}
+                data["extracted_fields"] = {item["key"]: item["value"] for item in data.get("extracted_fields", [])}
+                data["field_confidence"] = field_confidence
             except Exception as e:
                 logger.error("OpenRouter fallback also failed: %s", e)
                 raise HTTPException(

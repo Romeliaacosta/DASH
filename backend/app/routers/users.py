@@ -30,7 +30,7 @@ async def update_user(uid: str, update_data: UserUpdate, authorization: Optional
         if not doc.exists:
             raise HTTPException(status_code=404, detail="User not found")
 
-        data_to_update = update_data.dict(exclude_unset=True)
+        data_to_update = update_data.model_dump(exclude_unset=True)
 
         if data_to_update:
             user_ref.update(data_to_update)
@@ -53,7 +53,7 @@ async def update_user(uid: str, update_data: UserUpdate, authorization: Optional
         else:
             return {"message": "No changes were provided"}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Updat failed: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Update failed: {str(e)}")
     
 # --- GET Endpoint (Fetch all users from table) ---
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, field_validator
 from typing import Optional, List
 from datetime import datetime
 import uuid
@@ -46,3 +46,10 @@ class AccountUpdate(BaseModel):
     amountSpent: Optional[float] = None
     status: Optional[str] = None
     subAccounts: Optional[List[SubAccount]] = None
+    
+    @field_validator("currentBalance")
+    @classmethod
+    def balance_cannot_be_negative(cls, v):
+        if v is not None and v < 0:
+            raise ValueError("Balance cannot go below zero")
+        return v

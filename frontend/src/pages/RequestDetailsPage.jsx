@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Button, Tag, Descriptions, Input, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal } from 'antd';
-import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined, CommentOutlined, HistoryOutlined } from '@ant-design/icons';
+import { Button, Tag, Descriptions, Input, InputNumber, Radio, DatePicker, Select, Card, Typography, Spin, Space, Divider, Empty, message, Popover, Alert, Modal, Upload, Collapse } from 'antd';
+import dayjs from 'dayjs';
+import { LeftOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, SaveOutlined, PaperClipOutlined,
+     CommentOutlined, HistoryOutlined, UploadOutlined, WarningOutlined} from '@ant-design/icons';
 import { db, auth } from "../config/firebaseConfig.js";
 import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { useFormConfigs } from '../hooks/useFormConfigs';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { useThemeMode, STATUS_COLORS } from '../contexts/ThemeContext';
+import { useThemeMode, STATUS_COLORS, AI_ASSISTED_COLORS, WARNING_COLOR} from '../contexts/ThemeContext';
 import { formatStatus } from '../utils/statusHelpers';
 import RequestAuditLog from '../components/RequestAuditLog.jsx';
+import {uploadSupportingDocs} from '../utils/UploadDoc';
+import DotRobotIcon from '../components/DotRobotIcon.jsx';
 
 const { Title, Text } = Typography;
 const { TextArea } = Input;
@@ -43,9 +47,21 @@ const RequestDetailsPage = () => {
     const [activeCommentField, setActiveCommentField] = useState(null);
     const [replyText, setReplyText] = useState('');
     const [isHistoryVisible, setIsHistoryVisible] = useState(false);
+    const [summaryLoading, setSummaryLoading] = useState(false);
+    const [historySummary, setHistorySummary] = useState(''); 
     const [frontDeskUsers, setFrontDeskUsers] = useState([]);
     const [allAccounts, setAllAccounts] = useState([]);
     const [requestTransactions, setRequestTransactions] = useState([]);
+    const [newDocs, setNewDocs] = useState([]);
+    const [warningsModalOpen, setWarningsModalOpen] = useState(false);
+
+    //checks if any edits or new documents exist
+    const hasUnsavedChanges = () => {
+        const hasFieldEdits = JSON.stringify(request) !== JSON.stringify(editedRequest);
+        const hasNewDocuments = newDocs.length > 0;
+        return hasFieldEdits || hasNewDocuments;
+    };
+
 
     // uid → "First Last" lookup built once on mount — same pattern as Requests.jsx
     useEffect(() => {
@@ -161,10 +177,11 @@ const RequestDetailsPage = () => {
                     setRequest(data);
                     setEditedRequest(data);
                 } else {
-                    message.error("Request not found");
+                    message.error("We couldn't find that specific request. It might have been deleted or the link might be broken.");
                 }
             } catch (error) {
                 console.error("Error fetching request:", error);
+                message.error("We're having trouble loading the request details. Please check your connection and try again.");
             } finally {
                 setLoading(false);
             }
@@ -177,8 +194,20 @@ const RequestDetailsPage = () => {
         try {
             setLoading(true);
             const token = await auth.currentUser.getIdToken();
+
+            //upload any newly added supporting documents to firebase storage
+            let updatedDocs = editedRequest.supporting_documents || [];
+            if (newDocs.length > 0) {
+                const uploaded= await uploadSupportingDocs(newDocs, request.request_type, auth.currentUser.uid);
+                updatedDocs = [...updatedDocs, ...uploaded];
+            }
+
             //strip internal fields the backend should not overwrite
-            const { id: _id, field_comments: _fc, originCollection: _oc, key: _k, ...dataToSave } = editedRequest;
+            const { id: _id, field_comments: _fc, originCollection: _oc, key: _k, ...dataToSave } = {
+                ...editedRequest,
+                supporting_documents: updatedDocs,
+            };
+
 
             const response = await fetch(`/api/requests/${requestId}`, {
                 method: 'PATCH',
@@ -193,33 +222,41 @@ const RequestDetailsPage = () => {
                 throw new Error('Failed to update request');
             }
 
-            setRequest({ ...editedRequest, updated_at: new Date() });
-            setEditedRequest({ ...editedRequest, updated_at: new Date() });
+            const merged = { ...editedRequest, supporting_documents: updatedDocs, updated_at: new Date() };
+            setRequest(merged);
+            setEditedRequest(merged);
+            setNewDocs([]);
             setIsEditing(false);
             setActiveCommentField(null); //close any open bubbles
         } catch (error) {
             console.error("Error updating document:", error);
-            message.error("Failed to update request.");
+            message.error("We couldn't save your changes right now. The server might be busy—please try clicking save again in a moment.");
         } finally {
             setLoading(false);
         }
     };
 
     //handle approval or rejection logic through backend (backend already logs via log_activity)
-    const handleAction = async (action, message = '') => {
+    const handleAction = async (action, actionMsg = '') => {
         try {
             const token = await auth.currentUser.getIdToken();
-            await fetch(`/api/requests/${requestId}/${action}`, {
+            const response = await fetch(`/api/requests/${requestId}/${action}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                 },
-                body: JSON.stringify({ message }),
+                body: JSON.stringify({ message: actionMsg }),
             });
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                message.error(errBody.detail || `Failed to ${action.replace('_', ' ')} request.`);
+                return;
+            }
             navigate('/requests');
         } catch (error) {
             console.error('Action failed:', error);
+            message.error("We couldn't update the request status. Please refresh the page and try again.");
         }
     }
 
@@ -227,7 +264,7 @@ const RequestDetailsPage = () => {
     const readOnlyInEditMode = new Set(['request_id', 'requester', 'supporting_documents']);
 
     // fields hidden from the table (status_message shown in Alert above, status shown in header tag)
-    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded']);
+    const hiddenFields = new Set(['id', 'originCollection', 'key', 'request_type', 'status', 'status_message', 'supporting_documents_preloaded', 'validation_warnings', 'validation_warnings_acknowledged']);
 
     const updateFieldComment = (field, value) => {
         setEditedRequest({
@@ -240,15 +277,16 @@ const RequestDetailsPage = () => {
     };
 
     // returns fields in a consistent order: common header fields first, then type-specific (from formConfig), then any extras
+    // type-specific keys are always included (even if missing from the doc) so legacy requests created before a schema change can still be edited.
     const getOrderedEntries = () => {
         if (!editedRequest) return [];
-        
+
         //filter out the internal fields and the comments object itself
         const internalKeys = new Set([...hiddenFields, 'field_comments']);
         const allKeys = Object.keys(editedRequest).filter(k => !internalKeys.has(k));
-        
+
         const typeSpecificKeys = (config?.fields || []).map(f => f.name);
-        
+
         //define common order
         const commonOrder = [
             'request_id',
@@ -264,7 +302,7 @@ const RequestDetailsPage = () => {
 
         const ordered = [
             ...commonOrder.filter(k => allKeys.includes(k)),
-            ...typeSpecificKeys.filter(k => allKeys.includes(k)),
+            ...typeSpecificKeys,
             ...extraKeys,
         ];
 
@@ -333,9 +371,28 @@ const RequestDetailsPage = () => {
             message.success("Reply saved! (Other field changes are still pending)");
         } catch (error) {
             console.error("Comment Save error:", error);
-            message.error("Failed to save reply.");
+            message.error("Your reply didn't go through. Please copy your text and try sending it again.");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const generateHistorySummary = async () => {
+        setSummaryLoading(true);
+        setHistorySummary('');
+        try {
+            const token = await auth.currentUser.getIdToken();
+            const response = await fetch(`/api/requests/${requestId}/history-summary`, {
+                headers: { 'Authorization': `Bearer ${token}` },
+            });
+            if (!response.ok) throw new Error(`Server returned ${response.status}`);
+            const data = await response.json();
+            setHistorySummary(data.summary || 'No summary generated.');
+        } catch (err) {
+            console.error('Summary generation failed:', err);
+            message.error("The AI assistant is having trouble summarizing the history right now. You can still view the full audit log below.");
+        } finally {
+            setSummaryLoading(false);
         }
     };
 
@@ -357,7 +414,7 @@ const RequestDetailsPage = () => {
             <Card
                 bordered={false}
                 title={
-                    <Space>
+                    <Space wrap align="center">
                         <Title level={4} style={{ margin: 0 }}>
                             {config?.label || request?.request_type || "Request Detail"}
                         </Title>
@@ -368,6 +425,15 @@ const RequestDetailsPage = () => {
                                 ? <Tag style={{ color, borderColor: color, background: "transparent" }}>{formatStatus(request.status)}</Tag>
                                 : <Tag color={color}>{formatStatus(request.status)}</Tag>;
                         })()}
+                       {request.ai_assisted && (
+                            isDark
+                                ? <Tag style={{ color: AI_ASSISTED_COLORS.dark, borderColor: AI_ASSISTED_COLORS.dark, background: 'transparent' }}>
+                                    AI-ASSISTED
+                                </Tag>
+                                : <Tag color={AI_ASSISTED_COLORS.light}>
+                                    AI-ASSISTED
+                                </Tag>
+                        )}
                     </Space>
                 }
                 extra={
@@ -383,7 +449,10 @@ const RequestDetailsPage = () => {
                         <Modal
                         title="Request Audit History"
                         open={isHistoryVisible}
-                        onCancel={() => setIsHistoryVisible(false)}
+                        onCancel={() => {
+                            setIsHistoryVisible(false); 
+                            setHistorySummary(''); //reset summary to keep fresh
+                        }}
                         footer={null}
                         width={1300}
                         centered
@@ -398,8 +467,37 @@ const RequestDetailsPage = () => {
                                 scrollbarColor: isDark ? '#444 #1d1d1d' : '#ccc #f5f5f5'
                             }
                         }}
-                        >
-                        <RequestAuditLog requestId={requestId} userMap={userMap} />
+                        > 
+                            {/* show a button to generate a summary */}
+                            <div style={{ marginBottom: 16 }}>
+                                <Button
+                                    icon={<DotRobotIcon isDark={isDark} />}
+                                    onClick={generateHistorySummary}
+                                    loading={summaryLoading}
+                                >
+                                    {summaryLoading ? 'Generating Summary…' : 'Create Summary'}
+                                </Button>
+                            </div>
+                            
+
+                            {/* show the summary if exists in collapsible panel*/}
+                            {historySummary && (
+                                <Collapse
+                                    defaultActiveKey={['summary']}
+                                    style={{ marginBottom: 16 }}
+                                    items={[{
+                                        key: 'summary',
+                                        label: <Text strong>AI-Generated Summary</Text>,
+                                        children: (
+                                            <Text style={{ lineHeight: '1.7', whiteSpace: 'pre-wrap' }}>
+                                                {historySummary}
+                                            </Text>
+                                        ),
+                                    }]}
+                                />
+                            )}
+
+                        <RequestAuditLog requestId={requestId} userMap={userMap}/>
                         </Modal>
 
                         {/* edit/save buttons should only be visible if 
@@ -409,9 +507,29 @@ const RequestDetailsPage = () => {
                         {(role === 'superuser' || role === 'admin' || (role === 'front_desk' && request.assignee === user.uid) || (request.requester === user.uid && !TERMINAL_STATUSES.has(request.status))) && (
                             isEditing ? (
                                 <>
-                                    <Button onClick={() => { setIsEditing(false); setEditedRequest(request); }}>
+                                    <Button onClick={() => {
+                                        if (hasUnsavedChanges()) {
+                                            Modal.confirm({
+                                                title: 'Are you sure you want to cancel?',
+                                                content: 'You have unsaved edits or uploaded documents that will be lost.',
+                                                okText: 'Yes, Cancel',
+                                                okType: 'danger',
+                                                cancelText: 'No, Keep Editing',
+                                                onOk() {
+                                                    setIsEditing(false);
+                                                    setEditedRequest(request);
+                                                    setNewDocs([]); //clear any Stage/Unsaved docs
+                                                },
+                                            });
+                                        } else {
+                                            setIsEditing(false);
+                                            setEditedRequest(request);
+                                            setNewDocs([]);
+                                        }
+                                    }}>
                                         Cancel
                                     </Button>
+                                    {/* save button */}
                                     <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>
                                         Save All Changes
                                     </Button>
@@ -456,6 +574,49 @@ const RequestDetailsPage = () => {
                     closable
                     style={{ marginBottom: '24px' }}
                 />
+            )}
+            
+            {/* Validation warnings banner — shown when submitter acknowledged warnings */}
+            {request?.validation_warnings?.length > 0 && (
+                <>
+                    <Alert
+                        style={{ marginBottom: '24px' }}
+                        type="warning"
+                        showIcon
+                        closable
+                        message="Potential Issues Flagged"
+                        description={`Submitter acknowledged ${request.validation_warnings.length} potential issue${request.validation_warnings.length > 1 ? 's' : ''} before submitting.`}
+                        action={
+                            <Button size="small" onClick={() => setWarningsModalOpen(true)} style={{ alignSelf: 'center' }}>
+                                View Details
+                            </Button>
+                        }
+                    />
+
+                    <Modal
+                        title={
+                            <span>
+                                <WarningOutlined style={{ color: WARNING_COLOR, marginRight: 8 }} />
+                                Acknowledged Issues
+                            </span>
+                        }
+                        open={warningsModalOpen}
+                        onCancel={() => setWarningsModalOpen(false)}
+                        footer={<Button onClick={() => setWarningsModalOpen(false)}>Close</Button>}
+                        width={520}
+                    >
+                        <ul style={{ paddingLeft: 16, marginTop: 8 }}>
+                            {request.validation_warnings.map((w, i) => (
+                                <li key={i} style={{ marginBottom: 6 }}>
+                                    <Text strong style={{ textTransform: 'capitalize' }}>
+                                        {w.field?.replace(/_/g, ' ')}:
+                                    </Text>{' '}
+                                    <Text>{w.issue}</Text>
+                                </li>
+                            ))}
+                        </ul>
+                    </Modal>
+                </>
             )}
 
                 {/* displaying request fields */}
@@ -546,27 +707,71 @@ const RequestDetailsPage = () => {
                                                         options={subOptions}
                                                     />
                                                 );
-                                            })() : (
-                                                <Input
-                                                    value={value}
-                                                    onChange={(e) => setEditedRequest({ ...editedRequest, [key]: e.target.value })}
-                                                />
-                                            )
+                                            })() : (() => {
+                                                // pick an editor that matches the form-config field type
+                                                const f = (config?.fields || []).find(f => f.name === key);
+                                                const setVal = (v) => setEditedRequest({ ...editedRequest, [key]: v });
+                                                if (f?.type === 'number')
+                                                    return <InputNumber value={value ?? null} min={0} style={{width:'100%'}}
+                                                                        placeholder={f.placeholder} onChange={setVal} />;
+                                                if (f?.type === 'textarea')
+                                                    return <TextArea value={value ?? ''} rows={f.rows || 4}
+                                                                     placeholder={f.placeholder} onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'radio')
+                                                    return <Radio.Group value={value} optionType="button" options={f.options}
+                                                                        onChange={(e) => setVal(e.target.value)} />;
+                                                if (f?.type === 'date')
+                                                    return <DatePicker value={value ? dayjs(value) : null} style={{width:'100%'}}
+                                                                       onChange={(d) => setVal(d ? d.toISOString() : null)} />;
+                                                return <Input value={value ?? ''} placeholder={f?.placeholder}
+                                                              onChange={(e) => setVal(e.target.value)} />;
+                                            })()
                                         ) : (
                                             isTimestamp ? value.toDate().toLocaleDateString() :
                                             (key === 'requester' || key === 'assignee') ? (userMap[value] || '—') :
                                             ACCOUNT_FIELDS.has(key) ? (value === 'N/A' ? 'N/A' : resolveAccountName(value)) :
                                             key in SUB_ACCOUNT_FIELDS ? resolveSubAccountName(editedRequest?.[SUB_ACCOUNT_FIELDS[key]], value) :
                                             key === 'supporting_documents' ? (
-                                                value?.length > 0 ? (
-                                                    <Space direction="vertical" size={2}>
-                                                        {value.map((doc, i) => (
-                                                            <a key={i} href={doc.url} target="_blank" rel="noreferrer">
-                                                                <PaperClipOutlined style={{ marginRight: 6 }} /> {doc.name}
-                                                            </a>
-                                                        ))}
-                                                    </Space>
-                                                ) : '—'
+                                                isEditing ? (
+                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                                        {value?.length > 0 && (
+                                                            <Space direction="vertical" size={2}>
+                                                                {value.map((doc, i) => (
+                                                                    <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                        <PaperClipOutlined style={{ marginRight: 6 }} />{doc.name}
+                                                                    </a>
+                                                                ))}
+                                                            </Space>
+                                                        )}
+                                                        {newDocs.length > 0 && (
+                                                            <Space direction="vertical" size={2}>
+                                                                {newDocs.map((file, i) => (
+                                                                    <Space key={i}>
+                                                                        <PaperClipOutlined />
+                                                                        <Text style={{ fontSize: 13 }}>{file.name}</Text>
+                                                                        <Button type="text" size="small" danger
+                                                                            onClick={() => setNewDocs(prev => prev.filter((_, j) => j !== i))}>
+                                                                            Remove
+                                                                        </Button>
+                                                                    </Space>
+                                                                ))}
+                                                            </Space>
+                                                        )}
+                                                        <Upload multiple beforeUpload={(file) => { setNewDocs(prev => [...prev, file]); return false; }} showUploadList={false}>
+                                                            <Button icon={<UploadOutlined />} size="small">Add Documents</Button>
+                                                        </Upload>
+                                                    </div>
+                                                ) : (
+                                                    value?.length > 0 ? (
+                                                        <Space direction="vertical" size={2}>
+                                                            {value.map((doc, i) => (
+                                                                <a key={i} href={doc.url} target="_blank" rel="noreferrer">
+                                                                    <PaperClipOutlined style={{ marginRight: 6 }} /> {doc.name}
+                                                                </a>
+                                                            ))}
+                                                        </Space>
+                                                    ) : '—'
+                                                )
                                             ) : String(value ?? '—')
                                         )}
                                     </div>
