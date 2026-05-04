@@ -1,4 +1,4 @@
-import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch, notification } from 'antd';
+import { Layout, Button, theme, Dropdown, Space, Avatar, Typography, Badge, Switch, Grid, notification } from 'antd';
 import { MenuUnfoldOutlined, MenuFoldOutlined, LogoutOutlined, UserOutlined, BellOutlined, SettingOutlined, SunOutlined, MoonOutlined, ClockCircleOutlined, RightOutlined } from '@ant-design/icons';
 import AskDotButton from './AskDotButton';
 import { useNavigate } from 'react-router-dom';
@@ -25,6 +25,7 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
     const navigate = useNavigate();
     const { token } = theme.useToken();
     const { isDark, toggleTheme } = useThemeMode();
+    const screens = Grid.useBreakpoint();
 
     //notification counting
     const [notificationCount, setNotificationCount] = useState(0);
@@ -199,10 +200,13 @@ const AppHeader = ({ collapsed, setCollapsed }) => {
                             <Avatar style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', fontWeight: 600 }}>
                                 {initials}
                             </Avatar>
-                            <div style={{ lineHeight: 1.3 }}>
-                                <Typography.Text style={{ fontSize: 13, display: 'block', color: token.colorText }}>{displayName}</Typography.Text>
-                                <Typography.Text type="secondary" style={{ fontSize: 11 }}>{roleLabel}</Typography.Text>
-                            </div>
+                            {/* Hide name + role label below md so they don't wrap when the header gets squeezed. Still accessible via the dropdown menu. */}
+                            {screens.md && (
+                                <div style={{ lineHeight: 1.3 }}>
+                                    <Typography.Text style={{ fontSize: 13, display: 'block', color: token.colorText, whiteSpace: 'nowrap' }}>{displayName}</Typography.Text>
+                                    <Typography.Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{roleLabel}</Typography.Text>
+                                </div>
+                            )}
                         </Space>
                     </Dropdown>
                 </Space>

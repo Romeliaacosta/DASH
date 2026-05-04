@@ -368,7 +368,8 @@ export default function Inventory() {
   try {
     const headers = await getAuthHeaders();
 
-   const response = await fetch(buildUrl("/api/users"), {
+   // Trailing slash required — FastAPI 307s without it, breaking CORS preflight.
+   const response = await fetch(buildUrl("/api/users/"), {
       method: "GET",
       headers,
     });
