@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, Divider, Space, Spin, Tag, Typography, message } from "antd";
 import { CheckSquareOutlined } from "@ant-design/icons";
-import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { collection, getCountFromServer, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 
 import { db } from "../../config/firebaseConfig";
@@ -77,6 +77,9 @@ function TaskRow({ r, userMap, formLabel}) {
 export default function MyTasksWidget() {
   const { formConfigs: FORM_CONFIGS} = useFormConfigs();
   const [tasks, setTasks] = useState([]);
+  // The true count across both collections — driven by an aggregation query
+  // so the badge stays accurate even when more action items exist than we render
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [userMap, setUserMap] = useState({});
 
@@ -106,23 +109,35 @@ export default function MyTasksWidget() {
     const fetchTasks = async () => {
       setLoading(true);
       try {
-        // Push the status filter into Firestore so we never pull docs that
-        // don't need staff action. We render up to 5 anyway, so over-fetching
-        // 10 per collection is plenty of headroom for the local merge.
-        const snapshots = await Promise.all(
-          COLLECTIONS.map((colName) =>
-            getDocs(
-              query(
-                collection(db, colName),
-                where("status", "in", ACTION_STATUSES),
-                orderBy("submitted_at", "desc"),
-                limit(10)
-              )
+        // We need two things: (1) the docs to render and (2) the true count
+        // for the badge. Pull both in parallel — the doc query is limited to
+        // 10 per collection (we only render 5), and the count query is a
+        // cheap aggregation that bills as ~1 read regardless of result size.
+        const docQueries = COLLECTIONS.map((colName) =>
+          getDocs(
+            query(
+              collection(db, colName),
+              where("status", "in", ACTION_STATUSES),
+              orderBy("submitted_at", "desc"),
+              limit(10)
+            )
+          )
+        );
+        const countQueries = COLLECTIONS.map((colName) =>
+          getCountFromServer(
+            query(
+              collection(db, colName),
+              where("status", "in", ACTION_STATUSES)
             )
           )
         );
 
-        const all = snapshots.flatMap((snap) =>
+        const [docSnaps, countSnaps] = await Promise.all([
+          Promise.all(docQueries),
+          Promise.all(countQueries),
+        ]);
+
+        const all = docSnaps.flatMap((snap) =>
           snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
         );
 
@@ -134,10 +149,14 @@ export default function MyTasksWidget() {
             (a.submitted_at?.toDate?.() || 0)
         );
 
+        const total = countSnaps.reduce((sum, snap) => sum + snap.data().count, 0);
+
         setTasks(all);
+        setTotalCount(total);
       } catch (err) {
         console.error("MyTasksWidget fetch error:", err);
         setTasks([]);
+        setTotalCount(0);
       } finally {
         setLoading(false);
       }
@@ -152,8 +171,9 @@ export default function MyTasksWidget() {
         <Space>
           <CheckSquareOutlined />
           Needs Action
-          {/* Badge shows the count at a glance — disappears when the queue is empty */}
-          {!loading && tasks.length > 0 && <Badge count={tasks.length} />}
+          {/* Badge shows the true count at a glance — backed by an aggregation
+              query so it stays accurate even when more items exist than we render */}
+          {!loading && totalCount > 0 && <Badge count={totalCount} />}
         </Space>
       }
     >
