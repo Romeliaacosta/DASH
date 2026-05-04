@@ -1,7 +1,7 @@
 // StatsWidget — shows Open / Needs Info / Closed request counts.
 // Admin and front_desk see numbers for ALL requests in the system.
 // Faculty and new_hire see counts scoped to only their own submissions.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Avatar, Card, Col, Row, Spin, Typography, theme } from "antd";
 import {
@@ -9,7 +9,7 @@ import {
   ClockCircleOutlined,
   ExclamationCircleOutlined,
 } from "@ant-design/icons";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getCountFromServer, query, where } from "firebase/firestore";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { db } from "../../config/firebaseConfig";
@@ -21,6 +21,9 @@ const OPEN_STATUSES = ["submitted", "under_review", "submitted_for_processing"];
 
 // Blocked waiting on the faculty to provide more information
 const NEEDS_INFO_STATUSES = ["pending_info"];
+
+// Terminal states — what we count under "Closed"
+const CLOSED_STATUSES = ["completed", "rejected", "approved"];
 
 // We pull from both collections since travel authorizations live separately
 const COLLECTIONS = ["requests", "travel_authorization_request"];
@@ -81,75 +84,67 @@ function StatCard({ label, value, icon, color, hoverBg, filterKey, loading }) {
   );
 }
 
+// Build the count query for one collection + one status group, optionally
+// scoped to a single requester for limited roles. Wrapping this here keeps
+// the useEffect body readable.
+function buildCountQuery(colName, statuses, scopedUid) {
+  const constraints = [where("status", "in", statuses)];
+  if (scopedUid) constraints.push(where("requester", "==", scopedUid));
+  return query(collection(db, colName), ...constraints);
+}
+
 export default function StatsWidget() {
   const { role, user } = useAuth();
-  const [requests, setRequests] = useState([]);
+  const [counts, setCounts] = useState({ open: 0, needsInfo: 0, closed: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchRequests = async () => {
+    const fetchCounts = async () => {
       setLoading(true);
       try {
         // Faculty and new_hire should only see their own requests on the dashboard,
         // not the whole department's queue — this matches the access model in roleConfig
         const isLimitedRole = role === "faculty" || role === "new_hire";
+        const scopedUid = isLimitedRole && user?.uid ? user.uid : null;
 
-        const snapshots = await Promise.all(
-          COLLECTIONS.map((colName) => {
-            if (isLimitedRole && user?.uid) {
-              // Filter by Firebase UID — the backend stores uid in the requester field,
-              // not displayName
-              return getDocs(
-                query(
-                  collection(db, colName),
-                  where("requester", "==", user.uid)
-                )
-              );
-            }
-            return getDocs(collection(db, colName));
-          })
+        // Six aggregation queries — three status groups across two collections.
+        // Each one returns a count without pulling docs, so this stays cheap
+        // even as the request volume grows.
+        const aggregations = await Promise.all(
+          COLLECTIONS.flatMap((colName) => [
+            getCountFromServer(buildCountQuery(colName, OPEN_STATUSES, scopedUid)),
+            getCountFromServer(buildCountQuery(colName, NEEDS_INFO_STATUSES, scopedUid)),
+            getCountFromServer(buildCountQuery(colName, CLOSED_STATUSES, scopedUid)),
+          ])
         );
 
-        const all = snapshots.flatMap((snap) =>
-          snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
-        );
-        setRequests(all);
+        // Sum across the two collections, keeping the per-status-group totals
+        let open = 0, needsInfo = 0, closed = 0;
+        aggregations.forEach((agg, i) => {
+          const groupIndex = i % 3; // 0 = open, 1 = needsInfo, 2 = closed
+          const count = agg.data().count;
+          if (groupIndex === 0) open += count;
+          else if (groupIndex === 1) needsInfo += count;
+          else closed += count;
+        });
+
+        setCounts({ open, needsInfo, closed });
       } catch (err) {
         console.error("StatsWidget fetch error:", err);
-        setRequests([]);
+        setCounts({ open: 0, needsInfo: 0, closed: 0 });
       } finally {
         setLoading(false);
       }
     };
 
-    fetchRequests();
+    fetchCounts();
   }, [role, user?.uid]);
 
-  // Compute the three counts from whatever requests we fetched
-  const stats = useMemo(() => {
-    let open = 0;
-    let needsInfo = 0;
-    let closed = 0;
-
-    for (const r of requests) {
-      const s = (r.status || "").toLowerCase().trim();
-
-      // Actively in the pipeline — staff is handling it
-      if (OPEN_STATUSES.includes(s)) open++;
-
-      // Blocked — admin asked for more info and is waiting on the faculty to respond
-      if (NEEDS_INFO_STATUSES.includes(s)) needsInfo++;
-
-      // Terminal state — approved, completed, or rejected
-      if (s === "completed" || s === "rejected" || s === "approved") closed++;
-    }
-
-    return [
-      { label: "Open", value: open, color: "#22c55e", hoverBg: "#16a34a", filterKey: "open", icon: <ClockCircleOutlined /> },
-      { label: "Needs Info", value: needsInfo, color: "#8b5cf6", hoverBg: "#7c3aed", filterKey: "needsInfo", icon: <ExclamationCircleOutlined /> },
-      { label: "Closed", value: closed, color: "#3b82f6", hoverBg: "#2563eb", filterKey: "closed", icon: <CheckCircleOutlined /> },
-    ];
-  }, [requests]);
+  const stats = [
+    { label: "Open", value: counts.open, color: "#22c55e", hoverBg: "#16a34a", filterKey: "open", icon: <ClockCircleOutlined /> },
+    { label: "Needs Info", value: counts.needsInfo, color: "#8b5cf6", hoverBg: "#7c3aed", filterKey: "needsInfo", icon: <ExclamationCircleOutlined /> },
+    { label: "Closed", value: counts.closed, color: "#3b82f6", hoverBg: "#2563eb", filterKey: "closed", icon: <CheckCircleOutlined /> },
+  ];
 
   return (
     <Row gutter={[16, 16]}>
