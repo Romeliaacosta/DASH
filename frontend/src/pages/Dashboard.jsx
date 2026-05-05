@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Row, Col, Typography, Button, theme } from "antd";
+import { Row, Col, Typography, Button, Grid, theme } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -47,6 +47,7 @@ const WIDGET_MAP = {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { token } = theme.useToken();
+  const screens = Grid.useBreakpoint();
   const { user, role } = useAuth();
   const firstName =
     user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Guest";
@@ -66,26 +67,29 @@ export default function Dashboard() {
 
   return (
     <div style={{ padding: 16 }}>
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <div>
-          <Title level={3} style={{ margin: 0, color: token.colorText }}>
+      {/* Header — stacks on xs so the greeting doesn't get squeezed by the button */}
+      <Row gutter={[16, 8]} align="middle" justify="space-between" wrap>
+        <Col xs={24} sm="auto" style={{ minWidth: 0 }}>
+          <Title level={screens.sm ? 3 : 4} style={{ margin: 0, color: token.colorText }}>
             {getGreeting()}, {firstName}
           </Title>
           <Text type="secondary">{getDateLabel()}</Text>
-        </div>
+        </Col>
 
         {/* New hires cannot create requests — hide the button for them */}
         {role !== "new_hire" && (
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => navigate("/new-request")}
-          >
-            New Request
-          </Button>
+          <Col xs={24} sm="auto">
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => navigate("/new-request")}
+              block={!screens.sm}
+            >
+              New Request
+            </Button>
+          </Col>
         )}
-      </div>
+      </Row>
 
       {/* Role-specific widgets — driven entirely by roleConfig.dashboardWidgets */}
       <Row gutter={[16, 16]} style={{ marginTop: 32 }}>
